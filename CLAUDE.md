@@ -40,7 +40,7 @@ uv run alembic upgrade head                 # also: downgrade -1, check
 
 Mobile / domain: `pnpm --filter @split-ranch/mobile typecheck|test|export:android|doctor`, `pnpm --filter @split-ranch/domain typecheck|test`. Single vitest file: `pnpm --filter @split-ranch/mobile exec vitest run src/features/quick-splits/quick-splits.test.ts`.
 
-CI (`.github/workflows/ci.yml`) runs domain typecheck/test, mobile typecheck/test, API ruff + format + mypy + pytest (against a Postgres service via `TEST_DATABASE_URL`), an API-contract job (fails if `packages/api-client` is stale versus the exported OpenAPI), and a gitleaks scan.
+CI (`.github/workflows/ci.yml`) runs domain typecheck/lint/test, mobile typecheck/lint/test + `expo export --platform android` (bundle check, no `EXPO_PUBLIC_*` vars), API ruff + format + mypy + pytest (against a Postgres service via `TEST_DATABASE_URL`; includes `alembic check` for model/migration drift and a single-head check), an API-contract job (fails if `packages/api-client` is stale versus the exported OpenAPI; also lints it), and a gitleaks scan.
 
 ## Architecture
 
