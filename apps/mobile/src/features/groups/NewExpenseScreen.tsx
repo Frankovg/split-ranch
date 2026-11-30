@@ -331,7 +331,9 @@ function ExpenseForm({
       {editing ? (
         <Text className='text-sm text-muted-foreground'>
           {t('expenses.addedBy', { name: userName(group, expense.created_by_user_id, t) })}
-          {expense.updated_by_user_id && expense.updated_at !== expense.created_at
+          {/* Edited = changed after creation (version 1 is the created one). Timestamps
+              are not compared: created_at and updated_at may differ by a few ms on create. */}
+          {expense.updated_by_user_id && expense.version > 1
             ? ` · ${t('expenses.editedBy', { name: userName(group, expense.updated_by_user_id, t) })}`
             : ''}
         </Text>

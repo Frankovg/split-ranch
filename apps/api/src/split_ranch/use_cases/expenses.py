@@ -380,6 +380,7 @@ def create_expense(
         split=data.split,
         participants=data.participants,
     )
+    now = clock.now()
     expense = Expense(
         group_id=actor.group_id,
         category_id=data.category_id,
@@ -395,7 +396,10 @@ def create_expense(
         updated_by_user_id=actor.user_id,
         version=1,
         # Set here (not by the DB default) so it orders expenses within a day by creation.
-        created_at=clock.now(),
+        created_at=now,
+        # Same instant: the DB default (transaction start) would differ from created_at,
+        # making a never-edited expense look edited.
+        updated_at=now,
     )
     if data.id is not None:
         expense.id = data.id
