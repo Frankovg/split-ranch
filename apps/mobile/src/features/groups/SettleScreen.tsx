@@ -24,6 +24,7 @@ import { apiErrorCode } from '@/lib/api';
 import { displayMoney } from '@/lib/money';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
+import { isOneOf } from '@/lib/one-of';
 import {
   type PaymentAction,
   useBalance,
@@ -42,10 +43,6 @@ import type { Group, Payment, PaymentMethod, Suggestion } from './types';
 // Order shown in the selector; mirrors the API's PaymentMethod.
 const PAYMENT_METHODS: readonly PaymentMethod[] = ['bizum', 'bank_transfer', 'cash', 'other'];
 const DEFAULT_METHOD: PaymentMethod = 'bizum';
-
-function isPaymentMethod(value: string): value is PaymentMethod {
-  return (PAYMENT_METHODS as readonly string[]).includes(value);
-}
 
 function suggestionKey(s: Suggestion): string {
   return `${s.from_member_id}-${s.to_member_id}`;
@@ -244,7 +241,7 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
               <Select
                 value={{ value: method, label: t(`settle.method_${method}`) }}
                 onValueChange={(option) => {
-                  if (option && isPaymentMethod(option.value)) setMethod(option.value);
+                  if (isOneOf(PAYMENT_METHODS, option?.value)) setMethod(option.value);
                 }}>
                 <SelectTrigger aria-labelledby='settle-method'>
                   <SelectValue placeholder={t('settle.method')} />

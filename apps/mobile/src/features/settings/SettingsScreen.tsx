@@ -16,6 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { signOut, type SignOutResult } from '@/features/auth/google';
 import { unregisterDevice } from '@/features/notifications/register';
 import { withTimeout } from '@/lib/with-timeout';
+import { isOneOf } from '@/lib/one-of';
 import {
   usePreferencesStore,
   type LanguagePreference,
@@ -97,7 +98,7 @@ export function SettingsScreen() {
               type='single'
               variant='outline'
               value={theme}
-              onValueChange={(v) => v && setTheme(v as ThemePreference)}>
+              onValueChange={(v) => isOneOf(THEMES, v) && setTheme(v)}>
               {THEMES.map((v) => (
                 <ToggleGroupItem key={v} value={v} isFirst={v === 'system'} isLast={v === 'dark'} className='flex-1'>
                   <Text>{themeLabel[v]}</Text>
@@ -111,7 +112,7 @@ export function SettingsScreen() {
               type='single'
               variant='outline'
               value={language}
-              onValueChange={(v) => v && setLanguage(v as LanguagePreference)}>
+              onValueChange={(v) => isOneOf(LANGUAGES, v) && setLanguage(v)}>
               {LANGUAGES.map((v) => (
                 <ToggleGroupItem key={v} value={v} isFirst={v === 'system'} isLast={v === 'en'} className='flex-1'>
                   <Text>{languageLabel[v]}</Text>

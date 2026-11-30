@@ -25,7 +25,8 @@ import { ItemisedSection } from './components/ItemisedSection';
 import { ParticipantsSection } from './components/ParticipantsSection';
 import { ResultCard } from './components/ResultCard';
 import { TotalModeSection } from './components/TotalModeSection';
-import type { QuickMode } from './types';
+import { QUICK_MODES } from './types';
+import { isOneOf } from '@/lib/one-of';
 
 export function QuickEditorScreen({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -88,7 +89,7 @@ export function QuickEditorScreen({ id }: { id: string }) {
             type='single'
             variant='outline'
             value={event.mode}
-            onValueChange={(v) => v && setMode(event.id, v as QuickMode)}
+            onValueChange={(v) => isOneOf(QUICK_MODES, v) && setMode(event.id, v)}
             aria-labelledby='quick-mode'>
             <ToggleGroupItem value='total' isFirst className='flex-1'>
               <Text>{t('quick.modeTotal')}</Text>

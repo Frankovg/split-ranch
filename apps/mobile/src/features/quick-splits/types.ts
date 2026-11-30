@@ -2,6 +2,8 @@
 
 export type QuickMode = 'total' | 'itemised';
 
+export const QUICK_MODES = ['total', 'itemised'] as const satisfies readonly QuickMode[];
+
 export interface QuickParticipant {
   id: string;
   name: string;

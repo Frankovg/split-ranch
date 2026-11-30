@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { currentMoneyLocale } from '@/i18n';
 import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { isOneOf } from '@/lib/one-of';
 import { useGroup, useSetDefaultRule, useSplitRules } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
@@ -94,7 +95,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
         type='single'
         variant='outline'
         value={state.mode}
-        onValueChange={(v) => v && setMode(v as RuleMode)}
+        onValueChange={(v) => isOneOf(RULE_MODES, v) && setMode(v)}
         className='w-full'>
         {RULE_MODES.map((mode, i) => (
           <ToggleGroupItem
