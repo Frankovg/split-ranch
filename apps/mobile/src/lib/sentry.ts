@@ -5,23 +5,33 @@ import {
   wrap,
   wrapExpoRouterErrorBoundary,
 } from '@sentry/react-native';
+import { applicationId, nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import { ApiError, OfflineError } from '@/lib/api';
 import { env, isSentryConfigured } from '@/lib/env';
+import { sentryRelease } from '@/lib/sentry-release';
 
 /**
  * Crash and error reporting (Sentry, EU region). Disabled when EXPO_PUBLIC_SENTRY_DSN is
  * empty, so local builds stay quiet unless a DSN is set in .env.local. Errors only: no
  * tracing, no session replay (free plan quota), and no default PII (docs/08).
  *
- * Automatic coverage once initialised: unhandled JS errors and promise rejections, native
- * crashes, and render errors caught by the root ErrorBoundary. `reportError` is only for
- * handled failures that the user would otherwise hit silently.
+ * Automatic coverage once initialised: unhandled JS errors and promise rejections, and
+ * render errors caught by the root ErrorBoundary. `reportError` is only for handled
+ * failures that the user would otherwise hit silently.
+ *
+ * Online only, like every cloud write in the app (docs/05 "Offline"): the native SDK is
+ * off, so reports go out through the JS fetch transport at once or are dropped. The native
+ * SDK would store them on disk while offline (and native crashes always) and send them
+ * later. Trade-off accepted 2026-11-30: native (Java/NDK) crashes are not reported.
  */
 export function initSentry(): void {
   if (!isSentryConfigured) return;
   init({
     dsn: env.sentryDsn,
+    enableNative: false,
+    // The native SDK used to set the release; keep the same name for release grouping.
+    ...sentryRelease(applicationId, nativeApplicationVersion, nativeBuildVersion),
     // The EAS channel ('preview', 'production') is added by the SDK as the
     // `expo.updates.channel` tag. Not read here: importing expo-updates throws on a dev
     // client built without its native module and would take the whole app down.

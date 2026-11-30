@@ -15,7 +15,7 @@ import { BootGate } from '@/features/boot/BootGate';
 import { watchGoneGroups } from '@/features/groups/gone-groups';
 import { NotificationObserver } from '@/features/notifications/NotificationObserver';
 import { LanguageSync } from '@/i18n/LanguageSync';
-import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient } from '@/lib/query/client';
+import { CACHE_BUSTER, CACHE_MAX_AGE, PERSIST_DEHYDRATE_OPTIONS, queryClient } from '@/lib/query/client';
 import { setupOnlineManager } from '@/lib/query/online';
 import { queryPersister } from '@/lib/query/persister';
 import { useAppStateFocus } from '@/lib/query/refresh';
@@ -57,6 +57,7 @@ function RootLayout() {
             persister: queryPersister,
             maxAge: CACHE_MAX_AGE,
             buster: CACHE_BUSTER,
+            dehydrateOptions: PERSIST_DEHYDRATE_OPTIONS,
           }}
         >
           <ThemeProvider value={NAV_THEME[scheme]}>
