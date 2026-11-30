@@ -167,15 +167,39 @@ async function runSignIn(): Promise<void> {
   if (error) throw error;
 }
 
+export interface SignOutResult {
+  /** False when the server could not revoke the other devices' sessions (e.g. offline). */
+  allDevices: boolean;
+}
+
 /**
  * Sign out of Supabase and of the Google library so the account picker shows again.
- * `local` clears only this device without depending on the server (e.g. a deleted account).
+ * `global` (default) signs out every device; `local` clears only this device without
+ * depending on the server (e.g. a deleted account).
+ *
+ * Since supabase-js 2.119 a failed `global` sign-out keeps the local session and returns
+ * the error, so this falls back to `local`: this device is always signed out.
  */
-export async function signOut(scope: 'global' | 'local' = 'global'): Promise<void> {
-  await supabase?.auth.signOut({ scope });
+export async function signOut(scope: 'global' | 'local' = 'global'): Promise<SignOutResult> {
+  let allDevices = false;
+  if (supabase) {
+    const { error } = await supabase.auth.signOut({ scope });
+    if (error && scope === 'global') {
+      console.warn('Global sign-out failed, signing out this device only', error);
+      // `local` removes the session before its request: an error here only means the
+      // refresh token could not be revoked on the server.
+      const { error: localError } = await supabase.auth.signOut({ scope: 'local' });
+      if (localError) console.warn('Could not revoke this device session on the server', localError);
+    } else if (error) {
+      console.warn('Could not revoke this device session on the server', error);
+    } else {
+      allDevices = scope === 'global';
+    }
+  }
   try {
     await provider.signOut();
   } catch (error) {
     console.warn('Google sign-out failed', error);
   }
+  return { allDevices };
 }

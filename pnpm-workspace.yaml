@@ -5,6 +5,9 @@ allowBuilds:
   esbuild: true
   # The binary comes from @sentry/cli's per-platform optional packages; its postinstall is not needed.
   "@sentry/cli": false
+  # Jest's file watcher (only for --watch); its binary comes from per-platform optional
+  # packages, so the install script (a native fallback build) is not needed.
+  "@parcel/watcher": false
 minimumReleaseAgeExclude:
   - "@expo/cli@58.1.21 || 58.1.22"
   - "@expo/metro-config@58.0.23 || 58.0.24"

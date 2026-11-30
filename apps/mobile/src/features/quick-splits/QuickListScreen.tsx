@@ -48,7 +48,7 @@ export function QuickListScreen() {
   if (events.length === 0) {
     return (
       // No bottom safe-area edge: the tab bar below already covers the system inset.
-      <Screen edges={[]}>
+      <Screen edges={[]} offlineNotice={false}>
         <EmptyState
           icon={Calculator}
           title={t('quick.emptyTitle')}
@@ -60,7 +60,7 @@ export function QuickListScreen() {
   }
 
   return (
-    <Screen edges={[]}>
+    <Screen edges={[]} offlineNotice={false}>
       <Button onPress={onNew}>
         <Icon as={Plus} size={18} />
         <Text>{t('quick.new')}</Text>

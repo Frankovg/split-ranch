@@ -1,5 +1,4 @@
+import { withGroupRoute } from '@/features/groups/GroupRoute';
 import { NewExpenseScreen } from '@/features/groups/NewExpenseScreen';
 
-export default function NewExpenseRoute() {
-  return <NewExpenseScreen />;
-}
+export default withGroupRoute(NewExpenseScreen);

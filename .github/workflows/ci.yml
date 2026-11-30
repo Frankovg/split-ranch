@@ -22,10 +22,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @split-ranch/domain typecheck
+      - run: pnpm --filter @split-ranch/domain lint
       - run: pnpm --filter @split-ranch/domain test
 
   mobile:
-    name: Mobile (typecheck + unit tests)
+    name: Mobile (typecheck, lint, unit tests, Android bundle)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,7 +37,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @split-ranch/mobile --if-present typecheck
+      - run: pnpm --filter @split-ranch/mobile --if-present lint
       - run: pnpm --filter @split-ranch/mobile --if-present test
+      # Metro bundling catches what tsc does not: unresolved imports, assets, config plugins.
+      # No EXPO_PUBLIC_* vars here on purpose: missing ones must disable features, not break.
+      - run: pnpm --filter @split-ranch/mobile export:android
 
   api:
     name: API (lint, types, tests incl. parity)
@@ -96,6 +101,7 @@ jobs:
           }
       - run: pnpm --filter @split-ranch/api-client check
       - run: pnpm --filter @split-ranch/api-client typecheck
+      - run: pnpm --filter @split-ranch/api-client lint
 
   secrets-scan:
     name: Secret scan

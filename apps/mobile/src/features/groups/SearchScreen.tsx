@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
@@ -30,7 +31,7 @@ export function SearchScreen() {
   const results = useExpensesInfinite(q ? groupId : undefined, { q });
 
   if (group.isPending) return <LoadingScreen />;
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
 
   const g = group.data;
   const categoryById = categoriesById(categories.data);
@@ -42,7 +43,8 @@ export function SearchScreen() {
   return (
     <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
       <ScreenBackground />
-      <View className='px-4 pt-4'>
+      <View className='gap-3 px-4 pt-4'>
+        <OfflineNotice />
         <Input
           value={text}
           onChangeText={setText}

@@ -48,6 +48,13 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Added by the default template / library manifests but unused: the app never reads or
+    // writes shared storage nor draws over other apps (Play flags SYSTEM_ALERT_WINDOW).
+    blockedPermissions: [
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
   },
   ios: {
     bundleIdentifier: 'com.splitranch.app',

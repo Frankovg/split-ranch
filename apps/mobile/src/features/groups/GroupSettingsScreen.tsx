@@ -12,7 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
-import { apiErrorCode } from '@/lib/api';
+import { formatPercent } from '@/lib/money';
+import { apiErrorCode, errorMessage } from '@/lib/api';
 import {
   useCreateInvitation,
   useDeleteGroup,
@@ -31,7 +32,7 @@ export function GroupSettingsScreen() {
   const { t } = useTranslation();
   const group = useGroup(useGroupId());
   if (group.isPending) return <LoadingScreen />;
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
   return <Settings group={group.data} />;
 }
 
@@ -51,7 +52,7 @@ function Settings({ group }: { group: Group }) {
     toast.error(
       apiErrorCode(error) === 'member_has_open_balance' || apiErrorCode(error) === 'group_has_open_balances'
         ? t('group.settleFirst')
-        : t('common.error'),
+        : errorMessage(t, error, t('common.error')),
     );
 
   const onInvite = () =>
@@ -63,7 +64,7 @@ function Settings({ group }: { group: Group }) {
           console.warn('Share failed', error);
         }
       },
-      onError: () => toast.error(t('group.inviteFailed')),
+      onError: (error) => toast.error(errorMessage(t, error, t('group.inviteFailed'))),
     });
 
   const onLeave = () =>
@@ -100,7 +101,7 @@ function Settings({ group }: { group: Group }) {
             disabled={rename.isPending || name.trim() === '' || name.trim() === group.name}
             onPress={() =>
               rename.mutate(name.trim(), {
-                onError: () => toast.error(t('common.error')),
+                onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
               })
             }>
             <Text>{t('common.save')}</Text>
@@ -205,7 +206,9 @@ function Settings({ group }: { group: Group }) {
             <Input aria-labelledby='confirm-name' value={confirmName} onChangeText={setConfirmName} />
             <Button
               variant='destructive'
-              disabled={deleteGroup.isPending || confirmName.trim() !== group.name}
+              // Trimmed on both sides like the API: names saved with surrounding spaces
+              // (before names were trimmed) must still be deletable.
+              disabled={deleteGroup.isPending || confirmName.trim() !== group.name.trim()}
               onPress={() =>
                 deleteGroup.mutate(confirmName.trim(), {
                   onSuccess: () => router.dismissTo('/'),
@@ -225,10 +228,10 @@ function Settings({ group }: { group: Group }) {
 function RuleSummary({ group, rule }: { group: Group; rule: SplitRule }) {
   const { t } = useTranslation();
   if (rule.split_type !== 'percentages') return t('rule.summaryEqual');
-  const format = new Intl.NumberFormat(currentMoneyLocale(), { maximumFractionDigits: 2 });
+  const locale = currentMoneyLocale();
   const active = new Set(activeMembers(group).map((m) => m.id));
   const parts = rule.shares
     .filter((s) => active.has(s.member_id))
-    .map((s) => `${memberName(group, s.member_id, t)} ${format.format(s.basis_points / 100)} %`);
+    .map((s) => `${memberName(group, s.member_id, t)} ${formatPercent(s.basis_points, locale)} %`);
   return t('rule.summaryCustom', { parts: parts.join(', ') });
 }

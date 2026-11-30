@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { signOut } from '@/features/auth/google';
-import { api, apiErrorCode, ApiError, unwrap } from '@/lib/api';
+import { api, apiErrorCode, ApiError, unwrap, errorMessage } from '@/lib/api';
 
 /** Groups the API lists in `409 account_has_open_balances`. */
 function unsettledGroups(error: unknown): string[] {
@@ -40,7 +40,7 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       await signOut('local');
     },
     onError: (error) => {
-      if (unsettledGroups(error).length === 0) toast.error(t('settings.deleteFailed'));
+      if (unsettledGroups(error).length === 0) toast.error(errorMessage(t, error, t('settings.deleteFailed')));
     },
   });
   const blocking = unsettledGroups(remove.error);

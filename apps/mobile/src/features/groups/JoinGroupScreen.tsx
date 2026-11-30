@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
 import { useAcceptInvitation } from './api';
 import { invitationCode } from './invitation';
 
@@ -22,7 +22,7 @@ export function JoinGroupScreen() {
     accept.mutate(normalized, {
       onSuccess: (group) => router.replace({ pathname: '/group/[groupId]', params: { groupId: group.id } }),
       onError: (error) =>
-        toast.error(apiErrorCode(error) === 'already_member' ? t('groups.alreadyMember') : t('groups.joinFailed')),
+        toast.error(apiErrorCode(error) === 'already_member' ? t('groups.alreadyMember') : errorMessage(t, error, t('groups.joinFailed'))),
     });
 
   return (

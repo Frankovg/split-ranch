@@ -85,6 +85,17 @@ def test_client_supplied_id_makes_create_idempotent(client: TestClient, house: H
     assert r.status_code == 409 and r.json()["code"] == "id_conflict"
 
 
+def test_new_expense_has_updated_at_equal_to_created_at(client: TestClient, house: House) -> None:
+    # A never-edited expense must not look edited (the app compared these timestamps).
+    created = client.post(house.url("/expenses"), json=_body(house), headers=house.h("Juli"))
+    assert created.status_code == 201
+    body = created.json()
+    assert body["version"] == 1
+    assert body["updated_at"] == body["created_at"]
+    stored = ok(client.get(house.url(f"/expenses/{body['id']}"), headers=house.h("Juli")))
+    assert stored["updated_at"] == stored["created_at"]
+
+
 def test_update_with_if_match(client: TestClient, house: House) -> None:
     e = add_expense(client, house, "Franco", amount=1000, payer="Franco", date="2026-03-03")
     url = house.url(f"/expenses/{e['id']}")

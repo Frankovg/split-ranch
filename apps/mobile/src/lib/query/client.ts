@@ -19,8 +19,24 @@ export const queryClient = new QueryClient({
       retry: (failureCount, error) =>
         !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
     },
+    mutations: {
+      // Run even when `onlineManager` reports offline, so a save fails at once (authFetch
+      // refuses writes offline: OfflineError -> "you need a connection") instead of waiting
+      // silently for the network. The app is read-only offline; nothing is queued.
+      networkMode: 'always',
+    },
   },
 });
+
+/**
+ * What the persister saves to disk: queries only. Mutations are never saved, so none can
+ * be resumed after a restart or on reconnect (TanStack v5 saves paused mutations by
+ * default). The app is read-only offline (docs/05 "Offline"): every write happens online,
+ * now or never.
+ */
+export const PERSIST_DEHYDRATE_OPTIONS = {
+  shouldDehydrateMutation: () => false,
+} as const;
 
 /** Query key factory (docs/05). Everything of a group lives under ['group', id]. */
 export const queryKeys = {

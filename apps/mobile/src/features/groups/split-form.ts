@@ -8,6 +8,8 @@ import type { Expense, ExpenseCreateInput } from './types';
 /** "Equally", "As parts" (percentages) or "As amount" (exact cents). */
 export type SplitMode = 'equal' | 'parts' | 'amount';
 
+export const SPLIT_MODES = ['equal', 'parts', 'amount'] as const satisfies readonly SplitMode[];
+
 export type SplitSpecInput = NonNullable<ExpenseCreateInput['split']>;
 
 export interface SplitFormState {

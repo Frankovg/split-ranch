@@ -12,9 +12,11 @@ import { Toaster } from 'sonner-native';
 import { useApiWarmUpOnForeground, warmUpApi } from '@/lib/api/warm-up';
 import { AuthListener } from '@/features/auth/AuthListener';
 import { BootGate } from '@/features/boot/BootGate';
+import { watchGoneGroups } from '@/features/groups/gone-groups';
 import { NotificationObserver } from '@/features/notifications/NotificationObserver';
 import { LanguageSync } from '@/i18n/LanguageSync';
-import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient } from '@/lib/query/client';
+import { CACHE_BUSTER, CACHE_MAX_AGE, PERSIST_DEHYDRATE_OPTIONS, queryClient } from '@/lib/query/client';
+import { setupOnlineManager } from '@/lib/query/online';
 import { queryPersister } from '@/lib/query/persister';
 import { useAppStateFocus } from '@/lib/query/refresh';
 import { initSentry, wrapErrorBoundary, wrapRoot } from '@/lib/sentry';
@@ -32,6 +34,10 @@ export const ErrorBoundary = wrapErrorBoundary(ExpoErrorBoundary);
 void SplashScreen.preventAutoHideAsync();
 // Start waking the API (Render free plan sleeps when idle) while the splash is still up.
 warmUpApi();
+// Offline: queries pause and keep their cached data instead of failing.
+setupOnlineManager();
+// Left or deleted groups: drop their cached data once no screen uses it.
+watchGoneGroups(queryClient);
 
 export default wrapRoot(RootLayout);
 
@@ -51,6 +57,7 @@ function RootLayout() {
             persister: queryPersister,
             maxAge: CACHE_MAX_AGE,
             buster: CACHE_BUSTER,
+            dehydrateOptions: PERSIST_DEHYDRATE_OPTIONS,
           }}
         >
           <ThemeProvider value={NAV_THEME[scheme]}>

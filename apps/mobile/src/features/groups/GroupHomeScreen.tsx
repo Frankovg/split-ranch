@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { Collapsible, CollapsibleChevron } from '@/components/Collapsible';
 import { EmptyState } from '@/components/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
@@ -50,7 +51,7 @@ export function GroupHomeScreen() {
   );
 
   if (group.isPending || balance.isPending || expenses.isPending) return <LoadingScreen />;
-  if (group.isError || balance.isError || expenses.isError) {
+  if (group.isLoadingError || balance.isLoadingError || expenses.isLoadingError) {
     return (
       <ErrorScreen
         t={t}
@@ -97,6 +98,7 @@ export function GroupHomeScreen() {
           }
           ListHeaderComponent={
             <View className='gap-4 pb-2'>
+              <OfflineNotice />
               <BalanceCard group={g} balance={balance.data} />
               <ExpenseTotals
                 mine={
@@ -220,16 +222,18 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
                 ? t('money.youOwe', { amount: displayMoney(-myNet, locale) })
                 : t('money.settled')}
           </Text>
+          {/* Visible folded too: the balance counts only confirmed payments while Settle up
+              already discounts sent ones, so without this line the two seem to disagree. */}
+          {pending > 0 ? (
+            <Text className='text-sm text-muted-foreground'>
+              {t('home.pendingFolded', { amount: displayMoney(pending, locale) })}
+            </Text>
+          ) : null}
         </View>
         <CollapsibleChevron expanded={expanded} />
       </Pressable>
       <Collapsible expanded={expanded}>
         <CardContent className='gap-1 px-4 pb-3'>
-          {pending > 0 ? (
-            <Text className='text-sm text-muted-foreground'>
-              {t('settle.pendingConfirmation', { amount: displayMoney(pending, locale) })}
-            </Text>
-          ) : null}
           {mySuggestions.map((s) => (
             <Text key={`${s.from_member_id}-${s.to_member_id}`} className='text-sm'>
               {t('settle.suggestion', {

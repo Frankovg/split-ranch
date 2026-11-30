@@ -11,7 +11,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useCategories, useCreateCategory, useUpdateCategory } from './api';
 import { CATEGORY_ICONS } from './categories';
@@ -35,7 +35,7 @@ export function NewCategoryScreen() {
         create.mutate(input, {
           onSuccess: () => router.back(),
           onError: (error) =>
-            toast.error(apiErrorCode(error) === 'category_exists' ? t('categories.exists') : t('categories.saveFailed')),
+            toast.error(apiErrorCode(error) === 'category_exists' ? t('categories.exists') : errorMessage(t, error, t('categories.saveFailed'))),
         })
       }
     />
@@ -49,7 +49,7 @@ export function EditCategoryScreen() {
   const { categoryId } = useLocalSearchParams<{ categoryId: string }>();
   const categories = useCategories(groupId);
   if (categories.isPending) return <LoadingScreen />;
-  if (categories.isError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
+  if (categories.isLoadingError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
   const category = categories.data.find((c) => c.id === categoryId && !c.archived_at && !c.is_default);
   // Archived meanwhile, or a default category (named by the app, not editable here).
   if (!category)
@@ -80,7 +80,7 @@ function EditCategory({ groupId, category }: { groupId: string; category: Catego
             onSuccess: () => router.back(),
             onError: (error) =>
               toast.error(
-                apiErrorCode(error) === 'category_exists' ? t('categories.exists') : t('categories.updateFailed'),
+                apiErrorCode(error) === 'category_exists' ? t('categories.exists') : errorMessage(t, error, t('categories.updateFailed')),
               ),
           },
         )

@@ -21,13 +21,23 @@ export function Checkbox({ checked, onCheckedChange, accessibilityLabel, disable
       onPress={() => onCheckedChange(!checked)}
       hitSlop={8}
       className={cn('size-10 items-center justify-center', disabled && 'opacity-50')}>
-      <View
-        className={cn(
-          'size-6 items-center justify-center rounded-md border-2',
-          checked ? 'border-primary bg-primary' : 'border-input bg-transparent',
-        )}>
-        {checked ? <Icon as={Check} size={16} strokeWidth={3} className='text-primary-foreground' /> : null}
-      </View>
+      <CheckboxBox checked={checked} />
     </Pressable>
+  );
+}
+
+/**
+ * The checkbox square alone, not pressable: for a row that is itself the checkbox (it
+ * carries the role and the press), where a nested Checkbox would be a second control.
+ */
+export function CheckboxBox({ checked }: { checked: boolean }) {
+  return (
+    <View
+      className={cn(
+        'size-6 items-center justify-center rounded-md border-2',
+        checked ? 'border-primary bg-primary' : 'border-input bg-transparent',
+      )}>
+      {checked ? <Icon as={Check} size={16} strokeWidth={3} className='text-primary-foreground' /> : null}
+    </View>
   );
 }

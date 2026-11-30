@@ -1,10 +1,13 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
-import { ArrowRight, Check } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { CheckboxBox } from '@/components/Checkbox';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { MoneyInput } from '@/components/MoneyInput';
 import { MoneyText } from '@/components/MoneyText';
 import { Badge } from '@/components/ui/badge';
@@ -18,10 +21,12 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { currentMoneyLocale } from '@/i18n';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
+import { queryKeys } from '@/lib/query/client';
 import { displayMoney } from '@/lib/money';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
+import { isOneOf } from '@/lib/one-of';
 import {
   type PaymentAction,
   useBalance,
@@ -33,16 +38,13 @@ import {
 import { ErrorScreen, LoadingScreen, memberName } from './components';
 import { instantLabel } from './dates';
 import { useGroupId } from './route';
+import { PaymentIds } from './payment-ids';
 import { checkPartialAmount, halfOf } from './settle-amount';
 import type { Group, Payment, PaymentMethod, Suggestion } from './types';
 
 // Order shown in the selector; mirrors the API's PaymentMethod.
 const PAYMENT_METHODS: readonly PaymentMethod[] = ['bizum', 'bank_transfer', 'cash', 'other'];
 const DEFAULT_METHOD: PaymentMethod = 'bizum';
-
-function isPaymentMethod(value: string): value is PaymentMethod {
-  return (PAYMENT_METHODS as readonly string[]).includes(value);
-}
 
 function suggestionKey(s: Suggestion): string {
   return `${s.from_member_id}-${s.to_member_id}`;
@@ -63,11 +65,12 @@ export function SettleScreen() {
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(balance.refetch, payments.refetch);
 
   if (group.isPending || balance.isPending || payments.isPending) return <LoadingScreen />;
-  if (group.isError || balance.isError || payments.isError) {
+  if (group.isLoadingError || balance.isLoadingError || payments.isLoadingError) {
     return (
       <ErrorScreen
         t={t}
         onRetry={() => {
+          void group.refetch();
           void balance.refetch();
           void payments.refetch();
         }}
@@ -84,6 +87,7 @@ export function SettleScreen() {
         contentContainerClassName='gap-4 px-4 py-4'
         keyboardShouldPersistTaps='handled'
         refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}>
+        <OfflineNotice />
         <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
 
         <Card>
@@ -112,6 +116,7 @@ export function SettleScreen() {
  */
 function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Suggestion[] }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const record = useRecordPayment(group.id);
   const [method, setMethod] = useState<PaymentMethod>(DEFAULT_METHOD);
   const [note, setNote] = useState('');
@@ -122,7 +127,7 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const [partial, setPartial] = useState<ReadonlyMap<string, number | null>>(() => new Map());
   const [submitting, setSubmitting] = useState(false);
   // Stable id per suggestion and amount: a retry reuses it, so a payment is never recorded twice.
-  const paymentIds = useRef(new Map<string, string>());
+  const [paymentIds] = useState(() => new PaymentIds(() => Crypto.randomUUID()));
 
   const setPartialAmount = (key: string, cents: number | null | undefined) =>
     setPartial((prev) => {
@@ -173,29 +178,35 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
       selected.map(async (s) => {
         // Validated by `allValid` before the button is enabled.
         const amount = amountFor(s) ?? s.amount_cents;
-        const key = `${suggestionKey(s)}-${s.amount_cents}-${amount}`;
-        let id = paymentIds.current.get(key);
-        if (id === undefined) {
-          id = Crypto.randomUUID();
-          paymentIds.current.set(key, id);
-        }
+        const attempt = {
+          fromMemberId: s.from_member_id,
+          toMemberId: s.to_member_id,
+          owedCents: s.amount_cents,
+          amountCents: amount,
+        };
         await record.mutateAsync({
-          id,
+          id: paymentIds.idFor(attempt),
           from_member_id: s.from_member_id,
           to_member_id: s.to_member_id,
           amount_cents: amount,
           method,
           note: trimmed,
         });
-        // Recorded: an identical suggestion later on (e.g. after a cancel) is a new payment.
-        paymentIds.current.delete(key);
+        paymentIds.recorded(attempt);
         // The next suggestion for this pair (what is still owed) starts again as "pay it all".
         setPartialAmount(suggestionKey(s), undefined);
       }),
     );
     setSubmitting(false);
-    if (results.some((r) => r.status === 'rejected')) toast.error(t('settle.actionFailed'));
-    else setNote('');
+    const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => r.reason);
+    const [firstFailure] = failures;
+    if (failures.length === 0) setNote('');
+    else if (failures.some((error) => apiErrorCode(error) === 'invalid_payment')) {
+      // Someone in a suggestion left the group meanwhile: reload the members (balance and
+      // payments are refetched after every recording attempt anyway).
+      toast.error(t('common.memberGone'));
+      void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
+    } else toast.error(errorMessage(t, firstFailure, t('settle.actionFailed')));
   };
 
   const only = selected.length === 1 ? selected[0] : undefined;
@@ -240,7 +251,7 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
               <Select
                 value={{ value: method, label: t(`settle.method_${method}`) }}
                 onValueChange={(option) => {
-                  if (option && isPaymentMethod(option.value)) setMethod(option.value);
+                  if (isOneOf(PAYMENT_METHODS, option?.value)) setMethod(option.value);
                 }}>
                 <SelectTrigger aria-labelledby='settle-method'>
                   <SelectValue placeholder={t('settle.method')} />
@@ -423,18 +434,6 @@ function PartialAmountEditor({
   );
 }
 
-function CheckboxBox({ checked }: { checked: boolean }) {
-  return (
-    <View
-      className={cn(
-        'h-6 w-6 items-center justify-center rounded-md border-2',
-        checked ? 'border-primary bg-primary' : 'border-input',
-      )}>
-      {checked ? <Icon as={Check} size={16} className='text-primary-foreground' /> : null}
-    </View>
-  );
-}
-
 function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
   const { t } = useTranslation();
   const action = usePaymentAction(group.id);
@@ -454,7 +453,7 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
           toast.error(
             apiErrorCode(error) === 'payment_state_changed' || apiErrorCode(error) === 'version_conflict'
               ? t('settle.changed')
-              : t('settle.actionFailed'),
+              : errorMessage(t, error, t('settle.actionFailed')),
           ),
       },
     );

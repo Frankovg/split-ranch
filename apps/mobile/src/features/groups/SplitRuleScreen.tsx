@@ -11,7 +11,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { currentMoneyLocale } from '@/i18n';
+import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
+import { isOneOf } from '@/lib/one-of';
+import { errorMessage } from '@/lib/api';
 import { useGroup, useSetDefaultRule, useSplitRules } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
@@ -36,7 +39,7 @@ export function SplitRuleScreen() {
   const group = useGroup(groupId);
   const rules = useSplitRules(groupId);
   if (group.isPending || rules.isPending) return <LoadingScreen />;
-  if (group.isError || rules.isError)
+  if (group.isLoadingError || rules.isLoadingError)
     return (
       <ErrorScreen
         t={t}
@@ -81,7 +84,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
     if (problem !== null || save.isPending) return;
     save.mutate(toRule(state, everyone), {
       onSuccess: () => router.back(),
-      onError: () => toast.error(t('rule.saveFailed')),
+      onError: (error) => toast.error(errorMessage(t, error, t('rule.saveFailed'))),
     });
   };
 
@@ -93,7 +96,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
         type='single'
         variant='outline'
         value={state.mode}
-        onValueChange={(v) => v && setMode(v as RuleMode)}
+        onValueChange={(v) => isOneOf(RULE_MODES, v) && setMode(v)}
         className='w-full'>
         {RULE_MODES.map((mode, i) => (
           <ToggleGroupItem
@@ -131,9 +134,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
                   />
                 ) : (
                   <Text className='tabular-nums text-muted-foreground'>
-                    {new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                      (state.percents[id] ?? 0) / 100,
-                    )}{' '}
+                    {formatPercent(state.percents[id] ?? 0, locale)}{' '}
                     %
                   </Text>
                 )}
@@ -143,9 +144,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
           {problem === 'percent_sum' ? (
             <Text className={cn('pt-2 text-sm', submitted ? 'text-destructive' : 'text-muted-foreground')}>
               {t('expenses.percentSum', {
-                current: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                  sumOf(state.percents, everyone) / 100,
-                ),
+                current: formatPercent(sumOf(state.percents, everyone), locale),
               })}
             </Text>
           ) : null}

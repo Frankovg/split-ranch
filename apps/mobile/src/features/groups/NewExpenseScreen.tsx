@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
@@ -22,9 +23,11 @@ import {
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
-import { apiErrorCode } from '@/lib/api';
+import { ApiError, apiErrorCode, errorMessage } from '@/lib/api';
+import { queryKeys } from '@/lib/query/client';
 import { askOnceInContext } from '@/features/notifications/register';
 import {
+  expenseQuery,
   useCategories,
   useCategoryPresets,
   useCreateExpense,
@@ -38,6 +41,8 @@ import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from '
 import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName, userName } from './components';
 import { todayIso } from './dates';
+import { expenseChanges } from './expense-changes';
+import { invalidateExpenseChange } from './invalidation';
 import { useGroupId } from './route';
 import {
   equalValues,
@@ -48,7 +53,7 @@ import {
 } from './split-form';
 import { splitStateFromRule } from './split-rule';
 import { SplitTable } from './SplitTable';
-import type { Expense, ExpenseUpdateInput, Group, SplitRule } from './types';
+import type { Expense, Group, SplitRule } from './types';
 
 /** Select value of "Other": the expense has no category. */
 const OTHER_CATEGORY = '__other__';
@@ -59,28 +64,53 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
   const groupId = useGroupId();
   const group = useGroup(groupId);
   const expense = useExpense(groupId, expenseId);
-  // A new expense starts from the group's default rule. If the rules cannot be loaded it
-  // starts "Equally": an untouched table is not sent, so the API still applies the rule.
+  // A new expense starts from the group's default rule. If the rules cannot be loaded (or
+  // are not cached while offline, where the query pauses instead of failing) it starts
+  // "Equally": an untouched table is not sent, so the API still applies the rule.
   const rules = useSplitRules(expenseId ? undefined : groupId);
+  // Bumped only by an explicit reload after a version conflict: remounting the form is
+  // what picks up the latest expense, so a background refetch never resets the user's edits.
+  const [formKey, setFormKey] = useState(0);
 
-  if (group.isPending || (expenseId ? expense.isPending : rules.isPending)) {
+  const reload = async () => {
+    const result = await expense.refetch();
+    // A failed refetch keeps the old data: do not remount the form with it.
+    if (result.isError) throw result.error;
+    setFormKey((k) => k + 1);
+  };
+
+  if (group.isPending || (expenseId ? expense.isPending : rules.isPending && !rules.isPaused)) {
     return <LoadingScreen />;
   }
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
-  if (expenseId && expense.isError)
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (expenseId && expense.isLoadingError)
     return <ErrorScreen t={t} onRetry={() => void expense.refetch()} />;
-  return <ExpenseForm group={group.data} expense={expense.data} defaultRule={rules.data?.default} />;
+  return (
+    <ExpenseForm
+      key={formKey}
+      group={group.data}
+      initialExpense={expense.data}
+      defaultRule={rules.data?.default}
+      onReload={reload}
+    />
+  );
 }
 
 function ExpenseForm({
   group,
-  expense,
+  initialExpense,
   defaultRule,
+  onReload,
 }: {
   group: Group;
-  expense?: Expense;
+  initialExpense?: Expense;
   defaultRule?: SplitRule;
+  onReload: () => Promise<void>;
 }) {
+  // The version the form was opened with. The diff and `If-Match` are computed against it,
+  // never against a newer copy refetched meanwhile: that would silently revert other
+  // members' changes instead of getting a version conflict.
+  const [expense] = useState(initialExpense);
   const { t } = useTranslation();
   const locale = currentMoneyLocale();
   const members = activeMembers(group);
@@ -90,8 +120,10 @@ function ExpenseForm({
   const create = useCreateExpense(group.id);
   const update = useUpdateExpense(group.id);
   const remove = useDeleteExpense(group.id);
+  const qc = useQueryClient();
   // Stable per form: a double tap or a retry reuses the same id (idempotent POST).
-  const [newId] = useState(() => Crypto.randomUUID());
+  const [newId, setNewId] = useState(() => Crypto.randomUUID());
+  const [recovering, setRecovering] = useState(false);
   const editing = expense !== undefined;
   const readOnly = editing && !expense.can_edit;
   const today = todayIso(group.timezone);
@@ -148,7 +180,7 @@ function ExpenseForm({
     locale,
   );
   const payerOption = { value: payer, label: memberName(group, payer, t) };
-  const busy = create.isPending || update.isPending || remove.isPending;
+  const busy = create.isPending || update.isPending || remove.isPending || recovering;
 
   const onDescriptionChange = (text: string) => {
     setDescription(text);
@@ -180,11 +212,56 @@ function ExpenseForm({
   const onError = (error: unknown) => {
     const code = apiErrorCode(error);
     if (code === 'member_left') toast.error(t('expenses.memberLeft'));
-    else if (code === 'version_conflict') toast.error(t('expenses.conflict'));
-    else toast.error(t('expenses.saveFailed'));
+    else if (code === 'invalid_payer') {
+      // The chosen payer left the group while the form was open: reload the members.
+      toast.error(t('common.memberGone'));
+      void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
+    } else if (code === 'version_conflict') {
+      Alert.alert(t('expenses.conflictTitle'), t('expenses.conflictBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('expenses.conflictReload'),
+          onPress: () =>
+            void onReload().catch((reloadError: unknown) => {
+              console.warn('Failed to reload the expense after a version conflict', reloadError);
+              toast.error(t('expenses.saveFailed'));
+            }),
+        },
+      ]);
+    } else toast.error(errorMessage(t, error, t('expenses.saveFailed')));
   };
 
   const onSuccess = () => router.back();
+
+  /**
+   * `id_conflict` on create: an earlier save with this id reached the server but its answer
+   * was lost, and the form changed since, so the retry no longer matches it. Open the stored
+   * expense for editing instead of failing on every retry (or duplicating it from a new form).
+   */
+  const recoverSavedExpense = async () => {
+    setRecovering(true);
+    try {
+      const saved = await qc.fetchQuery(expenseQuery(group.id, newId));
+      if (saved.deleted_at !== null) {
+        // Saved and deleted since (deletes are soft, so the id stays taken): the next save
+        // creates a new expense.
+        setNewId(Crypto.randomUUID());
+        toast.error(t('expenses.saveFailed'));
+        return;
+      }
+      // The create's own onSuccess never ran: refresh the balance and lists now.
+      void invalidateExpenseChange(qc, group.id);
+      toast(t('expenses.alreadySaved'));
+      router.replace({ pathname: '/group/[groupId]/expense/[id]', params: { groupId: group.id, id: saved.id } });
+    } catch (error) {
+      console.warn('Failed to open the expense already saved with this id', error);
+      // The id is taken outside this group: the next save creates a new expense.
+      if (error instanceof ApiError && error.status === 404) setNewId(Crypto.randomUUID());
+      toast.error(t('expenses.saveFailed'));
+    } finally {
+      setRecovering(false);
+    }
+  };
 
   const onSave = () => {
     setSubmitted(true);
@@ -209,23 +286,24 @@ function ExpenseForm({
               console.warn('Failed to ask for the notification permission', error),
             );
           },
-          onError,
+          onError: (error) => {
+            if (apiErrorCode(error) === 'id_conflict') void recoverSavedExpense();
+            else onError(error);
+          },
         },
       );
       return;
     }
-    // Send only what changed: any other edit keeps the stored participants and inputs.
-    const changes: ExpenseUpdateInput = {};
-    if (amountCents !== expense.amount_cents) changes.amount_cents = amountCents;
-    if (description.trim() !== expense.description) changes.description = description.trim();
-    if ((categoryId || null) !== expense.category_id) changes.category_id = categoryId || null;
-    if (payer !== expense.payer_member_id) changes.payer_member_id = payer;
-    if (expenseDate !== expense.expense_date) changes.expense_date = expenseDate;
-    const splitChanged = splitSignature(split) !== splitSignature(startSplit);
-    // An exact split must be sent again when the amount changes (the API rejects it otherwise).
-    const resendExact =
-      changes.amount_cents !== undefined && split.enabled && split.mode === 'amount';
-    if (showSplit && (splitChanged || resendExact)) changes.split = toSplitSpec(split);
+    const changes = expenseChanges(expense, {
+      amountCents,
+      description,
+      categoryId: categoryId || null,
+      payerMemberId: payer,
+      expenseDate,
+      split,
+      startSplit,
+      showSplit,
+    });
     if (Object.keys(changes).length === 0) {
       router.back();
       return;
@@ -258,7 +336,9 @@ function ExpenseForm({
       {editing ? (
         <Text className='text-sm text-muted-foreground'>
           {t('expenses.addedBy', { name: userName(group, expense.created_by_user_id, t) })}
-          {expense.updated_by_user_id && expense.updated_at !== expense.created_at
+          {/* Edited = changed after creation (version 1 is the created one). Timestamps
+              are not compared: created_at and updated_at may differ by a few ms on create. */}
+          {expense.updated_by_user_id && expense.version > 1
             ? ` · ${t('expenses.editedBy', { name: userName(group, expense.updated_by_user_id, t) })}`
             : ''}
         </Text>
@@ -271,6 +351,7 @@ function ExpenseForm({
           size='lg'
           valueCents={amountCents}
           onChangeCents={onAmountChange}
+          editable={!readOnly}
           accessibilityLabel={t('expenses.amount')}
           error={submitted && !amountValid ? t('money.invalid') : undefined}
         />

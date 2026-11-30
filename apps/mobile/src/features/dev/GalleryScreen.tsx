@@ -78,7 +78,7 @@ export function GalleryScreen() {
   });
 
   return (
-    <Screen>
+    <Screen offlineNotice={false}>
       <Button
         variant='outline'
         onPress={() => setTheme(scheme === 'dark' ? 'light' : 'dark')}

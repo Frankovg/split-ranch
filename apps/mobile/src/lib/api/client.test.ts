@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
 const refreshSession = vi.fn();
@@ -12,7 +13,8 @@ vi.mock('@/lib/env', () => ({
   },
 }));
 
-const { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, unwrap } = await import('./client');
+const { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, errorMessage, OfflineError, unwrap } =
+  await import('./client');
 
 describe('apiErrorCode', () => {
   it('reads the problem+json code and ignores anything else', () => {
@@ -22,7 +24,48 @@ describe('apiErrorCode', () => {
   });
 });
 
+describe('errorMessage', () => {
+  const t = (key: string) => (key === 'common.needsConnection' ? 'Needs connection' : 'Service unavailable');
+
+  it('asks for a connection when a write was refused offline', () => {
+    expect(errorMessage(t, new OfflineError(), 'Could not save.')).toBe('Needs connection');
+  });
+
+  it('says the service is unavailable for auth_unavailable (503)', () => {
+    expect(errorMessage(t, new ApiError(503, { code: 'auth_unavailable' }), 'Could not save.')).toBe('Service unavailable');
+  });
+
+  it('keeps the screen message for any other failure', () => {
+    expect(errorMessage(t, new ApiError(503, { code: 'other' }), 'Could not save.')).toBe('Could not save.');
+    expect(errorMessage(t, new ApiError(500, 'oops'), 'Could not save.')).toBe('Could not save.');
+    expect(errorMessage(t, new Error('network'), 'Could not save.')).toBe('Could not save.');
+  });
+});
+
 describe('authFetch', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('refuses writes while offline without sending them', async () => {
+    onlineManager.setOnline(false);
+    const fetchImpl = vi.fn<(request: Request) => Promise<Response>>();
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const request = new Request('https://api.test/v1/groups', { method, body: '{}' });
+      await expect(authFetch(request, fetchImpl as typeof fetch)).rejects.toBeInstanceOf(OfflineError);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('still sends reads while offline (queries pause on their own)', async () => {
+    onlineManager.setOnline(false);
+    getSession.mockResolvedValue({ data: { session: { access_token: 'tok' } } });
+    const fetchImpl = vi.fn<(request: Request) => Promise<Response>>().mockResolvedValue(new Response('[]'));
+    const res = await authFetch(new Request('https://api.test/v1/groups'), fetchImpl as typeof fetch);
+    expect(res.status).toBe(200);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('attaches the access token and retries once, with the same body, after refreshing on 401', async () => {
     getSession.mockResolvedValue({ data: { session: { access_token: 'old' } } });
     refreshSession.mockResolvedValue({ data: { session: { access_token: 'new' } }, error: null });

@@ -56,7 +56,7 @@ export function PrivacyScreen() {
     Linking.openURL(`mailto:${email}`).catch(() => toast(t('privacy.contactFailed', { email })));
 
   return (
-    <Screen>
+    <Screen offlineNotice={false}>
       <View className='items-center gap-2 pt-2'>
         <View className='mb-1 size-16 items-center justify-center rounded-full bg-primary/15'>
           <Icon as={ShieldCheck} size={32} className='text-primary' />

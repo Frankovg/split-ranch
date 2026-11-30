@@ -39,6 +39,23 @@ export function moneyParts(cents: number): { negative: boolean; euros: number; c
   return { negative: cents < 0, euros: Math.floor(abs / 100), cents: abs % 100 };
 }
 
+// Intl constructors are expensive (notably on Hermes): one formatter per locale, as the
+// domain does for money.
+const percentFormatters = new Map<string, Intl.NumberFormat>();
+
+/**
+ * Basis points as a localized percentage number without the sign: 3333 -> "33,33" (es),
+ * 7000 -> "70". Up to two decimals and no grouping, so the text also works as input.
+ */
+export function formatPercent(basisPoints: number, locale = 'es-ES'): string {
+  let fmt = percentFormatters.get(locale);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false });
+    percentFormatters.set(locale, fmt);
+  }
+  return fmt.format(basisPoints / 100);
+}
+
 // NBSP (U+00A0) and narrow NBSP (U+202F) that Intl inserts; built from char codes to keep the source ASCII.
 const INTL_SPACES = new RegExp(`[${String.fromCharCode(0xa0, 0x202f)}]`, 'g');
 

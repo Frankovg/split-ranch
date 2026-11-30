@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
+import { errorMessage } from '@/lib/api';
 import { useArchiveCategory, useCategories } from './api';
 import { categoryIcon } from './categories';
 import { ErrorScreen, LoadingScreen } from './components';
@@ -22,7 +23,7 @@ export function CategoriesScreen() {
   const groupId = useGroupId();
   const categories = useCategories(groupId);
   if (categories.isPending) return <LoadingScreen />;
-  if (categories.isError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
+  if (categories.isLoadingError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
   return <Categories groupId={groupId} categories={categories.data} />;
 }
 
@@ -37,7 +38,7 @@ function Categories({ groupId, categories }: { groupId: string; categories: Cate
       {
         text: t('common.delete'),
         style: 'destructive',
-        onPress: () => archive.mutate(category.id, { onError: () => toast.error(t('categories.deleteFailed')) }),
+        onPress: () => archive.mutate(category.id, { onError: (error) => toast.error(errorMessage(t, error, t('categories.deleteFailed'))) }),
       },
     ]);
 

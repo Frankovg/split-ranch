@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Bell, ChevronRight, LogOut, Palette, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toast } from 'sonner-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
@@ -12,8 +13,10 @@ import { Icon } from '@/components/ui/icon';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { signOut } from '@/features/auth/google';
+import { signOut, type SignOutResult } from '@/features/auth/google';
 import { unregisterDevice } from '@/features/notifications/register';
+import { withTimeout } from '@/lib/with-timeout';
+import { isOneOf } from '@/lib/one-of';
 import {
   usePreferencesStore,
   type LanguagePreference,
@@ -25,14 +28,20 @@ import { DeleteAccountDialog } from './DeleteAccountDialog';
 const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 const LANGUAGES: LanguagePreference[] = ['system', 'es', 'en'];
 
+/**
+ * Bounds the push-token removal: offline or with the API asleep it could otherwise block
+ * sign-out for about a minute. Late completion is harmless (it only clears the token).
+ */
+const UNREGISTER_TIMEOUT_MS = 10_000;
+
 /** Stop pushes to this phone first: the API call still needs the session. */
-async function signOutDevice() {
+async function signOutDevice(): Promise<SignOutResult> {
   try {
-    await unregisterDevice();
+    await withTimeout(unregisterDevice(), UNREGISTER_TIMEOUT_MS);
   } catch (error) {
     console.warn('Failed to unregister the push token', error);
   }
-  await signOut();
+  return signOut();
 }
 
 export function SettingsScreen() {
@@ -46,6 +55,7 @@ export function SettingsScreen() {
     })),
   );
   const [deleting, setDeleting] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   // Only the email: the session object changes on every token refresh.
   const email = useSessionStore((s) => s.session?.user.email);
 
@@ -58,6 +68,20 @@ export function SettingsScreen() {
     system: t('settings.languageSystem'),
     es: t('settings.languageEs'),
     en: t('settings.languageEn'),
+  };
+
+  const onSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const { allDevices } = await signOutDevice();
+      // This device is signed out either way; say so when the other devices are not.
+      if (!allDevices) toast(t('auth.signedOutThisDeviceOnly'));
+    } catch (error) {
+      console.warn('Sign-out failed', error);
+      toast.error(t('auth.signOutFailed'));
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (
@@ -74,7 +98,7 @@ export function SettingsScreen() {
               type='single'
               variant='outline'
               value={theme}
-              onValueChange={(v) => v && setTheme(v as ThemePreference)}>
+              onValueChange={(v) => isOneOf(THEMES, v) && setTheme(v)}>
               {THEMES.map((v) => (
                 <ToggleGroupItem key={v} value={v} isFirst={v === 'system'} isLast={v === 'dark'} className='flex-1'>
                   <Text>{themeLabel[v]}</Text>
@@ -88,7 +112,7 @@ export function SettingsScreen() {
               type='single'
               variant='outline'
               value={language}
-              onValueChange={(v) => v && setLanguage(v as LanguagePreference)}>
+              onValueChange={(v) => isOneOf(LANGUAGES, v) && setLanguage(v)}>
               {LANGUAGES.map((v) => (
                 <ToggleGroupItem key={v} value={v} isFirst={v === 'system'} isLast={v === 'en'} className='flex-1'>
                   <Text>{languageLabel[v]}</Text>
@@ -118,9 +142,9 @@ export function SettingsScreen() {
         </CardHeader>
         <CardContent className='gap-3'>
           {email ? <Text className='text-muted-foreground'>{t('auth.signedInAs', { email })}</Text> : null}
-          <Button variant='outline' onPress={() => void signOutDevice()}>
+          <Button variant='outline' disabled={signingOut} onPress={() => void onSignOut()}>
             <Icon as={LogOut} size={18} />
-            <Text>{t('auth.signOut')}</Text>
+            <Text>{signingOut ? t('auth.signingOut') : t('auth.signOut')}</Text>
           </Button>
           <Button variant='outline' className='justify-start' onPress={() => router.navigate('/privacy')}>
             <Icon as={ShieldCheck} size={18} />

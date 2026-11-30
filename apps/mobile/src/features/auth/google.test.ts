@@ -10,6 +10,7 @@ const createAccount = vi.fn<() => Promise<Response>>();
 const presentExplicitSignIn = vi.fn<() => Promise<Response>>();
 const nativeSignOut = vi.fn<() => Promise<void>>();
 const signInWithIdToken = vi.fn();
+const supabaseSignOut = vi.fn<(options: { scope: string }) => Promise<{ error: Error | null }>>();
 const env = { googleWebClientId: 'web-client-id' };
 
 vi.mock('react-native-nitro-google-signin', () => ({
@@ -32,9 +33,10 @@ vi.mock('expo-crypto', () => ({
   digestStringAsync: async (_alg: string, data: string) => createHash('sha256').update(data).digest('hex'),
 }));
 vi.mock('@/lib/env', () => ({ env }));
-vi.mock('@/lib/supabase', () => ({ supabase: { auth: { signInWithIdToken, signOut: vi.fn() } } }));
+vi.mock('@/lib/supabase', () => ({ supabase: { auth: { signInWithIdToken, signOut: supabaseSignOut } } }));
 
-const { readIdTokenNonce, signInWithGoogle, SignInCancelledError, AuthNotConfiguredError } = await import('./google');
+const { readIdTokenNonce, signInWithGoogle, signOut, SignInCancelledError, AuthNotConfiguredError } =
+  await import('./google');
 
 const RAW_NONCE = '07'.repeat(32);
 const HASHED_NONCE = createHash('sha256').update(RAW_NONCE).digest('hex');
@@ -140,5 +142,45 @@ describe('signInWithGoogle', () => {
 
     await expect(signInWithGoogle()).rejects.toBeInstanceOf(AuthNotConfiguredError);
     expect(configure).not.toHaveBeenCalled();
+  });
+});
+
+describe('signOut', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    nativeSignOut.mockResolvedValue();
+  });
+
+  it('signs out every device when the server accepts the global sign-out', async () => {
+    supabaseSignOut.mockResolvedValue({ error: null });
+
+    await expect(signOut()).resolves.toEqual({ allDevices: true });
+    expect(supabaseSignOut).toHaveBeenCalledOnce();
+    expect(supabaseSignOut).toHaveBeenCalledWith({ scope: 'global' });
+    expect(nativeSignOut).toHaveBeenCalledOnce();
+  });
+
+  it('falls back to a local sign-out when the global one fails (e.g. offline)', async () => {
+    supabaseSignOut.mockResolvedValueOnce({ error: new Error('network') }).mockResolvedValueOnce({ error: null });
+
+    await expect(signOut()).resolves.toEqual({ allDevices: false });
+    expect(supabaseSignOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
+    expect(supabaseSignOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(nativeSignOut).toHaveBeenCalledOnce();
+  });
+
+  it('does not retry a local sign-out: it already cleared this device', async () => {
+    supabaseSignOut.mockResolvedValue({ error: new Error('network') });
+
+    await expect(signOut('local')).resolves.toEqual({ allDevices: false });
+    expect(supabaseSignOut).toHaveBeenCalledOnce();
+    expect(supabaseSignOut).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
+  it('still resolves when the Google library sign-out fails', async () => {
+    supabaseSignOut.mockResolvedValue({ error: null });
+    nativeSignOut.mockRejectedValue(new Error('native'));
+
+    await expect(signOut()).resolves.toEqual({ allDevices: true });
   });
 });

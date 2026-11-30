@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
+import { isOneOf } from '@/lib/one-of';
 import { useAppColorScheme } from '@/theme/ThemeSync';
 import { type ColorScheme, tokenColor } from '@/theme/tokens';
 import { useCategories, useGroup, useSummary } from './api';
@@ -29,7 +31,8 @@ import type { DateRange, Summary } from './types';
 type Period = 'month' | 'year' | 'all';
 type Scope = 'group' | 'me';
 
-const PERIODS = ['month', 'year', 'all'] as const;
+const PERIODS = ['month', 'year', 'all'] as const satisfies readonly Period[];
+const SCOPES = ['group', 'me'] as const satisfies readonly Scope[];
 /** Legend rows shown before the legend scrolls. */
 const LEGEND_VISIBLE_ROWS = 5;
 const LEGEND_ROW_HEIGHT = 28;
@@ -72,7 +75,7 @@ export function InsightsScreen() {
   );
 
   if (group.isPending) return <LoadingScreen />;
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
 
   const locale = currentMoneyLocale();
 
@@ -85,9 +88,10 @@ export function InsightsScreen() {
           <RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />
         }
       >
+        <OfflineNotice />
         {/* Filters: one block above the chart. */}
         <View className='gap-3'>
-          <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
+          <Tabs value={period} onValueChange={(v) => isOneOf(PERIODS, v) && setPeriod(v)}>
             <TabsList className='mr-0 h-11 w-full'>
               {PERIODS.map((p) => (
                 <TabsTrigger key={p} value={p} className='flex-1'>
@@ -100,10 +104,10 @@ export function InsightsScreen() {
             type='single'
             variant='outline'
             value={scope}
-            onValueChange={(v) => v && setScope(v as Scope)}
+            onValueChange={(v) => isOneOf(SCOPES, v) && setScope(v)}
             className='w-full'
           >
-            {(['group', 'me'] as const).map((s, i) => (
+            {SCOPES.map((s, i) => (
               <ToggleGroupItem
                 key={s}
                 value={s}
@@ -137,7 +141,7 @@ export function InsightsScreen() {
 
         {summary.isPending ? (
           <Card className='h-48 opacity-60' />
-        ) : summary.isError ? (
+        ) : summary.isLoadingError ? (
           <EmptyState
             icon={AlertTriangle}
             title={t('common.error')}

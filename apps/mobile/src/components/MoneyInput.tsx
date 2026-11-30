@@ -19,6 +19,8 @@ type MoneyInputProps = {
   /** Marks the field invalid (red border) when the message is rendered elsewhere, e.g. by FormField. */
   invalid?: boolean;
   onBlur?: () => void;
+  /** false = read-only (e.g. an expense the user cannot edit). */
+  editable?: boolean;
   nativeID?: string;
   /** Applied to the outer container so callers can size the whole field (e.g. `w-full`). */
   className?: string;
@@ -40,6 +42,7 @@ export function MoneyInput({
   error,
   invalid,
   onBlur,
+  editable = true,
   nativeID,
   className,
 }: MoneyInputProps) {
@@ -77,6 +80,7 @@ export function MoneyInput({
             if (parsed !== null) setText(toText(parsed));
             onBlur?.();
           }}
+          editable={editable}
           keyboardType='decimal-pad'
           inputMode='decimal'
           placeholder={t('money.placeholder')}

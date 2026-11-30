@@ -1,4 +1,5 @@
 import { createApiClient } from '@split-ranch/api-client';
+import { onlineManager } from '@tanstack/react-query';
 import { env, isApiConfigured } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
 
@@ -25,6 +26,33 @@ export function apiErrorCode(error: unknown): string | undefined {
   if (!(error instanceof ApiError) || typeof error.body !== 'object' || error.body === null) return undefined;
   const code = (error.body as { code?: unknown }).code;
   return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * A write (POST/PUT/PATCH/DELETE) attempted while offline. The app is read-only without a
+ * connection (docs/05 "Offline"): nothing is queued, the write is refused before sending.
+ */
+export class OfflineError extends Error {
+  constructor() {
+    super('Changes need a connection');
+    this.name = 'OfflineError';
+  }
+}
+
+/**
+ * What to tell the user when an API call fails: `fallback` (the screen's own "could not
+ * save…"), except when the cause is temporary and not theirs to fix:
+ * - offline: changes need a connection;
+ * - `auth_unavailable` (503): the API could not verify the session with the auth provider,
+ *   so retrying later works and signing in again would not help.
+ */
+export function errorMessage(
+  t: (key: 'common.needsConnection' | 'common.serviceUnavailable') => string,
+  error: unknown,
+  fallback: string,
+): string {
+  if (error instanceof OfflineError) return t('common.needsConnection');
+  return apiErrorCode(error) === 'auth_unavailable' ? t('common.serviceUnavailable') : fallback;
 }
 
 export class ApiNotConfiguredError extends Error {
@@ -54,9 +82,15 @@ function withToken(request: Request, token: string | null): Request {
   return new Request(request, { headers });
 }
 
-/** `fetch` for the API client: token on every request, one refresh+retry on 401. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * `fetch` for the API client: token on every request, one refresh+retry on 401. Writes are
+ * refused while offline (reads still go out: queries pause on their own and keep the cache).
+ */
 export async function authFetch(request: Request, fetchImpl: typeof fetch = fetch): Promise<Response> {
   if (!isApiConfigured) throw new ApiNotConfiguredError();
+  if (!READ_METHODS.has(request.method) && !onlineManager.isOnline()) throw new OfflineError();
   const retry = request.clone();
   const res = await fetchImpl(withToken(request, await currentAccessToken()));
   if (res.status !== 401) return res;
