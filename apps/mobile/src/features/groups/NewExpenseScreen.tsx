@@ -38,6 +38,7 @@ import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from '
 import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName, userName } from './components';
 import { todayIso } from './dates';
+import { expenseChanges } from './expense-changes';
 import { useGroupId } from './route';
 import {
   equalValues,
@@ -48,7 +49,7 @@ import {
 } from './split-form';
 import { splitStateFromRule } from './split-rule';
 import { SplitTable } from './SplitTable';
-import type { Expense, ExpenseUpdateInput, Group, SplitRule } from './types';
+import type { Expense, Group, SplitRule } from './types';
 
 /** Select value of "Other": the expense has no category. */
 const OTHER_CATEGORY = '__other__';
@@ -250,18 +251,16 @@ function ExpenseForm({
       );
       return;
     }
-    // Send only what changed: any other edit keeps the stored participants and inputs.
-    const changes: ExpenseUpdateInput = {};
-    if (amountCents !== expense.amount_cents) changes.amount_cents = amountCents;
-    if (description.trim() !== expense.description) changes.description = description.trim();
-    if ((categoryId || null) !== expense.category_id) changes.category_id = categoryId || null;
-    if (payer !== expense.payer_member_id) changes.payer_member_id = payer;
-    if (expenseDate !== expense.expense_date) changes.expense_date = expenseDate;
-    const splitChanged = splitSignature(split) !== splitSignature(startSplit);
-    // An exact split must be sent again when the amount changes (the API rejects it otherwise).
-    const resendExact =
-      changes.amount_cents !== undefined && split.enabled && split.mode === 'amount';
-    if (showSplit && (splitChanged || resendExact)) changes.split = toSplitSpec(split);
+    const changes = expenseChanges(expense, {
+      amountCents,
+      description,
+      categoryId: categoryId || null,
+      payerMemberId: payer,
+      expenseDate,
+      split,
+      startSplit,
+      showSplit,
+    });
     if (Object.keys(changes).length === 0) {
       router.back();
       return;

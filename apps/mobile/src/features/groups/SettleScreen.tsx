@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { ArrowRight, Check } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +34,7 @@ import {
 import { ErrorScreen, LoadingScreen, memberName } from './components';
 import { instantLabel } from './dates';
 import { useGroupId } from './route';
+import { PaymentIds } from './payment-ids';
 import { checkPartialAmount, halfOf } from './settle-amount';
 import type { Group, Payment, PaymentMethod, Suggestion } from './types';
 
@@ -124,7 +125,7 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const [partial, setPartial] = useState<ReadonlyMap<string, number | null>>(() => new Map());
   const [submitting, setSubmitting] = useState(false);
   // Stable id per suggestion and amount: a retry reuses it, so a payment is never recorded twice.
-  const paymentIds = useRef(new Map<string, string>());
+  const [paymentIds] = useState(() => new PaymentIds(() => Crypto.randomUUID()));
 
   const setPartialAmount = (key: string, cents: number | null | undefined) =>
     setPartial((prev) => {
@@ -175,22 +176,21 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
       selected.map(async (s) => {
         // Validated by `allValid` before the button is enabled.
         const amount = amountFor(s) ?? s.amount_cents;
-        const key = `${suggestionKey(s)}-${s.amount_cents}-${amount}`;
-        let id = paymentIds.current.get(key);
-        if (id === undefined) {
-          id = Crypto.randomUUID();
-          paymentIds.current.set(key, id);
-        }
+        const attempt = {
+          fromMemberId: s.from_member_id,
+          toMemberId: s.to_member_id,
+          owedCents: s.amount_cents,
+          amountCents: amount,
+        };
         await record.mutateAsync({
-          id,
+          id: paymentIds.idFor(attempt),
           from_member_id: s.from_member_id,
           to_member_id: s.to_member_id,
           amount_cents: amount,
           method,
           note: trimmed,
         });
-        // Recorded: an identical suggestion later on (e.g. after a cancel) is a new payment.
-        paymentIds.current.delete(key);
+        paymentIds.recorded(attempt);
         // The next suggestion for this pair (what is still owed) starts again as "pay it all".
         setPartialAmount(suggestionKey(s), undefined);
       }),
