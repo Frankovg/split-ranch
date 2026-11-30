@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import * as Crypto from 'expo-crypto';
-import { ArrowRight, Check } from 'lucide-react-native';
+import { ArrowRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { CheckboxBox } from '@/components/Checkbox';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { MoneyInput } from '@/components/MoneyInput';
 import { MoneyText } from '@/components/MoneyText';
@@ -422,18 +423,6 @@ function PartialAmountEditor({
           <Text>{t('settle.allOfIt', { amount: displayMoney(owed, locale) })}</Text>
         </Button>
       </View>
-    </View>
-  );
-}
-
-function CheckboxBox({ checked }: { checked: boolean }) {
-  return (
-    <View
-      className={cn(
-        'h-6 w-6 items-center justify-center rounded-md border-2',
-        checked ? 'border-primary bg-primary' : 'border-input',
-      )}>
-      {checked ? <Icon as={Check} size={16} className='text-primary-foreground' /> : null}
     </View>
   );
 }
