@@ -18,6 +18,8 @@ const en: typeof es = {
     error: 'Something went wrong',
     retry: 'Retry',
     offline: 'Offline: you may not see the latest changes.',
+    serviceUnavailable: 'The service is not available right now. Please try again in a while.',
+    memberGone: 'That member is no longer in the group. The member list was updated.',
   },
   boot: {
     preparing: 'Getting your ranchs ready…',
@@ -100,7 +102,7 @@ const en: typeof es = {
     remove: 'Remove',
     removeTitle: 'Remove {{name}}',
     removeBody: 'Someone can only be removed with a zero balance.',
-    settleFirst: 'Settle up first: the balance must be zero with no payments pending.',
+    settleFirst: 'Settle up first: the balance must be zero, with no payments pending or disputed.',
     deleteTitle: 'Delete the group',
     deleteBody: 'Only the admin can delete "{{name}}", and only when everyone is settled.',
     deleteConfirm: 'Type the group name to confirm',

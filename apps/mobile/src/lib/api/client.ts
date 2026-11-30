@@ -27,6 +27,16 @@ export function apiErrorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+/**
+ * What to tell the user when an API call fails: `fallback` (the screen's own "could not
+ * save…"), except when the cause is temporary and not theirs to fix. `auth_unavailable`
+ * (503): the API could not verify the session with the auth provider, so retrying later
+ * works and signing in again would not help.
+ */
+export function errorMessage(t: (key: 'common.serviceUnavailable') => string, error: unknown, fallback: string): string {
+  return apiErrorCode(error) === 'auth_unavailable' ? t('common.serviceUnavailable') : fallback;
+}
+
 export class ApiNotConfiguredError extends Error {
   constructor() {
     super('EXPO_PUBLIC_API_URL is not set');

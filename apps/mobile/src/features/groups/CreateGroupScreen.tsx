@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
+import { errorMessage } from '@/lib/api';
 import { useCreateGroup } from './api';
 
 /** New group: a name, then straight into the group (the form leaves the back stack). */
@@ -18,7 +19,7 @@ export function CreateGroupScreen() {
   const submit = () =>
     create.mutate(name.trim(), {
       onSuccess: (group) => router.replace({ pathname: '/group/[groupId]', params: { groupId: group.id } }),
-      onError: () => toast.error(t('groups.createFailed')),
+      onError: (error) => toast.error(errorMessage(t, error, t('groups.createFailed'))),
     });
 
   return (

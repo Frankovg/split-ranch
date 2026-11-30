@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
 import { useCategories, useCategoryPresets, useCreateCategoryPreset, useDeleteCategoryPreset } from './api';
 import { categoriesById, categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
 import { presetKeywordTaken } from './category-presets';
@@ -82,7 +82,7 @@ function Presets({
           setSubmitted(false);
         },
         onError: (error) =>
-          toast.error(apiErrorCode(error) === 'preset_exists' ? t('presets.exists') : t('presets.saveFailed')),
+          toast.error(apiErrorCode(error) === 'preset_exists' ? t('presets.exists') : errorMessage(t, error, t('presets.saveFailed'))),
       },
     );
   };
@@ -172,7 +172,7 @@ function Presets({
                     size='icon'
                     disabled={remove.isPending}
                     accessibilityLabel={t('presets.deleteLabel', { keyword: preset.keyword })}
-                    onPress={() => remove.mutate(preset.id, { onError: () => toast.error(t('presets.deleteFailed')) })}>
+                    onPress={() => remove.mutate(preset.id, { onError: (error) => toast.error(errorMessage(t, error, t('presets.deleteFailed'))) })}>
                     <Icon as={Trash2} size={18} />
                   </Button>
                 </View>

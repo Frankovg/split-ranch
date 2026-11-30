@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { ArrowRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +21,8 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { currentMoneyLocale } from '@/i18n';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
+import { queryKeys } from '@/lib/query/client';
 import { displayMoney } from '@/lib/money';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
@@ -114,6 +116,7 @@ export function SettleScreen() {
  */
 function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Suggestion[] }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const record = useRecordPayment(group.id);
   const [method, setMethod] = useState<PaymentMethod>(DEFAULT_METHOD);
   const [note, setNote] = useState('');
@@ -195,8 +198,15 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
       }),
     );
     setSubmitting(false);
-    if (results.some((r) => r.status === 'rejected')) toast.error(t('settle.actionFailed'));
-    else setNote('');
+    const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => r.reason);
+    const [firstFailure] = failures;
+    if (failures.length === 0) setNote('');
+    else if (failures.some((error) => apiErrorCode(error) === 'invalid_payment')) {
+      // Someone in a suggestion left the group meanwhile: reload the members (balance and
+      // payments are refetched after every recording attempt anyway).
+      toast.error(t('common.memberGone'));
+      void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
+    } else toast.error(errorMessage(t, firstFailure, t('settle.actionFailed')));
   };
 
   const only = selected.length === 1 ? selected[0] : undefined;
@@ -443,7 +453,7 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
           toast.error(
             apiErrorCode(error) === 'payment_state_changed' || apiErrorCode(error) === 'version_conflict'
               ? t('settle.changed')
-              : t('settle.actionFailed'),
+              : errorMessage(t, error, t('settle.actionFailed')),
           ),
       },
     );

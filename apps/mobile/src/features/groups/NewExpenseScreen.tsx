@@ -23,7 +23,8 @@ import {
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
-import { ApiError, apiErrorCode } from '@/lib/api';
+import { ApiError, apiErrorCode, errorMessage } from '@/lib/api';
+import { queryKeys } from '@/lib/query/client';
 import { askOnceInContext } from '@/features/notifications/register';
 import {
   expenseQuery,
@@ -211,7 +212,11 @@ function ExpenseForm({
   const onError = (error: unknown) => {
     const code = apiErrorCode(error);
     if (code === 'member_left') toast.error(t('expenses.memberLeft'));
-    else if (code === 'version_conflict') {
+    else if (code === 'invalid_payer') {
+      // The chosen payer left the group while the form was open: reload the members.
+      toast.error(t('common.memberGone'));
+      void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
+    } else if (code === 'version_conflict') {
       Alert.alert(t('expenses.conflictTitle'), t('expenses.conflictBody'), [
         { text: t('common.cancel'), style: 'cancel' },
         {
@@ -223,7 +228,7 @@ function ExpenseForm({
             }),
         },
       ]);
-    } else toast.error(t('expenses.saveFailed'));
+    } else toast.error(errorMessage(t, error, t('expenses.saveFailed')));
   };
 
   const onSuccess = () => router.back();

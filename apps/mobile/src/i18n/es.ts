@@ -16,6 +16,8 @@ const es = {
     error: 'Algo ha fallado',
     retry: 'Reintentar',
     offline: 'Sin conexión: puede que no veas los últimos cambios.',
+    serviceUnavailable: 'El servicio no está disponible ahora mismo. Inténtalo en un rato.',
+    memberGone: 'Ese miembro ya no está en el grupo. Se actualizó la lista de miembros.',
   },
   boot: {
     preparing: 'Preparando tus ranchs…',
@@ -98,7 +100,7 @@ const es = {
     remove: 'Quitar',
     removeTitle: 'Quitar a {{name}}',
     removeBody: 'Solo se puede quitar a alguien con su balance a cero.',
-    settleFirst: 'Primero hay que quedar en paz: el balance debe ser cero y sin pagos pendientes.',
+    settleFirst: 'Primero hay que quedar en paz: el balance debe ser cero, sin pagos pendientes ni en disputa.',
     deleteTitle: 'Eliminar el grupo',
     deleteBody: 'Solo el administrador puede eliminar «{{name}}», y solo cuando todos estén en paz.',
     deleteConfirm: 'Escribe el nombre del grupo para confirmar',

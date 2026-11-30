@@ -14,6 +14,7 @@ import { currentMoneyLocale } from '@/i18n';
 import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
+import { errorMessage } from '@/lib/api';
 import { useGroup, useSetDefaultRule, useSplitRules } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
@@ -83,7 +84,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
     if (problem !== null || save.isPending) return;
     save.mutate(toRule(state, everyone), {
       onSuccess: () => router.back(),
-      onError: () => toast.error(t('rule.saveFailed')),
+      onError: (error) => toast.error(errorMessage(t, error, t('rule.saveFailed'))),
     });
   };
 

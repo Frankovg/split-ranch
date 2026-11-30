@@ -12,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { reportError } from '@/lib/sentry';
+import { errorMessage } from '@/lib/api';
 import { useNotificationPrefs, useUpdateNotificationPrefs } from './api';
 import { EVENT_PREFS, type EventPref } from './prefs';
 import { pushPermission, requestAndRegister } from './register';
@@ -71,7 +72,7 @@ export function NotificationSettingsScreen() {
   const { permission, setPermission } = usePushPermission();
 
   const save = (changes: NotificationPrefsUpdate) =>
-    update.mutate(changes, { onError: () => toast.error(t('notifications.saveError')) });
+    update.mutate(changes, { onError: (error) => toast.error(errorMessage(t, error, t('notifications.saveError'))) });
 
   const setEnabled = (enabled: boolean) => {
     save({ enabled });

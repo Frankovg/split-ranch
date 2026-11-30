@@ -1,1 +1,1 @@
-export { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, unwrap } from './client';
+export { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, errorMessage, unwrap } from './client';

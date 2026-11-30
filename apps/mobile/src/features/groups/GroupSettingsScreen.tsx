@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { formatPercent } from '@/lib/money';
-import { apiErrorCode } from '@/lib/api';
+import { apiErrorCode, errorMessage } from '@/lib/api';
 import {
   useCreateInvitation,
   useDeleteGroup,
@@ -52,7 +52,7 @@ function Settings({ group }: { group: Group }) {
     toast.error(
       apiErrorCode(error) === 'member_has_open_balance' || apiErrorCode(error) === 'group_has_open_balances'
         ? t('group.settleFirst')
-        : t('common.error'),
+        : errorMessage(t, error, t('common.error')),
     );
 
   const onInvite = () =>
@@ -64,7 +64,7 @@ function Settings({ group }: { group: Group }) {
           console.warn('Share failed', error);
         }
       },
-      onError: () => toast.error(t('group.inviteFailed')),
+      onError: (error) => toast.error(errorMessage(t, error, t('group.inviteFailed'))),
     });
 
   const onLeave = () =>
@@ -101,7 +101,7 @@ function Settings({ group }: { group: Group }) {
             disabled={rename.isPending || name.trim() === '' || name.trim() === group.name}
             onPress={() =>
               rename.mutate(name.trim(), {
-                onError: () => toast.error(t('common.error')),
+                onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
               })
             }>
             <Text>{t('common.save')}</Text>

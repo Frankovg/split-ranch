@@ -12,13 +12,27 @@ vi.mock('@/lib/env', () => ({
   },
 }));
 
-const { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, unwrap } = await import('./client');
+const { api, apiErrorCode, ApiError, ApiNotConfiguredError, authFetch, errorMessage, unwrap } = await import('./client');
 
 describe('apiErrorCode', () => {
   it('reads the problem+json code and ignores anything else', () => {
     expect(apiErrorCode(new ApiError(409, { code: 'member_has_open_balance' }))).toBe('member_has_open_balance');
     expect(apiErrorCode(new ApiError(500, 'oops'))).toBeUndefined();
     expect(apiErrorCode(new Error('network'))).toBeUndefined();
+  });
+});
+
+describe('errorMessage', () => {
+  const t = () => 'Service unavailable';
+
+  it('says the service is unavailable for auth_unavailable (503)', () => {
+    expect(errorMessage(t, new ApiError(503, { code: 'auth_unavailable' }), 'Could not save.')).toBe('Service unavailable');
+  });
+
+  it('keeps the screen message for any other failure', () => {
+    expect(errorMessage(t, new ApiError(503, { code: 'other' }), 'Could not save.')).toBe('Could not save.');
+    expect(errorMessage(t, new ApiError(500, 'oops'), 'Could not save.')).toBe('Could not save.');
+    expect(errorMessage(t, new Error('network'), 'Could not save.')).toBe('Could not save.');
   });
 });
 
