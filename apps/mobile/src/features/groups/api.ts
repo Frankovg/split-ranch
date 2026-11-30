@@ -1,4 +1,11 @@
-import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryKey,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { api, unwrap } from '@/lib/api';
 import { queryKeys } from '@/lib/query/client';
 import { invalidateExpenseChange, invalidatePaymentChange } from './invalidation';
@@ -29,12 +36,26 @@ export function useGroups() {
   return useQuery({ queryKey: queryKeys.groups(), queryFn: () => unwrap(api.GET('/v1/groups')) });
 }
 
-export function useGroup(groupId: string | undefined) {
+/**
+ * A query of one group's data, idle until the group id is known (route params can be
+ * missing for a moment). `enabled` rather than `skipToken`, so `refetch()` keeps working.
+ */
+function useGroupQuery<T>(
+  groupId: string | undefined,
+  queryKey: (groupId: string) => QueryKey,
+  fetch: (groupId: string) => Promise<T>,
+) {
   return useQuery({
-    queryKey: queryKeys.group(groupId ?? ''),
-    queryFn: () => unwrap(api.GET('/v1/groups/{group_id}', { params: { path: { group_id: groupId ?? '' } } })),
+    queryKey: queryKey(groupId ?? ''),
+    queryFn: () => fetch(groupId ?? ''),
     enabled: !!groupId,
   });
+}
+
+export function useGroup(groupId: string | undefined) {
+  return useGroupQuery(groupId, queryKeys.group, (id) =>
+    unwrap(api.GET('/v1/groups/{group_id}', { params: { path: { group_id: id } } })),
+  );
 }
 
 /**
@@ -42,47 +63,33 @@ export function useGroup(groupId: string | undefined) {
  * pickers offer only `selectableCategories`.
  */
 export function useCategories(groupId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.categories(groupId ?? ''),
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/groups/{group_id}/categories', {
-          params: { path: { group_id: groupId ?? '' }, query: { include_archived: true } },
-        }),
-      ),
-    enabled: !!groupId,
-  });
+  return useGroupQuery(groupId, queryKeys.categories, (id) =>
+    unwrap(
+      api.GET('/v1/groups/{group_id}/categories', {
+        params: { path: { group_id: id }, query: { include_archived: true } },
+      }),
+    ),
+  );
 }
 
-/** The group's category presets (keyword â†’ category), empty until members add some. */
+/** The group's category presets (keyword → category), empty until members add some. */
 export function useCategoryPresets(groupId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.categoryPresets(groupId ?? ''),
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/groups/{group_id}/category-presets', { params: { path: { group_id: groupId ?? '' } } }),
-      ),
-    enabled: !!groupId,
-  });
+  return useGroupQuery(groupId, queryKeys.categoryPresets, (id) =>
+    unwrap(api.GET('/v1/groups/{group_id}/category-presets', { params: { path: { group_id: id } } })),
+  );
 }
 
 /** The group's default split rule and its category rules. */
 export function useSplitRules(groupId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.splitRules(groupId ?? ''),
-    queryFn: () =>
-      unwrap(api.GET('/v1/groups/{group_id}/split-rules', { params: { path: { group_id: groupId ?? '' } } })),
-    enabled: !!groupId,
-  });
+  return useGroupQuery(groupId, queryKeys.splitRules, (id) =>
+    unwrap(api.GET('/v1/groups/{group_id}/split-rules', { params: { path: { group_id: id } } })),
+  );
 }
 
 export function useBalance(groupId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.balance(groupId ?? ''),
-    queryFn: () =>
-      unwrap(api.GET('/v1/groups/{group_id}/balance', { params: { path: { group_id: groupId ?? '' } } })),
-    enabled: !!groupId,
-  });
+  return useGroupQuery(groupId, queryKeys.balance, (id) =>
+    unwrap(api.GET('/v1/groups/{group_id}/balance', { params: { path: { group_id: id } } })),
+  );
 }
 
 const EXPENSES_PAGE_SIZE = 50;
@@ -113,13 +120,14 @@ export function useExpensesInfinite(groupId: string | undefined, filters: Expens
 
 /** Total spent and totals per category / payer for the filters (insights). */
 export function useSummary(groupId: string | undefined, filters: SummaryFilters) {
-  return useQuery({
-    queryKey: queryKeys.summary(groupId ?? '', { ...filters }),
-    queryFn: () =>
+  return useGroupQuery(
+    groupId,
+    (id) => queryKeys.summary(id, { ...filters }),
+    (id) =>
       unwrap(
         api.GET('/v1/groups/{group_id}/summary', {
           params: {
-            path: { group_id: groupId ?? '' },
+            path: { group_id: id },
             query: {
               from: filters.from,
               to: filters.to,
@@ -130,8 +138,7 @@ export function useSummary(groupId: string | undefined, filters: SummaryFilters)
           },
         }),
       ),
-    enabled: !!groupId,
-  });
+  );
 }
 
 /** One expense; shared by `useExpense` and `queryClient.fetchQuery` (e.g. QA-1 recovery). */
@@ -155,16 +162,9 @@ export function useExpense(groupId: string | undefined, expenseId: string | unde
 }
 
 export function usePayments(groupId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.payments(groupId ?? ''),
-    queryFn: () =>
-      unwrap(
-        api.GET('/v1/groups/{group_id}/payments', {
-          params: { path: { group_id: groupId ?? '' }, query: { limit: 50 } },
-        }),
-      ),
-    enabled: !!groupId,
-  });
+  return useGroupQuery(groupId, queryKeys.payments, (id) =>
+    unwrap(api.GET('/v1/groups/{group_id}/payments', { params: { path: { group_id: id }, query: { limit: 50 } } })),
+  );
 }
 
 function useInvalidateExpenseChange(groupId: string) {
