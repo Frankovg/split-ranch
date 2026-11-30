@@ -70,6 +70,7 @@ export function SettleScreen() {
       <ErrorScreen
         t={t}
         onRetry={() => {
+          void group.refetch();
           void balance.refetch();
           void payments.refetch();
         }}

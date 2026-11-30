@@ -306,6 +306,7 @@ function ExpenseForm({
           size='lg'
           valueCents={amountCents}
           onChangeCents={onAmountChange}
+          editable={!readOnly}
           accessibilityLabel={t('expenses.amount')}
           error={submitted && !amountValid ? t('money.invalid') : undefined}
         />

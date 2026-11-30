@@ -12,6 +12,7 @@ import { Toaster } from 'sonner-native';
 import { useApiWarmUpOnForeground, warmUpApi } from '@/lib/api/warm-up';
 import { AuthListener } from '@/features/auth/AuthListener';
 import { BootGate } from '@/features/boot/BootGate';
+import { watchGoneGroups } from '@/features/groups/gone-groups';
 import { NotificationObserver } from '@/features/notifications/NotificationObserver';
 import { LanguageSync } from '@/i18n/LanguageSync';
 import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient } from '@/lib/query/client';
@@ -35,6 +36,8 @@ void SplashScreen.preventAutoHideAsync();
 warmUpApi();
 // Offline: queries pause and keep their cached data instead of failing.
 setupOnlineManager();
+// Left or deleted groups: drop their cached data once no screen uses it.
+watchGoneGroups(queryClient);
 
 export default wrapRoot(RootLayout);
 
