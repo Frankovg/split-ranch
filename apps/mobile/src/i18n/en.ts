@@ -48,10 +48,6 @@ const en: typeof es = {
     signedOut: 'You are not signed in. Quick splits still work.',
     signedInAs: 'Signed in as {{email}}',
   },
-  backend: {
-    title: 'Not connected yet',
-    body: 'This screen needs the Splitranch server, which is not connected in this build yet.',
-  },
   home: {
     yourBalance: 'Your balance in the group',
     members: 'Members',

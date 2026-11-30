@@ -43,7 +43,7 @@ All are public (`EXPO_PUBLIC_*` is inlined into the bundle — never secrets) an
 - `app/` — routes only (thin). Root `Stack` with `Stack.Protected`: `(app)` (tabs Inicio · Gastos · Cuentas rápidas · Ajustes) when signed in, `(auth)` (sign-in + signed-out Quick splits list at `/quick-splits`) when signed out, `quick/[id]` always, `dev/gallery` only in `__DEV__`.
 - `src/features/quick-splits/` — `model.ts` (pure updates), `compute.ts` (store → `resolveShares` → `computeBalances` → `settle` from `@split-ranch/domain`), `share-text.ts` (WhatsApp text), screens and components.
 - `src/components/ui/` — React Native Reusables components added with the CLI (owned code; each file has a `// Source:` header listing local changes, mainly 48 dp touch targets).
-- `src/components/` — `MoneyText`, `MoneyInput`, `EmptyState`, `FormField`, `Screen`, `BackendPlaceholder`.
+- `src/components/` — `MoneyText`, `MoneyInput`, `EmptyState`, `FormField`, `Screen`, `OfflineNotice`.
 - `src/lib/` — `money` (re-exports the domain + display helpers), `supabase.ts`, `api/`, `query/`, `storage.ts` (MMKV; session and persisted query cache in AES-256 encrypted MMKV instances whose key lives in SecureStore).
 - `src/stores/` — Zustand: session (mirrored from `onAuthStateChange`), preferences (theme/language, persisted), quick splits (persisted).
 - `src/theme/` — tokens mirror of `global.css` (kept in sync by a test), React Navigation theme, theme sync.

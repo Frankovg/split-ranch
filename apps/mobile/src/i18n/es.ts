@@ -46,10 +46,6 @@ const es = {
     signedOut: 'No has iniciado sesión. Las Cuentas rápidas funcionan igualmente.',
     signedInAs: 'Sesión iniciada como {{email}}',
   },
-  backend: {
-    title: 'Pendiente de conectar',
-    body: 'Esta pantalla necesita el servidor de Splitranch, que aún no está conectado en esta versión.',
-  },
   home: {
     yourBalance: 'Tu balance en el grupo',
     members: 'Miembros',
