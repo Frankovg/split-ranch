@@ -117,7 +117,6 @@ Other tokens:
 | Bottom sheets | `@gorhom/bottom-sheet` |
 | Toasts | `sonner-native` |
 | Storage | `react-native-mmkv`, `expo-secure-store` |
-| Haptics | `expo-haptics` |
 
 ## 5. Conventions for copied components
 - Live in `src/components/ui/`, added only via the Reusables CLI, committed as-is in a first commit, then modified in a second commit (diffs stay reviewable).

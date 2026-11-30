@@ -45,7 +45,6 @@
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.22",
     "expo-font": "~58.0.12",
-    "expo-haptics": "~58.0.8",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
