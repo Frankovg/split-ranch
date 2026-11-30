@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
 import { Logo } from '@/components/Logo';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { SheetModal } from '@/components/SheetModal';
 import { Card } from '@/components/ui/card';
@@ -25,7 +26,7 @@ export function GroupsScreen() {
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(groups.refetch);
 
   if (groups.isPending) return <LoadingScreen />;
-  if (groups.isError) return <ErrorScreen t={t} onRetry={() => void groups.refetch()} />;
+  if (groups.isLoadingError) return <ErrorScreen t={t} onRetry={() => void groups.refetch()} />;
 
   return (
     // Top edge only: the tab bar below already covers the bottom system inset.
@@ -35,6 +36,7 @@ export function GroupsScreen() {
       <View className='items-center px-4 pt-4 pb-4' accessibilityRole='header'>
         <Logo height={26} />
       </View>
+      <OfflineNotice className='mx-4' />
       <FlatList
         data={groups.data}
         keyExtractor={(g) => g.id}

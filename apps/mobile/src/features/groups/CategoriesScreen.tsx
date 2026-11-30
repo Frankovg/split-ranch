@@ -22,7 +22,7 @@ export function CategoriesScreen() {
   const groupId = useGroupId();
   const categories = useCategories(groupId);
   if (categories.isPending) return <LoadingScreen />;
-  if (categories.isError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
+  if (categories.isLoadingError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
   return <Categories groupId={groupId} categories={categories.data} />;
 }
 

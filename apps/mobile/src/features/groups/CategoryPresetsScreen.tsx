@@ -27,7 +27,7 @@ export function CategoryPresetsScreen() {
   const categories = useCategories(groupId);
   const presets = useCategoryPresets(groupId);
   if (!groupId || categories.isPending || presets.isPending) return <LoadingScreen />;
-  if (categories.isError || presets.isError)
+  if (categories.isLoadingError || presets.isLoadingError)
     return (
       <ErrorScreen
         t={t}

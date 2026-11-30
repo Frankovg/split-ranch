@@ -49,7 +49,7 @@ export function EditCategoryScreen() {
   const { categoryId } = useLocalSearchParams<{ categoryId: string }>();
   const categories = useCategories(groupId);
   if (categories.isPending) return <LoadingScreen />;
-  if (categories.isError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
+  if (categories.isLoadingError) return <ErrorScreen t={t} onRetry={() => void categories.refetch()} />;
   const category = categories.data.find((c) => c.id === categoryId && !c.archived_at && !c.is_default);
   // Archived meanwhile, or a default category (named by the app, not editable here).
   if (!category)

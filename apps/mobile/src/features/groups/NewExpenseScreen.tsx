@@ -59,8 +59,9 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
   const groupId = useGroupId();
   const group = useGroup(groupId);
   const expense = useExpense(groupId, expenseId);
-  // A new expense starts from the group's default rule. If the rules cannot be loaded it
-  // starts "Equally": an untouched table is not sent, so the API still applies the rule.
+  // A new expense starts from the group's default rule. If the rules cannot be loaded (or
+  // are not cached while offline, where the query pauses instead of failing) it starts
+  // "Equally": an untouched table is not sent, so the API still applies the rule.
   const rules = useSplitRules(expenseId ? undefined : groupId);
   // Bumped only by an explicit reload after a version conflict: remounting the form is
   // what picks up the latest expense, so a background refetch never resets the user's edits.
@@ -73,11 +74,11 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
     setFormKey((k) => k + 1);
   };
 
-  if (group.isPending || (expenseId ? expense.isPending : rules.isPending)) {
+  if (group.isPending || (expenseId ? expense.isPending : rules.isPending && !rules.isPaused)) {
     return <LoadingScreen />;
   }
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
-  if (expenseId && expense.isError)
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (expenseId && expense.isLoadingError)
     return <ErrorScreen t={t} onRetry={() => void expense.refetch()} />;
   return (
     <ExpenseForm

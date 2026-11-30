@@ -36,7 +36,7 @@ export function SplitRuleScreen() {
   const group = useGroup(groupId);
   const rules = useSplitRules(groupId);
   if (group.isPending || rules.isPending) return <LoadingScreen />;
-  if (group.isError || rules.isError)
+  if (group.isLoadingError || rules.isLoadingError)
     return (
       <ErrorScreen
         t={t}

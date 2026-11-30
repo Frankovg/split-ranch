@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { Collapsible, CollapsibleChevron } from '@/components/Collapsible';
 import { EmptyState } from '@/components/EmptyState';
 import { Fab, FAB_CLEARANCE } from '@/components/Fab';
@@ -50,7 +51,7 @@ export function GroupHomeScreen() {
   );
 
   if (group.isPending || balance.isPending || expenses.isPending) return <LoadingScreen />;
-  if (group.isError || balance.isError || expenses.isError) {
+  if (group.isLoadingError || balance.isLoadingError || expenses.isLoadingError) {
     return (
       <ErrorScreen
         t={t}
@@ -97,6 +98,7 @@ export function GroupHomeScreen() {
           }
           ListHeaderComponent={
             <View className='gap-4 pb-2'>
+              <OfflineNotice />
               <BalanceCard group={g} balance={balance.data} />
               <ExpenseTotals
                 mine={

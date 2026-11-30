@@ -19,6 +19,12 @@ export const queryClient = new QueryClient({
       retry: (failureCount, error) =>
         !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
     },
+    mutations: {
+      // Run even when `onlineManager` reports offline, so a save fails at once with an
+      // error toast instead of waiting silently, unpersisted, for the network. Queueing
+      // offline expenses (docs/05) is a separate change.
+      networkMode: 'always',
+    },
   },
 });
 

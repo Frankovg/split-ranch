@@ -31,7 +31,7 @@ export function GroupSettingsScreen() {
   const { t } = useTranslation();
   const group = useGroup(useGroupId());
   if (group.isPending) return <LoadingScreen />;
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
   return <Settings group={group.data} />;
 }
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
@@ -72,7 +73,7 @@ export function InsightsScreen() {
   );
 
   if (group.isPending) return <LoadingScreen />;
-  if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
+  if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
 
   const locale = currentMoneyLocale();
 
@@ -85,6 +86,7 @@ export function InsightsScreen() {
           <RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />
         }
       >
+        <OfflineNotice />
         {/* Filters: one block above the chart. */}
         <View className='gap-3'>
           <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
@@ -137,7 +139,7 @@ export function InsightsScreen() {
 
         {summary.isPending ? (
           <Card className='h-48 opacity-60' />
-        ) : summary.isError ? (
+        ) : summary.isLoadingError ? (
           <EmptyState
             icon={AlertTriangle}
             title={t('common.error')}

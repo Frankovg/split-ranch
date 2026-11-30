@@ -15,6 +15,7 @@ import { BootGate } from '@/features/boot/BootGate';
 import { NotificationObserver } from '@/features/notifications/NotificationObserver';
 import { LanguageSync } from '@/i18n/LanguageSync';
 import { CACHE_BUSTER, CACHE_MAX_AGE, queryClient } from '@/lib/query/client';
+import { setupOnlineManager } from '@/lib/query/online';
 import { queryPersister } from '@/lib/query/persister';
 import { useAppStateFocus } from '@/lib/query/refresh';
 import { initSentry, wrapErrorBoundary, wrapRoot } from '@/lib/sentry';
@@ -32,6 +33,8 @@ export const ErrorBoundary = wrapErrorBoundary(ExpoErrorBoundary);
 void SplashScreen.preventAutoHideAsync();
 // Start waking the API (Render free plan sleeps when idle) while the splash is still up.
 warmUpApi();
+// Offline: queries pause and keep their cached data instead of failing.
+setupOnlineManager();
 
 export default wrapRoot(RootLayout);
 

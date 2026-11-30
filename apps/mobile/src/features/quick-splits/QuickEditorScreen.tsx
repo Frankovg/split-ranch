@@ -41,7 +41,7 @@ export function QuickEditorScreen({ id }: { id: string }) {
   if (!event || !result) {
     if (deleting) return null;
     return (
-      <Screen>
+      <Screen offlineNotice={false}>
         <EmptyState
           icon={SearchX}
           title={t('quick.notFound')}
@@ -69,7 +69,7 @@ export function QuickEditorScreen({ id }: { id: string }) {
           ),
         }}
       />
-      <Screen>
+      <Screen offlineNotice={false}>
         <View className='gap-1.5'>
           <Label nativeID='quick-title'>{t('quick.eventTitle')}</Label>
           <Input

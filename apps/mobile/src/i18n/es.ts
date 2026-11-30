@@ -15,6 +15,7 @@ const es = {
     loading: 'Cargando…',
     error: 'Algo ha fallado',
     retry: 'Reintentar',
+    offline: 'Sin conexión: puede que no veas los últimos cambios.',
   },
   boot: {
     preparing: 'Preparando tus ranchs…',

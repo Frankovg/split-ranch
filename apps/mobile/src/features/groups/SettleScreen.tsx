@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { MoneyInput } from '@/components/MoneyInput';
 import { MoneyText } from '@/components/MoneyText';
 import { Badge } from '@/components/ui/badge';
@@ -63,7 +64,7 @@ export function SettleScreen() {
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(balance.refetch, payments.refetch);
 
   if (group.isPending || balance.isPending || payments.isPending) return <LoadingScreen />;
-  if (group.isError || balance.isError || payments.isError) {
+  if (group.isLoadingError || balance.isLoadingError || payments.isLoadingError) {
     return (
       <ErrorScreen
         t={t}
@@ -84,6 +85,7 @@ export function SettleScreen() {
         contentContainerClassName='gap-4 px-4 py-4'
         keyboardShouldPersistTaps='handled'
         refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}>
+        <OfflineNotice />
         <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
 
         <Card>

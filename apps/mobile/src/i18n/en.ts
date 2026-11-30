@@ -17,6 +17,7 @@ const en: typeof es = {
     loading: 'Loading…',
     error: 'Something went wrong',
     retry: 'Retry',
+    offline: 'Offline: you may not see the latest changes.',
   },
   boot: {
     preparing: 'Getting your ranchs ready…',
