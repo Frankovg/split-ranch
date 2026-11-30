@@ -110,10 +110,9 @@ Why RHF + Zod: uncontrolled inputs keep re-renders low on mid-range Android phon
 
 ## Offline
 
-**MVP (read-mostly offline):**
-- Persisted query cache: everything seen is available offline (read).
-- Creating an expense offline: mutation is queued (TanStack Query paused mutations persisted to MMKV), shown optimistically with a "pending sync" badge. Client generates the expense UUIDv7, so replays return the stored expense instead of a duplicate.
-- Edits/deletes offline are **disabled** in MVP (button shows "Necesitas conexión").
+**MVP (read-only offline):**
+- Persisted query cache: everything seen is available offline (read). `onlineManager` follows the device network state (`expo-network`): queries pause instead of failing, screens keep their cached data and show an "offline" notice, and they refetch on reconnect.
+- **No changes offline**, nothing is queued: `authFetch` refuses every write (POST/PUT/PATCH/DELETE) before sending it (`OfflineError`), and the screen shows "Necesitas conexión para hacer cambios." (`errorMessage`). This covers creating, editing and deleting expenses, payments, groups, categories and settings alike. Decided 2026-11-30 instead of a queue of paused mutations: simpler, and nothing can be lost on restart, cache expiry or sign-out.
 - Quick splits are fully offline by design and never leave the phone (no sync).
 
 **Post-MVP (full offline), strategy:**

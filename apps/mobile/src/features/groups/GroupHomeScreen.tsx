@@ -222,16 +222,18 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
                 ? t('money.youOwe', { amount: displayMoney(-myNet, locale) })
                 : t('money.settled')}
           </Text>
+          {/* Visible folded too: the balance counts only confirmed payments while Settle up
+              already discounts sent ones, so without this line the two seem to disagree. */}
+          {pending > 0 ? (
+            <Text className='text-sm text-muted-foreground'>
+              {t('home.pendingFolded', { amount: displayMoney(pending, locale) })}
+            </Text>
+          ) : null}
         </View>
         <CollapsibleChevron expanded={expanded} />
       </Pressable>
       <Collapsible expanded={expanded}>
         <CardContent className='gap-1 px-4 pb-3'>
-          {pending > 0 ? (
-            <Text className='text-sm text-muted-foreground'>
-              {t('settle.pendingConfirmation', { amount: displayMoney(pending, locale) })}
-            </Text>
-          ) : null}
           {mySuggestions.map((s) => (
             <Text key={`${s.from_member_id}-${s.to_member_id}`} className='text-sm'>
               {t('settle.suggestion', {

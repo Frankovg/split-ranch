@@ -17,6 +17,7 @@ const es = {
     retry: 'Reintentar',
     offline: 'Sin conexión: puede que no veas los últimos cambios.',
     serviceUnavailable: 'El servicio no está disponible ahora mismo. Inténtalo en un rato.',
+    needsConnection: 'Necesitas conexión para hacer cambios.',
     memberGone: 'Ese miembro ya no está en el grupo. Se actualizó la lista de miembros.',
   },
   boot: {
@@ -55,6 +56,7 @@ const es = {
   },
   home: {
     yourBalance: 'Tu balance en el grupo',
+    pendingFolded: '{{amount}} en pagos sin confirmar: el balance cambia cuando se confirman.',
     members: 'Miembros',
     you: 'Tú',
     collapseBalance: 'Ocultar el detalle del balance',
@@ -133,7 +135,6 @@ const es = {
     open: 'Saldar cuentas',
     nothingToPay: 'Nadie debe nada.',
     suggestion: '{{from}} → {{to}}: {{amount}}',
-    pendingConfirmation: '{{amount}} pendientes de confirmar',
     method: 'Cómo se pagó',
     method_bizum: 'Bizum',
     method_bank_transfer: 'Transferencia',

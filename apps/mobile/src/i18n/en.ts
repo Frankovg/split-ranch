@@ -19,6 +19,7 @@ const en: typeof es = {
     retry: 'Retry',
     offline: 'Offline: you may not see the latest changes.',
     serviceUnavailable: 'The service is not available right now. Please try again in a while.',
+    needsConnection: 'You need a connection to make changes.',
     memberGone: 'That member is no longer in the group. The member list was updated.',
   },
   boot: {
@@ -57,6 +58,7 @@ const en: typeof es = {
   },
   home: {
     yourBalance: 'Your balance in the group',
+    pendingFolded: '{{amount}} in payments waiting for confirmation: the balance changes once they are confirmed.',
     members: 'Members',
     you: 'You',
     collapseBalance: 'Hides the balance details',
@@ -135,7 +137,6 @@ const en: typeof es = {
     open: 'Settle up',
     nothingToPay: 'Nobody owes anything.',
     suggestion: '{{from}} → {{to}}: {{amount}}',
-    pendingConfirmation: '{{amount}} waiting for confirmation',
     method: 'How it was paid',
     method_bizum: 'Bizum',
     method_bank_transfer: 'Bank transfer',

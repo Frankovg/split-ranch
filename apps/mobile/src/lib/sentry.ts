@@ -6,7 +6,7 @@ import {
   wrapExpoRouterErrorBoundary,
 } from '@sentry/react-native';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
-import { ApiError } from '@/lib/api';
+import { ApiError, OfflineError } from '@/lib/api';
 import { env, isSentryConfigured } from '@/lib/env';
 
 /**
@@ -44,11 +44,13 @@ export const wrapErrorBoundary: typeof wrapExpoRouterErrorBoundary = isSentryCon
   : passThrough;
 
 /**
- * Whether a handled error is worth an event: not a lost connection (expected on a phone)
- * and not an API 5xx, which the API already reports to Sentry with its full context.
+ * Whether a handled error is worth an event: not a lost connection (expected on a phone),
+ * not a write refused because the app is offline, and not an API 5xx, which the API
+ * already reports to Sentry with its full context.
  */
 export function isReportable(error: unknown): boolean {
   if (error instanceof TypeError && error.message === 'Network request failed') return false;
+  if (error instanceof OfflineError) return false;
   if (error instanceof ApiError && error.status >= 500) return false;
   return true;
 }
