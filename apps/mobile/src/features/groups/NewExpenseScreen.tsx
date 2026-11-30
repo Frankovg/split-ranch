@@ -62,6 +62,16 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
   // A new expense starts from the group's default rule. If the rules cannot be loaded it
   // starts "Equally": an untouched table is not sent, so the API still applies the rule.
   const rules = useSplitRules(expenseId ? undefined : groupId);
+  // Bumped only by an explicit reload after a version conflict: remounting the form is
+  // what picks up the latest expense, so a background refetch never resets the user's edits.
+  const [formKey, setFormKey] = useState(0);
+
+  const reload = async () => {
+    const result = await expense.refetch();
+    // A failed refetch keeps the old data: do not remount the form with it.
+    if (result.isError) throw result.error;
+    setFormKey((k) => k + 1);
+  };
 
   if (group.isPending || (expenseId ? expense.isPending : rules.isPending)) {
     return <LoadingScreen />;
@@ -69,18 +79,32 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
   if (group.isError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
   if (expenseId && expense.isError)
     return <ErrorScreen t={t} onRetry={() => void expense.refetch()} />;
-  return <ExpenseForm group={group.data} expense={expense.data} defaultRule={rules.data?.default} />;
+  return (
+    <ExpenseForm
+      key={formKey}
+      group={group.data}
+      initialExpense={expense.data}
+      defaultRule={rules.data?.default}
+      onReload={reload}
+    />
+  );
 }
 
 function ExpenseForm({
   group,
-  expense,
+  initialExpense,
   defaultRule,
+  onReload,
 }: {
   group: Group;
-  expense?: Expense;
+  initialExpense?: Expense;
   defaultRule?: SplitRule;
+  onReload: () => Promise<void>;
 }) {
+  // The version the form was opened with. The diff and `If-Match` are computed against it,
+  // never against a newer copy refetched meanwhile: that would silently revert other
+  // members' changes instead of getting a version conflict.
+  const [expense] = useState(initialExpense);
   const { t } = useTranslation();
   const locale = currentMoneyLocale();
   const members = activeMembers(group);
@@ -180,8 +204,19 @@ function ExpenseForm({
   const onError = (error: unknown) => {
     const code = apiErrorCode(error);
     if (code === 'member_left') toast.error(t('expenses.memberLeft'));
-    else if (code === 'version_conflict') toast.error(t('expenses.conflict'));
-    else toast.error(t('expenses.saveFailed'));
+    else if (code === 'version_conflict') {
+      Alert.alert(t('expenses.conflictTitle'), t('expenses.conflictBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('expenses.conflictReload'),
+          onPress: () =>
+            void onReload().catch((reloadError: unknown) => {
+              console.warn('Failed to reload the expense after a version conflict', reloadError);
+              toast.error(t('expenses.saveFailed'));
+            }),
+        },
+      ]);
+    } else toast.error(t('expenses.saveFailed'));
   };
 
   const onSuccess = () => router.back();
