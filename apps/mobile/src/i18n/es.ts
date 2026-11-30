@@ -203,6 +203,7 @@ const es = {
     addCategory: 'Añadir categoría',
     descriptionRequired: 'Escribe una descripción.',
     saveFailed: 'No se pudo guardar el gasto.',
+    alreadySaved: 'Este gasto ya se había guardado. Revísalo y vuelve a aplicar tus cambios.',
     deleteTitle: '¿Eliminar el gasto?',
     deleteBody: '«{{description}}» dejará de contar en el balance. Queda en el historial.',
     memberLeft: 'Este gasto incluye a alguien que ya salió del grupo y no se puede cambiar.',

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
@@ -22,9 +23,10 @@ import {
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
-import { apiErrorCode } from '@/lib/api';
+import { ApiError, apiErrorCode } from '@/lib/api';
 import { askOnceInContext } from '@/features/notifications/register';
 import {
+  expenseQuery,
   useCategories,
   useCategoryPresets,
   useCreateExpense,
@@ -39,6 +41,7 @@ import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName, userName } from './components';
 import { todayIso } from './dates';
 import { expenseChanges } from './expense-changes';
+import { invalidateExpenseChange } from './invalidation';
 import { useGroupId } from './route';
 import {
   equalValues,
@@ -116,8 +119,10 @@ function ExpenseForm({
   const create = useCreateExpense(group.id);
   const update = useUpdateExpense(group.id);
   const remove = useDeleteExpense(group.id);
+  const qc = useQueryClient();
   // Stable per form: a double tap or a retry reuses the same id (idempotent POST).
-  const [newId] = useState(() => Crypto.randomUUID());
+  const [newId, setNewId] = useState(() => Crypto.randomUUID());
+  const [recovering, setRecovering] = useState(false);
   const editing = expense !== undefined;
   const readOnly = editing && !expense.can_edit;
   const today = todayIso(group.timezone);
@@ -174,7 +179,7 @@ function ExpenseForm({
     locale,
   );
   const payerOption = { value: payer, label: memberName(group, payer, t) };
-  const busy = create.isPending || update.isPending || remove.isPending;
+  const busy = create.isPending || update.isPending || remove.isPending || recovering;
 
   const onDescriptionChange = (text: string) => {
     setDescription(text);
@@ -223,6 +228,36 @@ function ExpenseForm({
 
   const onSuccess = () => router.back();
 
+  /**
+   * `id_conflict` on create: an earlier save with this id reached the server but its answer
+   * was lost, and the form changed since, so the retry no longer matches it. Open the stored
+   * expense for editing instead of failing on every retry (or duplicating it from a new form).
+   */
+  const recoverSavedExpense = async () => {
+    setRecovering(true);
+    try {
+      const saved = await qc.fetchQuery(expenseQuery(group.id, newId));
+      if (saved.deleted_at !== null) {
+        // Saved and deleted since (deletes are soft, so the id stays taken): the next save
+        // creates a new expense.
+        setNewId(Crypto.randomUUID());
+        toast.error(t('expenses.saveFailed'));
+        return;
+      }
+      // The create's own onSuccess never ran: refresh the balance and lists now.
+      void invalidateExpenseChange(qc, group.id);
+      toast(t('expenses.alreadySaved'));
+      router.replace({ pathname: '/group/[groupId]/expense/[id]', params: { groupId: group.id, id: saved.id } });
+    } catch (error) {
+      console.warn('Failed to open the expense already saved with this id', error);
+      // The id is taken outside this group: the next save creates a new expense.
+      if (error instanceof ApiError && error.status === 404) setNewId(Crypto.randomUUID());
+      toast.error(t('expenses.saveFailed'));
+    } finally {
+      setRecovering(false);
+    }
+  };
+
   const onSave = () => {
     setSubmitted(true);
     if (!valid || amountCents === null) return;
@@ -246,7 +281,10 @@ function ExpenseForm({
               console.warn('Failed to ask for the notification permission', error),
             );
           },
-          onError,
+          onError: (error) => {
+            if (apiErrorCode(error) === 'id_conflict') void recoverSavedExpense();
+            else onError(error);
+          },
         },
       );
       return;

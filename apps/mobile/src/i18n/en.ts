@@ -205,6 +205,7 @@ const en: typeof es = {
     addCategory: 'Add category',
     descriptionRequired: 'Write a description.',
     saveFailed: 'Could not save the expense.',
+    alreadySaved: 'This expense had already been saved. Check it and apply your changes again.',
     deleteTitle: 'Delete the expense?',
     deleteBody: '"{{description}}" will no longer count in the balance. It stays in the history.',
     memberLeft: 'This expense includes someone who left the group and cannot be changed.',

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '@/lib/api';
 import { queryKeys } from '@/lib/query/client';
 import { invalidateExpenseChange, invalidatePaymentChange } from './invalidation';
@@ -134,15 +134,22 @@ export function useSummary(groupId: string | undefined, filters: SummaryFilters)
   });
 }
 
-export function useExpense(groupId: string | undefined, expenseId: string | undefined) {
-  return useQuery({
-    queryKey: queryKeys.expense(groupId ?? '', expenseId ?? ''),
+/** One expense; shared by `useExpense` and `queryClient.fetchQuery` (e.g. QA-1 recovery). */
+export function expenseQuery(groupId: string, expenseId: string) {
+  return queryOptions({
+    queryKey: queryKeys.expense(groupId, expenseId),
     queryFn: () =>
       unwrap(
         api.GET('/v1/groups/{group_id}/expenses/{expense_id}', {
-          params: { path: { group_id: groupId ?? '', expense_id: expenseId ?? '' } },
+          params: { path: { group_id: groupId, expense_id: expenseId } },
         }),
       ),
+  });
+}
+
+export function useExpense(groupId: string | undefined, expenseId: string | undefined) {
+  return useQuery({
+    ...expenseQuery(groupId ?? '', expenseId ?? ''),
     enabled: !!groupId && !!expenseId,
   });
 }
