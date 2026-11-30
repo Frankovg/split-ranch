@@ -46,6 +46,11 @@ const es = {
     signedOut: 'No has iniciado sesión. Las Cuentas rápidas funcionan igualmente.',
     signedInAs: 'Sesión iniciada como {{email}}',
   },
+  notFound: {
+    title: 'Página no encontrada',
+    body: 'Este enlace no lleva a ninguna pantalla de Splitranch.',
+    home: 'Ir al inicio',
+  },
   home: {
     yourBalance: 'Tu balance en el grupo',
     members: 'Miembros',

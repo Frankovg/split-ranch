@@ -1,3 +1,4 @@
+import { withGroupRoute } from '@/features/groups/GroupRoute';
 import { EditCategoryScreen } from '@/features/groups/NewCategoryScreen';
 
-export default EditCategoryScreen;
+export default withGroupRoute(EditCategoryScreen);

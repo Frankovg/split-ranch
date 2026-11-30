@@ -48,6 +48,11 @@ const en: typeof es = {
     signedOut: 'You are not signed in. Quick splits still work.',
     signedInAs: 'Signed in as {{email}}',
   },
+  notFound: {
+    title: 'Page not found',
+    body: 'This link does not lead to any Splitranch screen.',
+    home: 'Go to home',
+  },
   home: {
     yourBalance: 'Your balance in the group',
     members: 'Members',

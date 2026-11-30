@@ -1,5 +1,4 @@
+import { withGroupRoute } from '@/features/groups/GroupRoute';
 import { NewCategoryScreen } from '@/features/groups/NewCategoryScreen';
 
-export default function NewCategoryRoute() {
-  return <NewCategoryScreen />;
-}
+export default withGroupRoute(NewCategoryScreen);
