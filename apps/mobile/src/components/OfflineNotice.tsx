@@ -14,7 +14,10 @@ export function OfflineNotice({ className }: { className?: string }) {
   return (
     <View
       className={cn('flex-row items-center gap-2 rounded-lg border border-warning px-3 py-2', className)}
-      accessibilityRole='alert'>
+      // One accessible element, announced when it appears (TalkBack reads the live region).
+      accessible
+      accessibilityRole='alert'
+      accessibilityLiveRegion='polite'>
       <Icon as={WifiOff} size={16} className='text-muted-foreground' />
       <Text className='flex-1 text-sm text-muted-foreground'>{t('common.offline')}</Text>
     </View>

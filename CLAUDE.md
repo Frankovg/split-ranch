@@ -38,7 +38,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy   # mypy is s
 uv run alembic -x url=<local-db-url> upgrade head   # also: downgrade -1, check; never without a local URL
 ```
 
-Mobile / domain: `pnpm --filter @split-ranch/mobile typecheck|test|export:android|doctor`, `pnpm --filter @split-ranch/domain typecheck|test`. Single vitest file: `pnpm --filter @split-ranch/mobile exec vitest run src/features/quick-splits/quick-splits.test.ts`.
+Mobile / domain: `pnpm --filter @split-ranch/mobile typecheck|test|export:android|doctor`, `pnpm --filter @split-ranch/domain typecheck|test`. Single vitest file: `pnpm --filter @split-ranch/mobile exec vitest run src/features/quick-splits/quick-splits.test.ts`. Mobile `test` runs two runners: vitest for pure TS (`src/**/*.test.ts`, Node) and Jest (`jest-expo` + React Native Testing Library) for components (`src/**/*.test.tsx`; import `describe`/`expect`/`jest` from `@jest/globals`, `await render(...)` and `await act(...)` as RNTL v14 expects). Single component test: `pnpm --filter @split-ranch/mobile exec jest src/components/Checkbox.test.tsx`.
 
 CI (`.github/workflows/ci.yml`) runs domain typecheck/lint/test, mobile typecheck/lint/test + `expo export --platform android` (bundle check, no `EXPO_PUBLIC_*` vars), API ruff + format + mypy + pytest (against a Postgres service via `TEST_DATABASE_URL`; includes `alembic check` for model/migration drift and a single-head check), an API-contract job (fails if `packages/api-client` is stale versus the exported OpenAPI; also lints it), and a gitleaks scan.
 
