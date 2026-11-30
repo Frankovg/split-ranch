@@ -205,7 +205,9 @@ function Settings({ group }: { group: Group }) {
             <Input aria-labelledby='confirm-name' value={confirmName} onChangeText={setConfirmName} />
             <Button
               variant='destructive'
-              disabled={deleteGroup.isPending || confirmName.trim() !== group.name}
+              // Trimmed on both sides like the API: names saved with surrounding spaces
+              // (before names were trimmed) must still be deletable.
+              disabled={deleteGroup.isPending || confirmName.trim() !== group.name.trim()}
               onPress={() =>
                 deleteGroup.mutate(confirmName.trim(), {
                   onSuccess: () => router.dismissTo('/'),
