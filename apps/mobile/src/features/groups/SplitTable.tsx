@@ -8,7 +8,7 @@ import { PercentInput } from '@/components/PercentInput';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
-import { displayMoney } from '@/lib/money';
+import { displayMoney, formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { memberName } from './components';
 import {
@@ -169,9 +169,7 @@ export function SplitTable({ group, memberIds, state, onChange, amountCents, rea
       {problem === 'percent_sum' ? (
         <Text className={cn('text-sm', submitted ? 'text-destructive' : 'text-muted-foreground')}>
           {t('expenses.percentSum', {
-            current: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-              sumOf(state.percents, state.included) / 100,
-            ),
+            current: formatPercent(sumOf(state.percents, state.included), locale),
           })}
         </Text>
       ) : null}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
+import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type PercentInputProps = {
@@ -14,10 +15,6 @@ type PercentInputProps = {
   invalid?: boolean;
   className?: string;
 };
-
-function toText(bps: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(bps / 100);
-}
 
 /** "70", "33,33" or "33.33" as basis points; null when not a percentage between 0 and 100. */
 export function parsePercent(text: string): number | null {
@@ -37,13 +34,13 @@ export function PercentInput({
   invalid,
   className,
 }: PercentInputProps) {
-  const [text, setText] = useState(() => toText(valueBasisPoints, locale));
+  const [text, setText] = useState(() => formatPercent(valueBasisPoints, locale));
 
   // Follow outside changes (rebalancing) unless the text already means that value.
   const [prevValue, setPrevValue] = useState(valueBasisPoints);
   if (valueBasisPoints !== prevValue) {
     setPrevValue(valueBasisPoints);
-    if (parsePercent(text) !== valueBasisPoints) setText(toText(valueBasisPoints, locale));
+    if (parsePercent(text) !== valueBasisPoints) setText(formatPercent(valueBasisPoints, locale));
   }
 
   return (
@@ -55,7 +52,7 @@ export function PercentInput({
           const bps = next.trim() === '' ? 0 : parsePercent(next);
           if (bps !== null) onChangeBasisPoints(bps);
         }}
-        onBlur={() => setText(toText(valueBasisPoints, locale))}
+        onBlur={() => setText(formatPercent(valueBasisPoints, locale))}
         keyboardType='decimal-pad'
         inputMode='decimal'
         selectTextOnFocus

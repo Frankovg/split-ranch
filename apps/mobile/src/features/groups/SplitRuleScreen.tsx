@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { currentMoneyLocale } from '@/i18n';
+import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useGroup, useSetDefaultRule, useSplitRules } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
@@ -131,9 +132,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
                   />
                 ) : (
                   <Text className='tabular-nums text-muted-foreground'>
-                    {new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                      (state.percents[id] ?? 0) / 100,
-                    )}{' '}
+                    {formatPercent(state.percents[id] ?? 0, locale)}{' '}
                     %
                   </Text>
                 )}
@@ -143,9 +142,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
           {problem === 'percent_sum' ? (
             <Text className={cn('pt-2 text-sm', submitted ? 'text-destructive' : 'text-muted-foreground')}>
               {t('expenses.percentSum', {
-                current: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                  sumOf(state.percents, everyone) / 100,
-                ),
+                current: formatPercent(sumOf(state.percents, everyone), locale),
               })}
             </Text>
           ) : null}

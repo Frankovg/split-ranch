@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
+import { formatPercent } from '@/lib/money';
 import { apiErrorCode } from '@/lib/api';
 import {
   useCreateInvitation,
@@ -227,10 +228,10 @@ function Settings({ group }: { group: Group }) {
 function RuleSummary({ group, rule }: { group: Group; rule: SplitRule }) {
   const { t } = useTranslation();
   if (rule.split_type !== 'percentages') return t('rule.summaryEqual');
-  const format = new Intl.NumberFormat(currentMoneyLocale(), { maximumFractionDigits: 2 });
+  const locale = currentMoneyLocale();
   const active = new Set(activeMembers(group).map((m) => m.id));
   const parts = rule.shares
     .filter((s) => active.has(s.member_id))
-    .map((s) => `${memberName(group, s.member_id, t)} ${format.format(s.basis_points / 100)} %`);
+    .map((s) => `${memberName(group, s.member_id, t)} ${formatPercent(s.basis_points, locale)} %`);
   return t('rule.summaryCustom', { parts: parts.join(', ') });
 }
