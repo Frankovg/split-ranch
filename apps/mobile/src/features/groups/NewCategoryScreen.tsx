@@ -1,17 +1,20 @@
-import { useState } from 'react';
+import { zCategoryCreate } from '@split-ranch/api-client/zod';
 import { router, useLocalSearchParams } from 'expo-router';
+import type { TFunction } from 'i18next';
 import Tag from 'lucide-react-native/icons/tag';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
 import { EmptyState } from '@/components/EmptyState';
+import { FormField } from '@/components/FormField';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { apiErrorCode, errorMessage } from '@/lib/api';
+import { trimmed, useZodForm } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { useCategories, useCreateCategory, useUpdateCategory } from './api';
 import { CATEGORY_ICONS } from './categories';
@@ -89,6 +92,13 @@ function EditCategory({ groupId, category }: { groupId: string; category: Catego
   );
 }
 
+function buildSchema(t: TFunction) {
+  return z.object({
+    name: trimmed(zCategoryCreate.shape.name, t('categories.nameRequired')),
+    icon: z.enum(ICON_KEYS as [string, ...string[]]),
+  });
+}
+
 function CategoryForm({
   initialName,
   initialIcon,
@@ -101,63 +111,65 @@ function CategoryForm({
   onSave: (input: { name: string; icon: string }) => void;
 }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(initialName);
-  const [icon, setIcon] = useState(initialIcon);
-  const [submitted, setSubmitted] = useState(false);
-  const nameValid = name.trim() !== '';
-
-  const submit = () => {
-    setSubmitted(true);
-    if (!nameValid || pending) return;
-    onSave({ name: name.trim(), icon });
-  };
+  const { control, handleSubmit } = useZodForm(buildSchema(t), {
+    defaultValues: { name: initialName, icon: initialIcon },
+  });
+  const submit = handleSubmit((values) => {
+    if (!pending) onSave(values);
+  });
 
   return (
     <Screen>
-      <View className='gap-1.5'>
-        <Label nativeID='category-name'>{t('categories.name')}</Label>
-        <Input
-          aria-labelledby='category-name'
-          value={name}
-          onChangeText={setName}
-          placeholder={t('categories.namePlaceholder')}
-          maxLength={40}
-          autoFocus={initialName === ''}
-          returnKeyType='done'
-          onSubmitEditing={submit}
-          className={submitted && !nameValid ? 'border-destructive' : undefined}
-        />
-        {submitted && !nameValid ? (
-          <Text className='text-sm text-destructive'>{t('categories.nameRequired')}</Text>
-        ) : null}
-      </View>
+      <FormField
+        control={control}
+        name='name'
+        label={t('categories.name')}
+        render={({ field, fieldState, inputId }) => (
+          <Input
+            aria-labelledby={`${inputId}-label`}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('categories.namePlaceholder')}
+            maxLength={40}
+            autoFocus={initialName === ''}
+            returnKeyType='done'
+            onSubmitEditing={() => void submit()}
+            className={fieldState.error ? 'border-destructive' : undefined}
+          />
+        )}
+      />
 
-      <View className='gap-1.5'>
-        <Label>{t('categories.icon')}</Label>
-        <View className='flex-row flex-wrap gap-2'>
-          {ICON_KEYS.map((key) => {
-            const selected = key === icon;
-            const IconComponent = CATEGORY_ICONS[key];
-            if (!IconComponent) return null;
-            return (
-              <Pressable
-                key={key}
-                role='radio'
-                aria-checked={selected}
-                accessibilityLabel={t('categories.iconLabel', { icon: key })}
-                onPress={() => setIcon(key)}
-                className={cn(
-                  'size-12 items-center justify-center rounded-md border',
-                  selected ? 'border-primary bg-primary/15' : 'border-input active:bg-accent',
-                )}>
-                <Icon as={IconComponent} size={22} className={selected ? 'text-primary' : 'text-foreground'} />
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
+      <FormField
+        control={control}
+        name='icon'
+        label={t('categories.icon')}
+        render={({ field }) => (
+          <View className='flex-row flex-wrap gap-2' role='radiogroup'>
+            {ICON_KEYS.map((key) => {
+              const selected = key === field.value;
+              const IconComponent = CATEGORY_ICONS[key];
+              if (!IconComponent) return null;
+              return (
+                <Pressable
+                  key={key}
+                  role='radio'
+                  aria-checked={selected}
+                  accessibilityLabel={t('categories.iconLabel', { icon: key })}
+                  onPress={() => field.onChange(key)}
+                  className={cn(
+                    'size-12 items-center justify-center rounded-md border',
+                    selected ? 'border-primary bg-primary/15' : 'border-input active:bg-accent',
+                  )}>
+                  <Icon as={IconComponent} size={22} className={selected ? 'text-primary' : 'text-foreground'} />
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      />
 
-      <Button size='lg' disabled={pending} onPress={submit}>
+      <Button size='lg' disabled={pending} onPress={() => void submit()}>
         <Text>{t('common.save')}</Text>
       </Button>
     </Screen>

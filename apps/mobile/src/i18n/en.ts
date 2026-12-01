@@ -82,6 +82,7 @@ const en: typeof es = {
     code: 'Invitation code',
     join: 'Join',
     joinFailed: 'The code is not valid or has expired.',
+    codeMissing: 'Type or paste the 8-character code (or the invitation link).',
     alreadyMember: 'You are already in that group.',
   },
   group: {
@@ -156,6 +157,7 @@ const en: typeof es = {
     remainingOwedToMe: '{{name}} will still owe you {{amount}}',
     settlesAll: 'This settles it in full',
     amountEmpty: 'Enter an amount',
+    nothingSelected: 'Choose at least one payment.',
     amountTooMuch: 'At most {{amount}}, which is what is owed',
     half: 'Half',
     allOfIt: 'All of it ({{amount}})',
@@ -429,6 +431,12 @@ const en: typeof es = {
     payments: 'Who pays whom',
     noPayments: 'All square, nobody owes anything',
     paid: 'paid',
+  },
+  form: {
+    required: 'This field is required.',
+    tooShort: 'Enter at least {{min}} characters.',
+    tooLong: 'At most {{max}} characters.',
+    invalid: 'Invalid value.',
   },
   money: {
     spoken: '{{euros}} euros and {{cents}} cents',

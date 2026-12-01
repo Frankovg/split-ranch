@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { zBasisPointsShare, zEqualSplit, zPercentagesSplit } from '@split-ranch/api-client/zod';
 import { BASIS_POINTS_TOTAL } from '@split-ranch/domain';
 import { router } from 'expo-router';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
 import { PercentInput } from '@/components/PercentInput';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
@@ -15,6 +17,7 @@ import { formatPercent } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
 import { errorMessage } from '@/lib/api';
+import { useZodForm } from '@/lib/forms';
 import { useGroup, useSetDefaultRule, useSplitRules } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
@@ -52,41 +55,63 @@ export function SplitRuleScreen() {
   return <RuleEditor group={group.data} rule={rules.data.default} />;
 }
 
+/**
+ * The rule form, sent as the API's split spec: percentages must add up to 100 % (checked
+ * with `ruleProblem`, the same helper that drives the live hint), and the result must be a
+ * valid "equal" or "percentages" spec for the API.
+ */
+function buildSchema(everyone: readonly string[]) {
+  return z
+    .object({
+      mode: z.enum(RULE_MODES),
+      percents: z.record(z.string(), zBasisPointsShare.shape.basis_points),
+      locked: z.array(z.string()),
+    })
+    .refine((state) => ruleProblem(state, everyone) === null, { path: ['percents'] })
+    .transform((state) => toRule(state, everyone))
+    .pipe(z.discriminatedUnion('split_type', [zEqualSplit, zPercentagesSplit]));
+}
+
 function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
   const { t } = useTranslation();
   const locale = currentMoneyLocale();
   const everyone = activeMembers(group).map((m) => m.id);
   const save = useSetDefaultRule(group.id);
-  const [state, setState] = useState<RuleFormState>(() => ruleFormFromRule(rule, everyone));
-  const [submitted, setSubmitted] = useState(false);
+  const { control, handleSubmit, setValue, getValues, formState } = useZodForm(buildSchema(everyone), {
+    defaultValues: ruleFormFromRule(rule, everyone),
+  });
+  const [mode, percents, locked] = useWatch({ control, name: ['mode', 'percents', 'locked'] });
+  const state: RuleFormState = { mode, percents, locked };
+  const submitted = formState.isSubmitted;
   const membersChanged = ruleMembersChanged(rule, everyone);
   const problem = ruleProblem(state, everyone);
   const unchanged = ruleSignature(toRule(state, everyone)) === ruleSignature(rule) && !membersChanged;
 
-  const setMode = (mode: RuleMode) =>
+  const setMode = (mode: RuleMode) => {
+    const current = getValues();
+    if (mode === current.mode) return;
     // A fresh custom rule starts from equal percentages.
-    setState((s) =>
-      mode === s.mode
-        ? s
-        : mode === 'custom' && s.mode === 'equal'
-          ? { mode, percents: equalValues(BASIS_POINTS_TOTAL, everyone), locked: [] }
-          : { ...s, mode },
-    );
+    if (mode === 'custom' && current.mode === 'equal') {
+      setValue('percents', equalValues(BASIS_POINTS_TOTAL, everyone));
+      setValue('locked', []);
+    }
+    setValue('mode', mode);
+  };
 
-  const setPercent = (id: string, bps: number) =>
-    setState((s) => {
-      const r = rebalance(s.percents, everyone, s.locked, id, bps, BASIS_POINTS_TOTAL);
-      return { ...s, percents: r.values, locked: r.locked };
-    });
+  const setPercent = (id: string, bps: number) => {
+    const current = getValues();
+    const r = rebalance(current.percents, everyone, current.locked, id, bps, BASIS_POINTS_TOTAL);
+    setValue('percents', r.values, { shouldValidate: submitted });
+    setValue('locked', r.locked);
+  };
 
-  const onSave = () => {
-    setSubmitted(true);
-    if (problem !== null || save.isPending) return;
-    save.mutate(toRule(state, everyone), {
+  const onSave = handleSubmit((spec) => {
+    if (save.isPending) return;
+    save.mutate(spec, {
       onSuccess: () => router.back(),
       onError: (error) => toast.error(errorMessage(t, error, t('rule.saveFailed'))),
     });
-  };
+  });
 
   return (
     <Screen>
@@ -156,7 +181,7 @@ function RuleEditor({ group, rule }: { group: Group; rule: SplitRule }) {
 
       <Text className='text-sm text-muted-foreground'>{t('rule.onlyNew')}</Text>
 
-      <Button size='lg' disabled={save.isPending || unchanged} onPress={onSave}>
+      <Button size='lg' disabled={save.isPending || unchanged} onPress={() => void onSave()}>
         <Text>{t('common.save')}</Text>
       </Button>
     </Screen>

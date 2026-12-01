@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { zGroupCreate, zGroupDeleteIn } from '@split-ranch/api-client/zod';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Percent from 'lucide-react-native/icons/percent';
@@ -6,19 +6,22 @@ import Share2 from 'lucide-react-native/icons/share-2';
 import Tags from 'lucide-react-native/icons/tags';
 import UserMinus from 'lucide-react-native/icons/user-minus';
 import Wand2 from 'lucide-react-native/icons/wand-sparkles';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Alert, Share, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
+import { FormField } from '@/components/FormField';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { formatPercent } from '@/lib/money';
 import { apiErrorCode, errorMessage } from '@/lib/api';
+import { trimmed, useZodForm } from '@/lib/forms';
 import {
   useCreateInvitation,
   useDeleteGroup,
@@ -44,13 +47,9 @@ export function GroupSettingsScreen() {
 function Settings({ group }: { group: Group }) {
   const { t } = useTranslation();
   const isAdmin = group.my_role === 'admin';
-  const [name, setName] = useState(group.name);
-  const [confirmName, setConfirmName] = useState('');
-  const rename = useRenameGroup(group.id);
   const invite = useCreateInvitation(group.id);
   const leave = useLeaveGroup(group.id);
   const removeMember = useRemoveMember(group.id);
-  const deleteGroup = useDeleteGroup(group.id);
   const rules = useSplitRules(group.id);
 
   const balanceError = (error: unknown) =>
@@ -99,18 +98,8 @@ function Settings({ group }: { group: Group }) {
         <CardHeader>
           <CardTitle>{t('group.name')}</CardTitle>
         </CardHeader>
-        <CardContent className='gap-3'>
-          <Input aria-label={t('group.name')} value={name} onChangeText={setName} maxLength={80} />
-          <Button
-            variant='outline'
-            disabled={rename.isPending || name.trim() === '' || name.trim() === group.name}
-            onPress={() =>
-              rename.mutate(name.trim(), {
-                onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
-              })
-            }>
-            <Text>{t('common.save')}</Text>
-          </Button>
+        <CardContent>
+          <RenameGroupForm group={group} />
         </CardContent>
       </Card>
 
@@ -206,26 +195,90 @@ function Settings({ group }: { group: Group }) {
             <CardTitle>{t('group.deleteTitle')}</CardTitle>
             <CardDescription>{t('group.deleteBody', { name: group.name })}</CardDescription>
           </CardHeader>
-          <CardContent className='gap-3'>
-            <Label nativeID='confirm-name'>{t('group.deleteConfirm')}</Label>
-            <Input aria-labelledby='confirm-name' value={confirmName} onChangeText={setConfirmName} />
-            <Button
-              variant='destructive'
-              // Trimmed on both sides like the API: names saved with surrounding spaces
-              // (before names were trimmed) must still be deletable.
-              disabled={deleteGroup.isPending || confirmName.trim() !== group.name.trim()}
-              onPress={() =>
-                deleteGroup.mutate(confirmName.trim(), {
-                  onSuccess: () => router.dismissTo('/'),
-                  onError: balanceError,
-                })
-              }>
-              <Text>{t('group.delete')}</Text>
-            </Button>
+          <CardContent>
+            <DeleteGroupForm group={group} onError={balanceError} />
           </CardContent>
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+const renameSchema = z.object({ name: trimmed(zGroupCreate.shape.name) });
+
+/** Rename the group; saving is offered only once the name changed. */
+function RenameGroupForm({ group }: { group: Group }) {
+  const { t } = useTranslation();
+  const rename = useRenameGroup(group.id);
+  const { control, handleSubmit } = useZodForm(renameSchema, { defaultValues: { name: group.name } });
+  const name = useWatch({ control, name: 'name' });
+  const submit = handleSubmit((values) =>
+    rename.mutate(values.name, { onError: (error) => toast.error(errorMessage(t, error, t('common.error'))) }),
+  );
+  return (
+    <View className='gap-3'>
+      <FormField
+        control={control}
+        name='name'
+        label={t('group.name')}
+        render={({ field, fieldState, inputId }) => (
+          <Input
+            aria-labelledby={`${inputId}-label`}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            maxLength={80}
+            className={fieldState.error ? 'border-destructive' : undefined}
+          />
+        )}
+      />
+      <Button variant='outline' disabled={rename.isPending || name.trim() === group.name} onPress={() => void submit()}>
+        <Text>{t('common.save')}</Text>
+      </Button>
+    </View>
+  );
+}
+
+/**
+ * The typed name must match the group's. Trimmed on both sides like the API: names saved
+ * with surrounding spaces (before names were trimmed) must still be deletable.
+ */
+function deleteSchema(groupName: string) {
+  return z.object({
+    confirm_name: trimmed(zGroupDeleteIn.shape.confirm_name).refine((name) => name === groupName.trim()),
+  });
+}
+
+/** Admin only: delete the group after typing its name (the button stays off until it matches). */
+function DeleteGroupForm({ group, onError }: { group: Group; onError: (error: unknown) => void }) {
+  const { t } = useTranslation();
+  const deleteGroup = useDeleteGroup(group.id);
+  const schema = deleteSchema(group.name);
+  const { control, handleSubmit } = useZodForm(schema, { defaultValues: { confirm_name: '' } });
+  const typed = useWatch({ control, name: 'confirm_name' });
+  const matches = schema.safeParse({ confirm_name: typed }).success;
+  const submit = handleSubmit((values) =>
+    deleteGroup.mutate(values.confirm_name, { onSuccess: () => router.dismissTo('/'), onError }),
+  );
+  return (
+    <View className='gap-3'>
+      <FormField
+        control={control}
+        name='confirm_name'
+        label={t('group.deleteConfirm')}
+        render={({ field, inputId }) => (
+          <Input
+            aria-labelledby={`${inputId}-label`}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+          />
+        )}
+      />
+      <Button variant='destructive' disabled={deleteGroup.isPending || !matches} onPress={() => void submit()}>
+        <Text>{t('group.delete')}</Text>
+      </Button>
+    </View>
   );
 }
 

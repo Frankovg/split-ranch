@@ -10,7 +10,7 @@ Splitranch: Android-first app for shared expenses in groups (flat, trip, couple�
 - `apps/mobile` — Expo SDK 58 / React Native dev-client app (not Expo Go), Expo Router, NativeWind, Zustand, i18next (Spanish default, English).
 - `packages/domain` — pure TS money/split/settle logic (`@split-ranch/domain`).
 - `packages/domain-vectors` — language-neutral JSON test vectors.
-- `packages/api-client` — `openapi.json` exported from the API + generated TS types (`@split-ranch/api-client`); never edit by hand.
+- `packages/api-client` — `openapi.json` exported from the API + generated TS types (`@split-ranch/api-client`) and Zod schemas (`@split-ranch/api-client/zod`, used by every mobile form); never edit by hand.
 - `supabase/` — local Supabase CLI stack config (Postgres + Auth). `infra/` — Render blueprint and runbooks.
 
 ## Commands

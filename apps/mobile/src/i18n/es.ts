@@ -80,6 +80,7 @@ const es = {
     code: 'Código de invitación',
     join: 'Unirme',
     joinFailed: 'El código no es válido o ha caducado.',
+    codeMissing: 'Escribe o pega el código de 8 caracteres (o el enlace de invitación).',
     alreadyMember: 'Ya formas parte de ese grupo.',
   },
   group: {
@@ -154,6 +155,7 @@ const es = {
     remainingOwedToMe: '{{name}} te seguirá debiendo {{amount}}',
     settlesAll: 'Con esto queda todo saldado',
     amountEmpty: 'Escribe un importe',
+    nothingSelected: 'Elige al menos un pago.',
     amountTooMuch: 'Como mucho {{amount}}, que es lo que se debe',
     half: 'La mitad',
     allOfIt: 'Todo ({{amount}})',
@@ -428,6 +430,12 @@ const es = {
     payments: 'Quién paga a quién',
     noPayments: 'Están a mano, nadie debe nada',
     paid: 'pagado',
+  },
+  form: {
+    required: 'Este campo es obligatorio.',
+    tooShort: 'Escribe al menos {{min}} caracteres.',
+    tooLong: 'Máximo {{max}} caracteres.',
+    invalid: 'Valor no válido.',
   },
   money: {
     spoken: '{{euros}} euros con {{cents}} céntimos',

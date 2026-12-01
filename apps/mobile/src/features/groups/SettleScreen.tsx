@@ -1,12 +1,17 @@
 import { useState } from 'react';
+import { zPaymentCreate, zPaymentDispute } from '@split-ranch/api-client/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
+import type { TFunction } from 'i18next';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
 import { CheckboxBox } from '@/components/Checkbox';
+import { FormField } from '@/components/FormField';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { MoneyInput } from '@/components/MoneyInput';
 import { MoneyText } from '@/components/MoneyText';
@@ -29,6 +34,7 @@ import { Text } from '@/components/ui/text';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { currentMoneyLocale } from '@/i18n';
 import { apiErrorCode, errorMessage } from '@/lib/api';
+import { trimmed, useZodForm } from '@/lib/forms';
 import { queryKeys } from '@/lib/query/client';
 import { displayMoney } from '@/lib/money';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
@@ -49,8 +55,8 @@ import { PaymentIds } from './payment-ids';
 import { checkPartialAmount, halfOf } from './settle-amount';
 import type { Group, Payment, PaymentMethod, Suggestion } from './types';
 
-// Order shown in the selector; mirrors the API's PaymentMethod.
-const PAYMENT_METHODS: readonly PaymentMethod[] = ['bizum', 'bank_transfer', 'cash', 'other'];
+// The API's payment methods, in the order the selector shows them.
+const PAYMENT_METHODS: readonly PaymentMethod[] = zPaymentCreate.shape.method.options;
 const DEFAULT_METHOD: PaymentMethod = 'bizum';
 
 function suggestionKey(s: Suggestion): string {
@@ -195,28 +201,83 @@ function SettleSkeleton() {
  * Only suggestions the caller pays or receives can be recorded (the API rejects the rest).
  * In a two-person group there is a single suggestion, so no checkbox: it is always included.
  */
+/**
+ * The settle-up form. Values: the shared method and note, the suggestions left out
+ * (deselected rather than selected, so suggestions arriving after a refresh start included)
+ * and the ones paid only in part (keyed like `suggestionKey`; absent = "pay it all", null =
+ * empty or unparseable). Method and note follow the API's PaymentCreate rules; a partial
+ * amount must be more than zero and at most what is owed. The output is the list of
+ * payments to record.
+ */
+function buildSettleSchema(t: TFunction, group: Group, suggestions: readonly Suggestion[]) {
+  const me = group.my_member_id;
+  const showCheckboxes = group.members.filter((m) => m.status !== 'left').length > 2;
+  const locale = currentMoneyLocale();
+  return z
+    .object({
+      method: zPaymentCreate.shape.method,
+      note: z
+        .string()
+        .trim()
+        // Optional in the API: its rules (max length) apply to the text itself.
+        .pipe(zPaymentCreate.shape.note.unwrap().unwrap())
+        .transform((note) => note || undefined),
+      deselected: z.array(z.string()),
+      partial: z.record(z.string(), z.number().nullable()),
+    })
+    .transform((values, ctx) => {
+      const selected = suggestions.filter(
+        (s) =>
+          (s.from_member_id === me || s.to_member_id === me) &&
+          (!showCheckboxes || !values.deselected.includes(suggestionKey(s))),
+      );
+      if (selected.length === 0) {
+        ctx.addIssue({ code: 'custom', path: ['deselected'], message: t('settle.nothingSelected') });
+        return z.NEVER;
+      }
+      const payments = selected.map((s) => {
+        const key = suggestionKey(s);
+        if (!(key in values.partial)) return { suggestion: s, amountCents: s.amount_cents };
+        const check = checkPartialAmount(values.partial[key] ?? null, s.amount_cents);
+        if (check.ok) return { suggestion: s, amountCents: check.amountCents };
+        ctx.addIssue({
+          code: 'custom',
+          path: ['partial', key],
+          message:
+            check.error === 'tooMuch'
+              ? t('settle.amountTooMuch', { amount: displayMoney(s.amount_cents, locale) })
+              : t('settle.amountEmpty'),
+        });
+        return { suggestion: s, amountCents: s.amount_cents };
+      });
+      return { method: values.method, note: values.note, payments };
+    });
+}
+
 function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Suggestion[] }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const record = useRecordPayment(group.id);
-  const [method, setMethod] = useState<PaymentMethod>(DEFAULT_METHOD);
-  const [note, setNote] = useState('');
-  // Deselected rather than selected keys: suggestions arriving after a refresh start included.
-  const [deselected, setDeselected] = useState<ReadonlySet<string>>(() => new Set());
-  // Suggestions paid only in part, keyed like `suggestionKey`; absent means "pay it all" (the default).
-  // The value is the typed amount, null while empty or unparseable.
-  const [partial, setPartial] = useState<ReadonlyMap<string, number | null>>(() => new Map());
-  const [submitting, setSubmitting] = useState(false);
+  const schema = buildSettleSchema(t, group, suggestions);
+  const { control, handleSubmit, setValue, getValues, formState } = useZodForm(schema, {
+    defaultValues: { method: DEFAULT_METHOD, note: '', deselected: [], partial: {} },
+  });
+  const [method, deselectedKeys, partialByKey] = useWatch({
+    control,
+    name: ['method', 'deselected', 'partial'],
+  });
+  const note = useWatch({ control, name: 'note' });
+  // Validated live, so the button and the partial amounts' errors follow what submit checks.
+  const parsed = schema.safeParse({ method, note, deselected: deselectedKeys, partial: partialByKey });
+  const partialError = (key: string) =>
+    parsed.error?.issues.find((issue) => issue.path[0] === 'partial' && issue.path[1] === key)?.message;
   // Stable id per suggestion and amount: a retry reuses it, so a payment is never recorded twice.
   const [paymentIds] = useState(() => new PaymentIds(() => Crypto.randomUUID()));
 
-  const setPartialAmount = (key: string, cents: number | null | undefined) =>
-    setPartial((prev) => {
-      const next = new Map(prev);
-      if (cents === undefined) next.delete(key);
-      else next.set(key, cents);
-      return next;
-    });
+  const setPartialAmount = (key: string, cents: number | null | undefined) => {
+    const { [key]: _previous, ...rest } = getValues('partial');
+    setValue('partial', cents === undefined ? rest : { ...rest, [key]: cents });
+  };
 
   if (suggestions.length === 0) {
     return (
@@ -232,66 +293,56 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const showCheckboxes = group.members.filter((m) => m.status !== 'left').length > 2;
   const isMine = (s: Suggestion) => s.from_member_id === me || s.to_member_id === me;
   const isSelected = (s: Suggestion) =>
-    isMine(s) && (!showCheckboxes || !deselected.has(suggestionKey(s)));
+    isMine(s) && (!showCheckboxes || !deselectedKeys.includes(suggestionKey(s)));
   const actionable = suggestions.filter(isMine);
   const selected = suggestions.filter(isSelected);
   // What each selected suggestion records: the full amount unless a valid partial one was typed.
   const amountFor = (s: Suggestion): number | null => {
     const key = suggestionKey(s);
-    if (!partial.has(key)) return s.amount_cents;
-    const check = checkPartialAmount(partial.get(key) ?? null, s.amount_cents);
-    return check.ok ? check.amountCents : null;
+    if (!(key in partialByKey)) return s.amount_cents;
+    return partialError(key) === undefined ? (partialByKey[key] ?? null) : null;
   };
-  const allValid = selected.every((s) => amountFor(s) !== null);
 
-  const toggle = (s: Suggestion) =>
-    setDeselected((prev) => {
-      const next = new Set(prev);
-      const key = suggestionKey(s);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggle = (s: Suggestion) => {
+    const key = suggestionKey(s);
+    const current = getValues('deselected');
+    setValue('deselected', current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+  };
 
-  const submit = async () => {
-    setSubmitting(true);
-    const trimmed = note.trim() || undefined;
+  const submit = handleSubmit(async ({ method: chosen, note: trimmedNote, payments }) => {
     const results = await Promise.allSettled(
-      selected.map(async (s) => {
-        // Validated by `allValid` before the button is enabled.
-        const amount = amountFor(s) ?? s.amount_cents;
+      payments.map(async ({ suggestion: s, amountCents }) => {
         const attempt = {
           fromMemberId: s.from_member_id,
           toMemberId: s.to_member_id,
           owedCents: s.amount_cents,
-          amountCents: amount,
+          amountCents,
         };
         await record.mutateAsync({
           id: paymentIds.idFor(attempt),
           from_member_id: s.from_member_id,
           to_member_id: s.to_member_id,
-          amount_cents: amount,
-          method,
-          note: trimmed,
+          amount_cents: amountCents,
+          method: chosen,
+          note: trimmedNote,
         });
         paymentIds.recorded(attempt);
         // The next suggestion for this pair (what is still owed) starts again as "pay it all".
         setPartialAmount(suggestionKey(s), undefined);
       }),
     );
-    setSubmitting(false);
     const failures = results
       .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
       .map((r) => r.reason);
     const [firstFailure] = failures;
-    if (failures.length === 0) setNote('');
+    if (failures.length === 0) setValue('note', '');
     else if (failures.some((error) => apiErrorCode(error) === 'invalid_payment')) {
       // Someone in a suggestion left the group meanwhile: reload the members (balance and
       // payments are refetched after every recording attempt anyway).
       toast.error(t('common.memberGone'));
       void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
     } else toast.error(errorMessage(t, firstFailure, t('settle.actionFailed')));
-  };
+  });
 
   const only = selected.length === 1 ? selected[0] : undefined;
   // The single-payment label names the amount, so a partial payment is explicit before recording it.
@@ -322,8 +373,9 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
               checked={isSelected(s)}
               onToggle={() => toggle(s)}
               partialCents={
-                partial.has(suggestionKey(s)) ? (partial.get(suggestionKey(s)) ?? null) : undefined
+                suggestionKey(s) in partialByKey ? (partialByKey[suggestionKey(s)] ?? null) : undefined
               }
+              partialError={partialError(suggestionKey(s))}
               onPartialChange={(cents) => setPartialAmount(suggestionKey(s), cents)}
             />
           </View>
@@ -332,36 +384,46 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
         {actionable.length > 0 ? (
           <View className='gap-4'>
             <Separator />
-            <View className='gap-1.5'>
-              <Label nativeID='settle-method'>{t('settle.method')}</Label>
-              <Select
-                value={{ value: method, label: t(`settle.method_${method}`) }}
-                onValueChange={(option) => {
-                  if (isOneOf(PAYMENT_METHODS, option?.value)) setMethod(option.value);
-                }}
-              >
-                <SelectTrigger aria-labelledby='settle-method'>
-                  <SelectValue placeholder={t('settle.method')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAYMENT_METHODS.map((m) => (
-                    <SelectItem key={m} value={m} label={t(`settle.method_${m}`)} />
-                  ))}
-                </SelectContent>
-              </Select>
-            </View>
-            <View className='gap-1.5'>
-              <Label>{t('settle.note')}</Label>
-              <Input
-                aria-label={t('settle.note')}
-                placeholder={t('settle.notePlaceholder')}
-                value={note}
-                onChangeText={setNote}
-                maxLength={280}
-              />
-            </View>
+            <FormField
+              control={control}
+              name='method'
+              label={t('settle.method')}
+              render={({ field, inputId }) => (
+                <Select
+                  value={{ value: field.value, label: t(`settle.method_${field.value}`) }}
+                  onValueChange={(option) => {
+                    if (isOneOf(PAYMENT_METHODS, option?.value)) field.onChange(option.value);
+                  }}
+                >
+                  <SelectTrigger aria-labelledby={`${inputId}-label`}>
+                    <SelectValue placeholder={t('settle.method')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAYMENT_METHODS.map((m) => (
+                      <SelectItem key={m} value={m} label={t(`settle.method_${m}`)} />
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <FormField
+              control={control}
+              name='note'
+              label={t('settle.note')}
+              render={({ field, fieldState, inputId }) => (
+                <Input
+                  aria-labelledby={`${inputId}-label`}
+                  placeholder={t('settle.notePlaceholder')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  maxLength={280}
+                  className={fieldState.error ? 'border-destructive' : undefined}
+                />
+              )}
+            />
             <Button
-              disabled={submitting || selected.length === 0 || !allValid}
+              disabled={formState.isSubmitting || !parsed.success}
               onPress={() => void submit()}
             >
               <Text>{buttonLabel}</Text>
@@ -381,6 +443,7 @@ function SuggestionRow({
   checked,
   onToggle,
   partialCents,
+  partialError,
   onPartialChange,
 }: {
   group: Group;
@@ -391,6 +454,8 @@ function SuggestionRow({
   onToggle: () => void;
   /** undefined: paying it all (default); number or null: the partial amount being typed. */
   partialCents: number | null | undefined;
+  /** Why the partial amount cannot be recorded (from the form schema), if it cannot. */
+  partialError: string | undefined;
   /** undefined goes back to paying it all. */
   onPartialChange: (cents: number | null | undefined) => void;
 }) {
@@ -464,6 +529,7 @@ function SuggestionRow({
           suggestion={suggestion}
           iPay={iPay}
           valueCents={partialCents}
+          error={partialError}
           onChange={onPartialChange}
         />
       )}
@@ -480,12 +546,14 @@ function PartialAmountEditor({
   suggestion,
   iPay,
   valueCents,
+  error,
   onChange,
 }: {
   group: Group;
   suggestion: Suggestion;
   iPay: boolean;
   valueCents: number | null;
+  error: string | undefined;
   onChange: (cents: number | null | undefined) => void;
 }) {
   const { t } = useTranslation();
@@ -495,11 +563,6 @@ function PartialAmountEditor({
   const debtor = memberName(group, suggestion.from_member_id, t);
   const inputId = `settle-partial-${suggestionKey(suggestion)}`;
 
-  const error = check.ok
-    ? undefined
-    : check.error === 'tooMuch'
-      ? t('settle.amountTooMuch', { amount: displayMoney(owed, locale) })
-      : t('settle.amountEmpty');
   const remaining = check.ok
     ? check.remainingCents === 0
       ? t('settle.settlesAll')
@@ -543,11 +606,16 @@ function PartialAmountEditor({
   );
 }
 
+/** "Not received" needs a reason (the API rejects a blank one). */
+const disputeSchema = z.object({ note: trimmed(zPaymentDispute.shape.note) });
+
 function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
   const { t } = useTranslation();
   const action = usePaymentAction(group.id);
-  const [disputeNote, setDisputeNote] = useState('');
   const [disputing, setDisputing] = useState(false);
+  const { control, handleSubmit } = useZodForm(disputeSchema, { defaultValues: { note: '' } });
+  const disputeNote = useWatch({ control, name: 'note' });
+  const canDispute = disputeSchema.safeParse({ note: disputeNote }).success;
   const me = group.my_member_id;
   const iReceive = payment.to_member_id === me;
   const iPay = payment.from_member_id === me;
@@ -610,18 +678,26 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
       ) : null}
       {disputing ? (
         <View className='gap-2'>
-          <Input
-            aria-label={t('settle.disputeNote')}
-            placeholder={t('settle.disputeNote')}
-            value={disputeNote}
-            onChangeText={setDisputeNote}
-            maxLength={280}
+          <FormField
+            control={control}
+            name='note'
+            label={t('settle.disputeNote')}
+            render={({ field, inputId }) => (
+              <Input
+                aria-labelledby={`${inputId}-label`}
+                placeholder={t('settle.disputeNote')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                maxLength={280}
+              />
+            )}
           />
           <Button
             size='sm'
             variant='outline'
-            disabled={action.isPending || disputeNote.trim() === ''}
-            onPress={() => run('dispute', disputeNote.trim())}
+            disabled={action.isPending || !canDispute}
+            onPress={() => void handleSubmit(({ note }) => run('dispute', note))()}
           >
             <Text>{t('settle.notReceived')}</Text>
           </Button>

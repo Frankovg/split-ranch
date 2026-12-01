@@ -1,6 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import Trash2 from 'lucide-react-native/icons/trash';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 import { z } from 'zod';
@@ -18,6 +17,7 @@ import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useZodForm } from '@/lib/forms';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
 import { useQuickSplitsStore } from '@/stores/quick-splits';
 import { payersGap } from '../model';
@@ -53,8 +53,6 @@ function buildSchema(t: (key: SchemaKey) => string, participants: readonly Quick
     );
 }
 
-type ExpenseForm = z.input<ReturnType<typeof buildSchema>>;
-
 type ExpenseDialogProps = {
   event: QuickEvent;
   /** Existing expense to edit, or null to create one. */
@@ -69,8 +67,7 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
   const removeExpense = useQuickSplitsStore((s) => s.removeExpense);
   const everyone = event.participants.map((p) => p.id);
 
-  const { control, handleSubmit, getValues, setValue } = useForm<ExpenseForm>({
-    resolver: zodResolver(buildSchema(t, event.participants)),
+  const { control, handleSubmit, getValues, setValue } = useZodForm(buildSchema(t, event.participants), {
     defaultValues: {
       description: expense?.description ?? '',
       amountCents: expense?.amountCents ?? null,
