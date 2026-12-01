@@ -1,7 +1,5 @@
 """Users: ensure_user and profile."""
 
-from __future__ import annotations
-
 import threading
 import time
 from uuid import UUID

@@ -1,7 +1,5 @@
 """B3: on shutdown the app closes what it created, and leaves injected objects alone."""
 
-from __future__ import annotations
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

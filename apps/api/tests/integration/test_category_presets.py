@@ -1,7 +1,5 @@
 """Category presets: keywords that pick a category for new expenses (per group)."""
 
-from __future__ import annotations
-
 import uuid
 from collections.abc import Callable
 

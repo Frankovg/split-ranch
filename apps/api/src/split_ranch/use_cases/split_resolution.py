@@ -3,8 +3,6 @@
 Pure functions over already-loaded data; the domain does the arithmetic.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from uuid import UUID

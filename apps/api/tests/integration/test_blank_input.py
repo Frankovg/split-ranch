@@ -1,7 +1,5 @@
 """Names and descriptions are trimmed by the schemas: blank input is a 422, never a 500."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from typing import Any
 

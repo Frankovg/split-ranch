@@ -4,8 +4,6 @@ The notifier dependency is replaced by one that dispatches right away inside the
 transaction, with an Expo client over httpx.MockTransport that records every message.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
 from collections.abc import Callable

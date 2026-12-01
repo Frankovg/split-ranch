@@ -4,8 +4,6 @@ Unlike the other integration tests these do not run inside the rolled-back test
 transaction: each case commits its own group and truncates the `app` tables afterwards.
 """
 
-from __future__ import annotations
-
 import threading
 import uuid
 from collections.abc import Callable, Iterator

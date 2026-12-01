@@ -1,7 +1,5 @@
 """docs/03 worked example end to end: running balance, suggestions and payments."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID

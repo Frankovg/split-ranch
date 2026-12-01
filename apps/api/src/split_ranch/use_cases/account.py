@@ -1,7 +1,5 @@
 """Account deletion (GDPR erasure, Google Play requirement)."""
 
-from __future__ import annotations
-
 import structlog
 from sqlalchemy import delete
 from sqlalchemy.orm import Session

@@ -1,7 +1,5 @@
 """Alembic: single head, models vs migrations drift, round trip and the 0006 guard."""
 
-from __future__ import annotations
-
 import pytest
 from alembic import command
 from alembic.config import Config

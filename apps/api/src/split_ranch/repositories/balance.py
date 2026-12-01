@@ -4,8 +4,6 @@ The group has no periods, so its ledger grows forever: summing in SQL returns on
 member instead of every live expense, share and payment.
 """
 
-from __future__ import annotations
-
 from uuid import UUID
 
 from sqlalchemy import and_, func, literal, select, union_all

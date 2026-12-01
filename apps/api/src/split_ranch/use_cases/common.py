@@ -1,7 +1,5 @@
 """Helpers shared by use cases: authorisation, versions, history."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from typing import Any
 from uuid import UUID

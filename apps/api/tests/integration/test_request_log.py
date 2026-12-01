@@ -1,7 +1,5 @@
 """The per-request access log line carries the (hashed) user and the group."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 
 import pytest

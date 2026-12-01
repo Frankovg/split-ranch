@@ -5,8 +5,6 @@ The new secret keys (`sb_secret_...`) are not JWTs: they go in the `apikey` head
 for secret keys (and which legacy `service_role` JWT keys need).
 """
 
-from __future__ import annotations
-
 from typing import Protocol
 from uuid import UUID
 

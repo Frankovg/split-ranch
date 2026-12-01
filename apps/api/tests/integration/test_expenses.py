@@ -1,7 +1,5 @@
 """Expense CRUD: client ids (idempotency), ETag/If-Match, revisions, list."""
 
-from __future__ import annotations
-
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime

@@ -7,8 +7,6 @@ the same rows (the DB triggers already guarantee each expense's shares sum to it
 and the transfers come from the domain's `settle`, in parity with the TS one.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID

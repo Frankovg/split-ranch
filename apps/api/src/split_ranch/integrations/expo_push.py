@@ -6,8 +6,6 @@ and `get_receipts` (delivery result for ticket ids, available for 24 h). When
 security for push notifications" is turned on for the account.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any

@@ -7,8 +7,6 @@ inputs (an amount change re-allocates over them), and a rule change never re-spl
 existing expenses.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime

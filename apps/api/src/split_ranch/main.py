@@ -1,7 +1,5 @@
 """FastAPI application factory. Run with `uvicorn split_ranch.main:app`."""
 
-from __future__ import annotations
-
 import re
 import time
 import uuid

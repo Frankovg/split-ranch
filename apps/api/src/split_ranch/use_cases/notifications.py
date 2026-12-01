@@ -11,8 +11,6 @@ younger than 24 h, Expo's retention) is checked first. Tokens Expo reports as
 `DeviceNotRegistered`, in a ticket or a receipt, are deleted.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta

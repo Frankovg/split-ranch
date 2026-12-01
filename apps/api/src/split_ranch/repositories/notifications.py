@@ -1,7 +1,5 @@
 """Push tokens and the data a notification needs (recipients, names)."""
 
-from __future__ import annotations
-
 from collections.abc import Collection, Sequence
 from datetime import datetime
 from uuid import UUID

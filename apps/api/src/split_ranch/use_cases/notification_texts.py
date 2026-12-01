@@ -4,8 +4,6 @@ The text is built on the server because the push is shown by the OS, without run
 code. Each device's token stores the app language of that device.
 """
 
-from __future__ import annotations
-
 from typing import Literal
 
 Locale = Literal["es", "en"]

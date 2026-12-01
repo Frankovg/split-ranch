@@ -1,7 +1,5 @@
 """Every group route returns 404 to a non-member (generated from the OpenAPI paths)."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from datetime import UTC, datetime
 

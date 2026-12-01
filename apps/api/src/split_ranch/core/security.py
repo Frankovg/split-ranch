@@ -1,7 +1,5 @@
 """Supabase access-token verification against the project JWKS."""
 
-from __future__ import annotations
-
 import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol

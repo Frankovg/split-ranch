@@ -7,8 +7,6 @@ waiting for confirmation (decision D2). When the admin leaves, the role passes t
 active member in canonical order (D1); the last member leaving deletes the group.
 """
 
-from __future__ import annotations
-
 import re
 import secrets
 from collections.abc import Sequence

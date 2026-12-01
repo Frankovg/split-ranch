@@ -1,7 +1,5 @@
 """Shared fixtures: PostgreSQL (TEST_DATABASE_URL or pgserver), app, fake Supabase JWKS."""
 
-from __future__ import annotations
-
 import os
 import time
 import uuid

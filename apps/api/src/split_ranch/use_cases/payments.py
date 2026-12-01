@@ -8,8 +8,6 @@ confirmed payments count in the balance. A confirmed payment is never changed: a
 is fixed with a payment in the opposite direction.
 """
 
-from __future__ import annotations
-
 from datetime import datetime
 from typing import Any
 from uuid import UUID
