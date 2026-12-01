@@ -12,7 +12,9 @@ router = APIRouter(tags=["system"])
 
 
 @router.get("/healthz")
-def healthz() -> dict[str, str]:
+async def healthz() -> dict[str, str]:
+    # async: it never waits for a worker thread, so Render's health check still answers
+    # while every thread is busy (and the instance is not restarted for it).
     return {"status": "ok"}
 
 
