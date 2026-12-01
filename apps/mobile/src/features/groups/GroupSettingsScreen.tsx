@@ -1,6 +1,7 @@
 import { zGroupCreate, zGroupDeleteIn } from '@split-ranch/api-client/zod';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import LogOut from 'lucide-react-native/icons/log-out';
 import Percent from 'lucide-react-native/icons/percent';
 import Share2 from 'lucide-react-native/icons/share-2';
 import Tags from 'lucide-react-native/icons/tags';
@@ -129,6 +130,12 @@ function Settings({ group }: { group: Group }) {
                   <Icon as={UserMinus} size={18} />
                 </Button>
               ) : null}
+              {m.id === group.my_member_id ? (
+                <Button variant='ghost' size='sm' disabled={leave.isPending} onPress={onLeave}>
+                  <Icon as={LogOut} size={18} className='text-destructive' />
+                  <Text className='text-destructive'>{t('group.leave')}</Text>
+                </Button>
+              ) : null}
             </View>
           ))}
           <Text className='pt-2 text-sm text-muted-foreground'>{t('group.inviteHint')}</Text>
@@ -184,10 +191,6 @@ function Settings({ group }: { group: Group }) {
           </Button>
         </CardContent>
       </Card>
-
-      <Button variant='outline' disabled={leave.isPending} onPress={onLeave}>
-        <Text>{t('group.leave')}</Text>
-      </Button>
 
       {isAdmin ? (
         <Card>
