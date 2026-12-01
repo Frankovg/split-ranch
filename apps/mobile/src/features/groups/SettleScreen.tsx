@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { ArrowRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 import { CheckboxBox } from '@/components/Checkbox';
@@ -31,8 +31,9 @@ import {
   type PaymentAction,
   useBalance,
   useGroup,
+  useOpenPayments,
   usePaymentAction,
-  usePayments,
+  usePaymentHistory,
   useRecordPayment,
 } from './api';
 import { ErrorScreen, LoadingScreen, memberName } from './components';
@@ -52,60 +53,105 @@ function suggestionKey(s: Suggestion): string {
 
 /**
  * Settle up: suggested payments (greedy, after counting payments already sent), recorded in bulk
- * from the selected ones the caller is part of, and the payment list where the receiver confirms
- * or disputes and the payer cancels.
+ * from the selected ones the caller is part of; the open payments, where the receiver confirms
+ * or disputes and the payer cancels; and the history of confirmed ones.
  */
 export function SettleScreen() {
   const { t } = useTranslation();
   const groupId = useGroupId();
   const group = useGroup(groupId);
   const balance = useBalance(groupId);
-  const payments = usePayments(groupId);
+  const openPayments = useOpenPayments(groupId);
+  const history = usePaymentHistory(groupId);
   useRefreshOnFocus(groupId);
-  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(balance.refetch, payments.refetch);
+  const { isRefetchingByUser, refetchByUser } = useRefreshByUser(
+    group.refetch,
+    balance.refetch,
+    openPayments.refetch,
+    history.refetch,
+  );
 
-  if (group.isPending || balance.isPending || payments.isPending) return <LoadingScreen />;
-  if (group.isLoadingError || balance.isLoadingError || payments.isLoadingError) {
+  if (group.isPending || balance.isPending || openPayments.isPending || history.isPending) return <LoadingScreen />;
+  if (group.isLoadingError || balance.isLoadingError || openPayments.isLoadingError || history.isLoadingError) {
     return (
       <ErrorScreen
         t={t}
         onRetry={() => {
           void group.refetch();
           void balance.refetch();
-          void payments.refetch();
+          void openPayments.refetch();
+          void history.refetch();
         }}
       />
     );
   }
   const g = group.data;
-  const live = payments.data.items.filter((p) => p.status !== 'cancelled');
+  const open = openPayments.data;
+  const past = history.data.pages.flatMap((page) => page.items);
+  const loadMore = () => {
+    // Guard from the TanStack docs: fetchNextPage while a refetch runs can drop pages.
+    if (history.hasNextPage && !history.isFetching) void history.fetchNextPage();
+  };
 
+  // Virtualized: a group kept for years piles up confirmed payments, loaded page by page.
+  // Open payments sit above them in the header, all of them, so none is ever out of reach.
   return (
     <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
       <ScreenBackground />
-      <ScrollView
-        contentContainerClassName='gap-4 px-4 py-4'
+      <FlatList
+        data={past}
+        keyExtractor={(p) => p.id}
+        contentContainerClassName='px-4 py-4'
         keyboardShouldPersistTaps='handled'
-        refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}>
-        <OfflineNotice />
-        <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('settle.payments')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {live.length === 0 ? <Text className='text-muted-foreground'>{t('settle.noPayments')}</Text> : null}
-            {live.map((p, i) => (
-              <View key={p.id}>
-                {i > 0 ? <Separator /> : null}
-                <PaymentRow group={g} payment={p} />
-              </View>
-            ))}
-          </CardContent>
-        </Card>
-      </ScrollView>
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}
+        ListHeaderComponent={
+          <View className='gap-4'>
+            <OfflineNotice />
+            <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
+            {open.length > 0 ? <OpenPaymentsCard group={g} payments={open} /> : null}
+            {past.length > 0 ? (
+              <Text className='pt-2 text-sm font-semibold text-muted-foreground' role='heading'>
+                {t('settle.history')}
+              </Text>
+            ) : null}
+          </View>
+        }
+        ItemSeparatorComponent={Separator}
+        renderItem={({ item }) => <PaymentRow group={g} payment={item} />}
+        ListEmptyComponent={
+          open.length === 0 ? <Text className='pt-4 text-muted-foreground'>{t('settle.noPayments')}</Text> : undefined
+        }
+        ListFooterComponent={
+          history.isFetchingNextPage ? (
+            <View className='py-4'>
+              <ActivityIndicator />
+            </View>
+          ) : undefined
+        }
+      />
     </SafeAreaView>
+  );
+}
+
+/** Payments waiting for the receiver to confirm them: where each side acts. */
+function OpenPaymentsCard({ group, payments }: { group: Group; payments: Payment[] }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('settle.openPayments')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {payments.map((p, i) => (
+          <View key={p.id}>
+            {i > 0 ? <Separator /> : null}
+            <PaymentRow group={group} payment={p} />
+          </View>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 

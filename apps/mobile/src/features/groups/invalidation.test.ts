@@ -16,7 +16,8 @@ const keys = {
   categoryPresets: queryKeys.categoryPresets(G),
   splitRules: queryKeys.splitRules(G),
   balance: queryKeys.balance(G),
-  payments: queryKeys.payments(G),
+  openPayments: queryKeys.openPayments(G),
+  paymentHistory: queryKeys.paymentHistory(G),
   homeSummary: queryKeys.summary(G, { from: undefined }),
   insightsSummary: queryKeys.summary(G, { from: '2026-01-01', mine: true }),
   homeExpenses: queryKeys.expenses(G, { infinite: true }),
@@ -50,8 +51,8 @@ describe('invalidateExpenseChange', () => {
 });
 
 describe('invalidatePaymentChange', () => {
-  it('invalidates balance and payments of the group only', async () => {
+  it('invalidates balance and both payment lists of the group only', async () => {
     await invalidatePaymentChange(qc, G);
-    expect(invalidated()).toEqual(['balance', 'payments']);
+    expect(invalidated()).toEqual(['balance', 'openPayments', 'paymentHistory']);
   });
 });

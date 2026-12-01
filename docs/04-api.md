@@ -11,7 +11,7 @@ Groups replaced households and periods in migration 0006 (design: [egm/design_dr
 | Auth | `Authorization: Bearer <Supabase access token>` on everything except `/healthz`, `/readyz`, `/config`. Sign-in, refresh and sign-out happen between the app and Supabase Auth; the API has no `/auth/*` routes |
 | Tenancy | Group-scoped routes live under `/groups/{group_id}/…`. The server loads the caller's membership from the DB; non-members **and members who left** get **404** (not 403) to avoid leaking existence |
 | Identity | `user_id`, `created_by`, `actor` never accepted in bodies; derived from the JWT |
-| IDs | UUIDv7. Clients send `id` when creating expenses (optional) and payments (required) |
+| IDs | UUIDs. Server-generated ones are UUIDv7; clients send `id` (any UUID; the app uses random v4) when creating expenses (optional) and payments (required) |
 | Money | `{"amount_cents": 1250}` — integer euro cents (EUR only, no currency field) |
 | Dates | `expense_date: "2026-03-14"` (calendar day in the group time zone); timestamps ISO-8601 UTC |
 | Pagination | Keyset/cursor: `?limit=50&cursor=<opaque>` → `{"items": [...], "next_cursor": "..." | null}`. Default 50, max 200 |
