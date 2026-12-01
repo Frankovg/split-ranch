@@ -79,7 +79,10 @@ export const queryKeys = {
   categoryPresets: (groupId: string) => ['group', groupId, 'category-presets'] as const,
   splitRules: (groupId: string) => ['group', groupId, 'split-rules'] as const,
   balance: (groupId: string) => ['group', groupId, 'balance'] as const,
+  /** Prefix of every payment list of the group (open ones, history). */
   payments: (groupId: string) => ['group', groupId, 'payments'] as const,
+  openPayments: (groupId: string) => ['group', groupId, 'payments', 'open'] as const,
+  paymentHistory: (groupId: string) => ['group', groupId, 'payments', 'history'] as const,
   /** Prefix of every summary of the group, whatever its filters. */
   summaries: (groupId: string) => ['group', groupId, 'summary'] as const,
   summary: (groupId: string, filters: Record<string, unknown> = {}) =>
