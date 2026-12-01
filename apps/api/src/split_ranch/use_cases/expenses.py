@@ -583,17 +583,15 @@ def update_expense(
     expense.updated_by_user_id = actor.user_id
     session.flush()
     _revision(session, expense, "update", actor.user_id, before)
+    # Built before the commit: a read afterwards would open a new transaction that stays
+    # open until the session closes, after the response and its push.
+    involved = _involved_members(session, expense, before)
+    result = to_read(session, actor, expense)
     session.commit()
     notifier.notify(
-        NotificationEvent(
-            "expense_updated",
-            actor.group_id,
-            actor.user_id,
-            expense.id,
-            _involved_members(session, expense, before),
-        )
+        NotificationEvent("expense_updated", actor.group_id, actor.user_id, expense.id, involved)
     )
-    return to_read(session, actor, expense)
+    return result
 
 
 def delete_expense(
@@ -618,13 +616,8 @@ def delete_expense(
     expense.updated_by_user_id = actor.user_id
     session.flush()
     _revision(session, expense, "delete", actor.user_id, before, data.reason)
+    involved = _involved_members(session, expense, before)
     session.commit()
     notifier.notify(
-        NotificationEvent(
-            "expense_deleted",
-            actor.group_id,
-            actor.user_id,
-            expense.id,
-            _involved_members(session, expense, before),
-        )
+        NotificationEvent("expense_deleted", actor.group_id, actor.user_id, expense.id, involved)
     )

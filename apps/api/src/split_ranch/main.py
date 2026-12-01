@@ -1,5 +1,6 @@
 """FastAPI application factory. Run with `uvicorn split_ranch.main:app`."""
 
+import asyncio
 import re
 import time
 import uuid
@@ -13,7 +14,7 @@ from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
 from split_ranch.api.routers import expenses, groups, me, payments, system
-from split_ranch.core.db import create_db_engine, create_session_factory
+from split_ranch.core.db import create_db_engine, create_session_factory, warm_up
 from split_ranch.core.errors import install_error_handlers
 from split_ranch.core.logging import configure_logging
 from split_ranch.core.observability import init_sentry
@@ -32,9 +33,13 @@ REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    # Fetch the JWKS before the first request instead of during it (blocking urllib).
+    # Fetch the JWKS before the first request instead of during it (blocking urllib), and
+    # open the first database connection meanwhile. Each one only logs its failures.
     verifier: TokenVerifier = app.state.token_verifier
-    await run_in_threadpool(verifier.preload)
+    warmups = [run_in_threadpool(verifier.preload)]
+    if app.state.warm_up_engine:
+        warmups.append(run_in_threadpool(warm_up, app.state.engine))
+    await asyncio.gather(*warmups)
     yield
     # Uvicorn has finished the in-flight requests (and their background pushes) by now.
     closers: list[tuple[str, Callable[[], None]]] = app.state.shutdown_closers
@@ -73,6 +78,8 @@ def create_app(
     # one engine across apps) belong to the caller.
     closers: list[tuple[str, Callable[[], None]]] = []
     app.state.shutdown_closers = closers
+    # Only an engine the app creates is warmed up on start-up (tests inject theirs).
+    app.state.warm_up_engine = engine is None
     if engine is None:
         engine = create_db_engine(settings)
         closers.append(("db_engine", engine.dispose))
