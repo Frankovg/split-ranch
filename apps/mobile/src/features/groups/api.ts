@@ -19,6 +19,7 @@ import type {
   ExpenseUpdateInput,
   Payment,
   PaymentCreateInput,
+  PaymentStatus,
   SplitRule,
   SummaryFilters,
 } from './types';
@@ -161,10 +162,57 @@ export function useExpense(groupId: string | undefined, expenseId: string | unde
   });
 }
 
-export function usePayments(groupId: string | undefined) {
-  return useGroupQuery(groupId, queryKeys.payments, (id) =>
-    unwrap(api.GET('/v1/groups/{group_id}/payments', { params: { path: { group_id: id }, query: { limit: 50 } } })),
-  );
+/** Payments still waiting for the receiver: sent, or disputed and not yet resolved. */
+export const OPEN_PAYMENT_STATUSES = ['sent', 'disputed'] as const satisfies readonly PaymentStatus[];
+/** The history below the open payments; cancelled ones are not shown. */
+const PAST_PAYMENT_STATUSES = ['confirmed'] as const satisfies readonly PaymentStatus[];
+const OPEN_PAYMENTS_PAGE_SIZE = 200; // the API's maximum
+const PAYMENTS_PAGE_SIZE = 50;
+
+/**
+ * Every open payment of the group, newest first. All pages are fetched, never just the
+ * latest ones: an open payment hidden behind newer ones could not be confirmed, yet it
+ * still counts as pending in the balance. They are few (each one is settled or cancelled).
+ */
+async function fetchOpenPayments(groupId: string): Promise<Payment[]> {
+  const items: Payment[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await unwrap(
+      api.GET('/v1/groups/{group_id}/payments', {
+        params: {
+          path: { group_id: groupId },
+          query: { status: [...OPEN_PAYMENT_STATUSES], limit: OPEN_PAYMENTS_PAGE_SIZE, cursor },
+        },
+      }),
+    );
+    items.push(...page.items);
+    cursor = page.next_cursor ?? undefined;
+  } while (cursor !== undefined);
+  return items;
+}
+
+export function useOpenPayments(groupId: string | undefined) {
+  return useGroupQuery(groupId, queryKeys.openPayments, fetchOpenPayments);
+}
+
+/** Confirmed payments, newest first, page by page (cursor pagination) as the list scrolls. */
+export function usePaymentHistory(groupId: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.paymentHistory(groupId ?? ''),
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET('/v1/groups/{group_id}/payments', {
+          params: {
+            path: { group_id: groupId ?? '' },
+            query: { status: [...PAST_PAYMENT_STATUSES], limit: PAYMENTS_PAGE_SIZE, cursor: pageParam },
+          },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    enabled: !!groupId,
+  });
 }
 
 function useInvalidateExpenseChange(groupId: string) {

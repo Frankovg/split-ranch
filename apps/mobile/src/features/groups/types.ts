@@ -56,6 +56,7 @@ export type Suggestion = SuggestionRead;
 export type GroupBalance = GroupBalanceRead;
 export type Payment = PaymentRead;
 export type PaymentMethod = PaymentCreate['method'];
+export type PaymentStatus = Payment['status'];
 /** `participants` omitted = group/category rule; otherwise an equal split between them. */
 export type ExpenseCreateInput = ExpenseCreate;
 /** Fields sent change; sending `participants` re-splits with today's members. */
