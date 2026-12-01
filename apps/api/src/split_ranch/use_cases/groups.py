@@ -76,6 +76,7 @@ def _group_read(
         id=group.id,
         name=group.name,
         timezone=group.timezone,
+        require_payment_confirmation=group.require_payment_confirmation,
         created_at=group.created_at,
         members=[
             MemberRead(

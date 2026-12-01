@@ -32,6 +32,10 @@ TEMPLATES: dict[str, dict[Locale, str]] = {
         "es": "{actor} registró que le pagaste {amount}",
         "en": "{actor} recorded your payment of {amount}",
     },
+    "payment_received": {
+        "es": "{actor} te pagó {amount}",
+        "en": "{actor} paid you {amount}",
+    },
     "payment_confirmed": {
         "es": "{actor} confirmó tu pago de {amount}",
         "en": "{actor} confirmed your payment of {amount}",

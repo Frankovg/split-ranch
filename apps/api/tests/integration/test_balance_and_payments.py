@@ -6,7 +6,7 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from split_ranch.domain import (
@@ -18,7 +18,7 @@ from split_ranch.domain import (
     compute_balances,
     settle,
 )
-from split_ranch.models import Payment
+from split_ranch.models import History, Payment
 from split_ranch.repositories import balance as brepo
 from split_ranch.repositories import expenses as erepo
 from split_ranch.repositories import groups as grepo
@@ -194,6 +194,58 @@ def test_payment_flow(client: TestClient, march_house: House) -> None:
     assert [x["id"] for x in listed["items"]] == [p2["id"]]
     every = ok(client.get(house.url("/payments"), headers=house.h("Franco")))["items"]
     assert {x["id"] for x in every} == {cash["id"], p2["id"], p["id"]}
+
+
+def test_group_without_payment_confirmation(
+    client: TestClient, march_house: House, db_session: Session
+) -> None:
+    house = march_house
+    _march_expenses(client, house)
+    group = ok(client.get(house.url(), headers=house.h("Ana")))
+    assert group["require_payment_confirmation"] is True
+    # Pending before the switch: it stays waiting for the receiver.
+    pending = pay(client, house, "Ana", payer="Ana", to="Juli", amount=1000)
+    assert pending["status"] == "sent"
+
+    # Any member can turn it off; the change is in the group history.
+    updated = ok(
+        client.patch(
+            house.url(), json={"require_payment_confirmation": False}, headers=house.h("Franco")
+        )
+    )
+    assert updated["require_payment_confirmation"] is False
+    diffs = db_session.scalars(
+        select(History.after).where(
+            History.group_id == UUID(house.id),
+            History.entity == "group",
+            History.action == "update",
+        )
+    ).all()
+    assert {"require_payment_confirmation": {"before": True, "after": False}} in diffs
+
+    # The payer's payment is confirmed at once and counts in the balance.
+    p = pay(client, house, "Franco", payer="Franco", to="Juli", amount=29333)
+    assert p["status"] == "confirmed"
+    assert p["confirmed_by_user_id"] == str(house.users["Franco"].id)
+    assert p["confirmed_at"] is not None
+    assert nets(client, house)["Franco"] == 0
+    # Nothing left to confirm, so confirming it again is a state conflict.
+    r = client.post(house.url(f"/payments/{p['id']}/confirm"), headers=_if("Juli", house, 1))
+    assert r.status_code == 409 and r.json()["code"] == "payment_state_changed"
+    # The payment sent before the switch can still be confirmed by its receiver.
+    done = ok(
+        client.post(house.url(f"/payments/{pending['id']}/confirm"), headers=_if("Juli", house, 1))
+    )
+    assert done["status"] == "confirmed"
+
+    # Turned back on: payments wait for the receiver again.
+    ok(
+        client.patch(
+            house.url(), json={"require_payment_confirmation": True}, headers=house.h("Ana")
+        )
+    )
+    again = pay(client, house, "Ana", payer="Ana", to="Juli", amount=100)
+    assert again["status"] == "sent"
 
 
 def test_payment_rules(client: TestClient, march_house: House) -> None:

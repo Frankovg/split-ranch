@@ -50,6 +50,11 @@ class Group(Base):
         server_default=text("""'{"split_type": "equal"}'::jsonb"""),
         default=lambda: dict(DEFAULT_SPLIT_RULE),
     )
+    # True: a payment the debtor records waits as `sent` until the receiver confirms it.
+    # False: it is created `confirmed` straight away (the group trusts each other).
+    require_payment_confirmation: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("true"), default=True
+    )
     # One shareable join code per group (regenerated when it expires or is revoked).
     invite_code: Mapped[str | None] = mapped_column(String(8), unique=True)
     invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { formatPercent } from '@/lib/money';
@@ -31,12 +33,13 @@ import {
   useRemoveMember,
   useRenameGroup,
   useSplitRules,
+  useUpdateGroupOptions,
 } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
 import type { Group, SplitRule } from './types';
 
-/** Name, members and invite code (any member); remove members and delete (admin only). */
+/** Name, members, invite code and options (any member); remove members and delete (admin only). */
 export function GroupSettingsScreen() {
   const { t } = useTranslation();
   const group = useGroup(useGroupId());
@@ -192,6 +195,8 @@ function Settings({ group }: { group: Group }) {
         </CardContent>
       </Card>
 
+      <OptionsCard group={group} />
+
       {isAdmin ? (
         <Card>
           <CardHeader>
@@ -204,6 +209,46 @@ function Settings({ group }: { group: Group }) {
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+/**
+ * Group options as switches (any member). The switch shows the value being saved while the
+ * request runs, and falls back to the group's value if it fails.
+ */
+export function OptionsCard({ group }: { group: Group }) {
+  const { t } = useTranslation();
+  const update = useUpdateGroupOptions(group.id);
+  const confirmPayments = update.isPending
+    ? update.variables.require_payment_confirmation
+    : group.require_payment_confirmation;
+  const setConfirmPayments = (checked: boolean) =>
+    update.mutate(
+      { require_payment_confirmation: checked },
+      { onError: (error) => toast.error(errorMessage(t, error, t('group.optionsFailed'))) },
+    );
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('group.options')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <View className='flex-row items-center gap-4'>
+          <View className='flex-1 gap-0.5'>
+            <Label disabled={update.isPending} onPress={() => !update.isPending && setConfirmPayments(!confirmPayments)}>
+              {t('group.confirmPayments')}
+            </Label>
+            <Text className='text-sm text-muted-foreground'>{t('group.confirmPaymentsHint')}</Text>
+          </View>
+          <Switch
+            checked={confirmPayments}
+            disabled={update.isPending}
+            onCheckedChange={setConfirmPayments}
+            accessibilityLabel={t('group.confirmPayments')}
+          />
+        </View>
+      </CardContent>
+    </Card>
   );
 }
 

@@ -4333,6 +4333,10 @@
             "type": "string",
             "title": "Timezone"
           },
+          "require_payment_confirmation": {
+            "type": "boolean",
+            "title": "Require Payment Confirmation"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4360,6 +4364,7 @@
           "id",
           "name",
           "timezone",
+          "require_payment_confirmation",
           "created_at",
           "members",
           "my_member_id",
@@ -4393,6 +4398,17 @@
               }
             ],
             "title": "Timezone"
+          },
+          "require_payment_confirmation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Payment Confirmation"
           }
         },
         "additionalProperties": false,

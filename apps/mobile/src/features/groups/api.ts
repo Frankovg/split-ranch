@@ -283,6 +283,17 @@ export function useRenameGroup(groupId: string) {
   });
 }
 
+/** Group options (any member): today only whether payments need the receiver's confirmation. */
+export function useUpdateGroupOptions(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (options: { require_payment_confirmation: boolean }) =>
+      unwrap(api.PATCH('/v1/groups/{group_id}', { params: { path: { group_id: groupId } }, body: options })),
+    // The response is the updated group: shown at once, no refetch needed.
+    onSuccess: (group) => qc.setQueryData(queryKeys.group(groupId), group),
+  });
+}
+
 export function useLeaveGroup(groupId: string) {
   const invalidate = useInvalidateMembership();
   return useMutation({

@@ -3,9 +3,10 @@
     sent -> confirmed | disputed | cancelled      disputed -> confirmed | cancelled
 
 The debtor (`from`) records a payment as `sent`; the creditor (`to`) confirms or disputes
-it. A creditor recording a payment directly creates it `confirmed` (cash received). Only
-confirmed payments count in the balance. A confirmed payment is never changed: a mistake
-is fixed with a payment in the opposite direction.
+it. A creditor recording a payment directly creates it `confirmed` (cash received). A group
+with `require_payment_confirmation` off creates the debtor's payments `confirmed` too, so
+nobody has to confirm them. Only confirmed payments count in the balance. A confirmed
+payment is never changed: a mistake is fixed with a payment in the opposite direction.
 """
 
 from datetime import datetime
@@ -101,13 +102,14 @@ def record_payment(
     notifier: Notifier = _NO_NOTIFIER,
 ) -> tuple[int, PaymentRead]:
     """Returns (201, created) or (200, stored) for an identical retry of the same id."""
-    lock_group_for_balance_write(session, actor.group_id)
+    group = lock_group_for_balance_write(session, actor.group_id)
     if (replay := _replay_create(session, actor, data)) is not None:
         return replay
     if data.from_member_id == data.to_member_id:
         raise Unprocessable("A payment needs two different members", code="invalid_payment")
     if actor.member_id == data.from_member_id:
-        status = "sent"
+        # Groups that skip the receiver's confirmation take the payer's word for it.
+        status = "sent" if group.require_payment_confirmation else "confirmed"
     elif actor.member_id == data.to_member_id:
         status = "confirmed"
     else:
@@ -154,9 +156,12 @@ def record_payment(
         diff=_snapshot(payment),
     )
     session.commit()
-    # Sent: the receiver should confirm it. Recorded as received (cash): tell the payer.
+    # Sent: the receiver should confirm it. Paid with no confirmation needed: tell the
+    # receiver. Recorded as received (cash): tell the payer.
     if status == "sent":
         notifier.notify(_event("payment_sent", actor, payment, "to"))
+    elif actor.member_id == payment.from_member_id:
+        notifier.notify(_event("payment_received", actor, payment, "to"))
     else:
         notifier.notify(_event("payment_recorded", actor, payment, "from"))
     return 201, PaymentRead.model_validate(payment)

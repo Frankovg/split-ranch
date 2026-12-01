@@ -180,6 +180,7 @@ Example where greedy is not optimal: nets A +4, B +3, C +3, D −6, E −4. Gree
 ```mermaid
 stateDiagram-v2
   [*] --> sent: debtor records "I've paid"
+  [*] --> confirmed: debtor records "I've paid" in a group without confirmation
   [*] --> confirmed: creditor records "I received it" (e.g. cash)
   sent --> confirmed: creditor taps "Received"
   sent --> disputed: creditor taps "Not received" (+ note)
@@ -189,6 +190,7 @@ stateDiagram-v2
 ```
 
 - Only the payment's debtor or creditor can record it; only the creditor confirms or disputes; only the debtor cancels. Both must be active members.
+- **Group option "Confirm when receiving a payment"** (`groups.require_payment_confirmation`, on by default, decided 2026-12-01): any member can turn it off in group settings. Off, a payment the debtor records is created `confirmed` (confirmed by the debtor), so it counts at once, the receiver gets a "paid you" notification and there is no Received / Not received step. Payments already `sent` or `disputed` when it is turned off keep their flow and buttons.
 - Only `confirmed` payments count in the balance. A confirmed payment is never changed: a mistake is fixed with a payment in the opposite direction.
 - Payments are idempotent by their client-generated id and use `If-Match`; every transition writes `history`.
 
@@ -304,7 +306,7 @@ Quick splits are **not linked to any payment method** (no Bizum, PayPal.me or Re
 
 **Decided 2026-11-10:** the app does not link to any payment platform. There is no Pay button, no Bizum/PayPal.me/Revolut links or deep links, no bank-app list, and no payment handles (phone, usernames) in profiles. People pay each other however they like, outside the app.
 
-- Groups: the debtor records a payment as **sent** (optional note, e.g. "en efectivo"); the creditor **confirms** or **disputes** it (§3). A creditor can record cash received directly as confirmed.
+- Groups: the debtor records a payment as **sent** (optional note, e.g. "en efectivo"); the creditor **confirms** or **disputes** it (§3). A creditor can record cash received directly as confirmed. A group can turn off the creditor's confirmation (§3).
 - Quick splits: a manual "Debe / Ha pagado" status per person (§6).
 
-Never claim a payment happened automatically: confirmation is always the creditor's.
+Never claim a payment happened automatically: confirmation is always the creditor's, unless the group turned confirmation off (then the debtor's word counts).

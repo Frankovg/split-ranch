@@ -918,6 +918,8 @@ export interface components {
             name: string;
             /** Timezone */
             timezone: string;
+            /** Require Payment Confirmation */
+            require_payment_confirmation: boolean;
             /**
              * Created At
              * Format: date-time
@@ -939,6 +941,8 @@ export interface components {
             name?: string | null;
             /** Timezone */
             timezone?: string | null;
+            /** Require Payment Confirmation */
+            require_payment_confirmation?: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

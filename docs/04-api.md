@@ -52,7 +52,7 @@ Every active member has the same rights; the admin (the creator, or whoever the 
 | POST | `/groups` | any user | `{name, timezone?}` → creator becomes admin; default categories copied, default rule = equal |
 | GET | `/groups` | any user | my groups (active memberships), oldest first |
 | GET | `/groups/{gid}` | member | settings, members (`joined_at`, `left_at`, role, status), `my_member_id`, `my_role` |
-| PATCH | `/groups/{gid}` | member | `{name?, timezone?}` |
+| PATCH | `/groups/{gid}` | member | `{name?, timezone?, require_payment_confirmation?}`; `GroupRead` includes `require_payment_confirmation` |
 | DELETE | `/groups/{gid}` | admin | `{confirm_name}` (must equal the name); soft delete; `409 group_has_open_balances` unless every net is 0 and no payment is waiting |
 | POST | `/groups/{gid}/invitations` | member | → `{code, expires_at}`: the group's single join code, reused while valid (7 days), a new one otherwise |
 | DELETE | `/groups/{gid}/invitations` | member | revoke the current code |
@@ -125,7 +125,7 @@ Create payload:
 |---|---|---|---|
 | GET | `/groups/{gid}/balance` | member | `{balances: [{member_id, paid_cents, owed_cents, net_cents, pending_out_cents, pending_in_cents}], suggestions: [{from_member_id, to_member_id, amount_cents}]}`. `net_cents` counts confirmed payments only; suggestions also count `sent` ones |
 | GET | `/groups/{gid}/payments` | member | newest first, cursor; `?status=sent&status=disputed` |
-| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`) → `201`; the payer creates it `sent`, the receiver `confirmed` (cash). Another member → `403` |
+| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`) → `201`; the payer creates it `sent` (`confirmed` when the group's `require_payment_confirmation` is off), the receiver `confirmed` (cash). Another member → `403` |
 | GET | `/groups/{gid}/payments/{pid}` | member | with `ETag` |
 | POST | `/groups/{gid}/payments/{pid}/confirm` | receiver | `{note?}`; `sent`/`disputed` → `confirmed` |
 | POST | `/groups/{gid}/payments/{pid}/dispute` | receiver | `{note}` required; `sent` → `disputed` |
