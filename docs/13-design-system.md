@@ -64,7 +64,7 @@ Semantic colour tokens (HSL CSS variables, shadcn naming so copied components wo
 | **`warning`** | amber | amber | edited after close, rule fallback |
 | `chart-1…6` | colour-blind-safe palette | | category charts, member colours |
 
-Brand palette (from the author's web portfolio; dark is the reference): background `#121212`, surfaces (`card`, `muted`) `#242424`, mint `#5cedc2` for `primary` and `positive`, deep green `#122f27` for `accent` and `border`, pink `#e453bc` for `negative`, `#ff2301` destructive, `#f5ec28` warning. Light keeps the hues, darkened where they are text on a light background. `chart-1…6` keep the Okabe-Ito order with the bluish green and reddish purple replaced by the brand mint and pink. Tailwind colours are `hsl(var(--x) / <alpha-value>)`, so opacity modifiers (`bg-primary/90`) work.
+Brand palette (from the author's web portfolio; dark is the reference): background `#121212`, surfaces (`card`, `muted`) `#242424`, mint `#5cedc2` for `primary` and `positive`, deep green `#122f27` for `accent` and `border`, pink `#e453bc` for `negative`, soft coral destructive (`#e45d4d` dark, `#da402f` light; never a saturated red, white text stays on `bg-destructive`), `#f5ec28` warning. Light keeps the hues, darkened where they are text on a light background. `chart-1…6` keep the Okabe-Ito order with the bluish green and reddish purple replaced by the brand mint and pink. Tailwind colours are `hsl(var(--x) / <alpha-value>)`, so opacity modifiers (`bg-primary/90`) work.
 
 Rules: never encode meaning only in colour — amounts owed carry a sign and a label ("Debes 12,50 €").
 
