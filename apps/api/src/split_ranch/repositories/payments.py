@@ -15,7 +15,8 @@ def get_payment(
 ) -> Payment | None:
     stmt = select(Payment).where(Payment.group_id == group_id, Payment.id == payment_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        # Refresh a payment already in the session with the values the lock waited for.
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     return session.scalars(stmt).first()
 
 

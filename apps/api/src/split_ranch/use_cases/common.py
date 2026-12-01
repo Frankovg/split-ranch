@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from split_ranch.core.actor import GroupActor
 from split_ranch.core.errors import Forbidden, NotFound, PreconditionFailed, PreconditionRequired
-from split_ranch.models import History
+from split_ranch.models import Group, History
 from split_ranch.repositories import groups as grepo
 
 
@@ -17,16 +17,32 @@ def require_admin(actor: GroupActor) -> None:
         raise Forbidden("Only the group admin can do this")
 
 
-def lock_group_for_balance_write(session: Session, group_id: UUID) -> None:
+def current_group(session: Session, actor: GroupActor) -> Group:
+    """The actor's live group, without a lock.
+
+    `api.deps.get_group_actor` loads the group together with the membership (and keeps it
+    referenced in `session.info`), so this is an identity-map hit (no query) inside a
+    request. Outside one it simply loads the row.
+    """
+    group = session.get(Group, actor.group_id)
+    if group is None or group.deleted_at is not None:
+        raise NotFound("Group not found")
+    return group
+
+
+def lock_group_for_balance_write(session: Session, group_id: UUID) -> Group:
     """Take the group row FOR SHARE before validating members of a balance write.
 
     Leaving, removing a member and deleting the group hold the same row FOR UPDATE while
     they check the balance, so an expense or payment cannot slip in between that check and
     the member's departure: it waits, then sees the member as left (or the group as
     deleted, re-checked by PostgreSQL after the wait). Concurrent writes only share it.
+    Returns the group, refreshed by the locking read.
     """
-    if grepo.get_group(session, group_id, for_share=True) is None:
+    group = grepo.get_group(session, group_id, for_share=True)
+    if group is None:
         raise NotFound("Group not found")
+    return group
 
 
 def check_version(

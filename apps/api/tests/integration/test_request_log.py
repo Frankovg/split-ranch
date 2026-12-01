@@ -41,6 +41,10 @@ def test_request_log_has_user_and_group(
     assert entry["status"] == 200
     assert entry["user"] == hash_user_id(ana.id)
     assert entry["group_id"] == group["id"]
+    # Database counters of this request (the membership check and the members at least).
+    assert isinstance(entry["db_statements"], int) and entry["db_statements"] >= 2
+    assert isinstance(entry["db_ms"], float)
+    assert entry["db_checkouts"] == 0  # the test session holds one connection throughout
 
 
 def test_request_log_without_auth_has_no_user(client: TestClient) -> None:

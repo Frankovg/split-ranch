@@ -32,7 +32,7 @@ from split_ranch.schemas.groups import (
     MemberRead,
 )
 from split_ranch.use_cases.balance import compute_group_balance
-from split_ranch.use_cases.common import audit, require_admin
+from split_ranch.use_cases.common import audit, current_group, require_admin
 from split_ranch.use_cases.notifications import NotificationEvent, Notifier, NullNotifier
 
 _NO_NOTIFIER = NullNotifier()
@@ -159,9 +159,10 @@ def list_groups(session: Session, actor: Actor) -> list[GroupRead]:
 
 
 def get_group(session: Session, actor: GroupActor) -> GroupRead:
-    group = repo.get_group(session, actor.group_id)
-    member = repo.get_member(session, actor.group_id, actor.member_id)
-    if group is None or member is None:
+    # Both were loaded by the membership check: identity-map hits, no query.
+    group = current_group(session, actor)
+    member = session.get(GroupMember, actor.member_id)
+    if member is None:
         raise NotFound("Group not found")
     return _group_read(session, group, member)
 

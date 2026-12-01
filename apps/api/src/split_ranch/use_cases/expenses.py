@@ -5,6 +5,10 @@ Splits are resolved against the group's active members when they are created, or
 edit changes `split` or `participants`. Any other edit keeps the stored participants and
 inputs (an amount change re-allocates over them), and a rule change never re-splits
 existing expenses.
+
+Each write loads what it needs once (the group from its lock, the members, the category,
+the stored shares) and works on those in memory: the database is in another region, so
+every query is a round trip the request waits for.
 """
 
 from collections.abc import Sequence
@@ -14,14 +18,15 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from split_ranch.core import clock
 from split_ranch.core.actor import GroupActor
 from split_ranch.core.errors import AppError, Conflict, NotFound, Unprocessable
+from split_ranch.core.ids import uuid7
 from split_ranch.domain import DomainError
-from split_ranch.models import Expense, ExpenseShare, History
+from split_ranch.models import Category, Expense, ExpenseShare, Group, GroupMember, History
 from split_ranch.repositories import expenses as erepo
 from split_ranch.repositories import groups as grepo
 from split_ranch.repositories.expenses import ExpenseFilters
@@ -40,6 +45,7 @@ from split_ranch.schemas.expenses import (
 from split_ranch.schemas.split import EqualSplit, ShareRead, SplitSpec, spec_from_json
 from split_ranch.use_cases.common import (
     check_version,
+    current_group,
     lock_group_for_balance_write,
 )
 from split_ranch.use_cases.notifications import NotificationEvent, Notifier, NullNotifier
@@ -47,7 +53,6 @@ from split_ranch.use_cases.pagination import DEFAULT_PAGE, clamp_limit, decode_c
 from split_ranch.use_cases.split_resolution import (
     Resolution,
     ResolvedShare,
-    RuleData,
     resolve_expense_split,
     rule_from_spec,
     spec_from_stored,
@@ -59,84 +64,78 @@ _NO_NOTIFIER = NullNotifier()
 # ---------------------------------------------------------------- helpers
 
 
-def _category_rule(session: Session, group_id: UUID, category_id: UUID | None) -> RuleData | None:
-    if category_id is None:
-        return None
-    category = grepo.get_category(session, group_id, category_id)
-    if category is None or category.split_rule is None:
-        return None
-    return rule_from_spec(spec_from_json(category.split_rule))
+def _active_ids(members: Sequence[GroupMember]) -> list[UUID]:
+    """Active members in canonical order: who "everyone" means when a split is resolved."""
+    return [m.id for m in members if m.status == "active"]
 
 
-def _default_rule(session: Session, group_id: UUID) -> RuleData | None:
-    group = grepo.get_group(session, group_id)
-    if group is None:
-        return None
-    return rule_from_spec(spec_from_json(group.split_rule))
+def _check_payer(members: Sequence[GroupMember], payer_id: UUID) -> None:
+    if payer_id not in _active_ids(members):
+        raise Unprocessable("Payer is not an active member of this group", code="invalid_payer")
+
+
+def _load_category(session: Session, group_id: UUID, category_id: UUID | None) -> Category | None:
+    """The category, archived or not (an edit keeps the rule of an archived one)."""
+    return None if category_id is None else grepo.get_category(session, group_id, category_id)
+
+
+def _check_category(category_id: UUID | None, category: Category | None) -> None:
+    """A category chosen now must exist and not be archived."""
+    if category_id is not None and (category is None or category.archived_at is not None):
+        raise Unprocessable("Unknown or archived category", code="invalid_category")
 
 
 def _resolve(
-    session: Session,
-    group_id: UUID,
+    group: Group,
+    members: Sequence[GroupMember],
+    category: Category | None,
     *,
     amount_cents: int,
     payer_member_id: UUID,
-    category_id: UUID | None,
     split: SplitSpec | None,
     participants: Sequence[UUID] | None,
 ) -> Resolution:
-    members = grepo.list_members(session, group_id)
-    active = [m.id for m in grepo.active_members(session, group_id)]
+    category_rule = (
+        rule_from_spec(spec_from_json(category.split_rule))
+        if category is not None and category.split_rule is not None
+        else None
+    )
     return resolve_expense_split(
         amount_cents=amount_cents,
         payer_member_id=payer_member_id,
         override=split,
         participants=participants,
-        category_rule=_category_rule(session, group_id, category_id),
-        default_rule=_default_rule(session, group_id),
-        members=active,
+        category_rule=category_rule,
+        default_rule=rule_from_spec(spec_from_json(group.split_rule)),
+        members=_active_ids(members),
         canonical_order=[m.id for m in members],
     )
 
 
-def _check_payer(session: Session, group_id: UUID, payer_id: UUID) -> None:
-    member = grepo.get_member(session, group_id, payer_id)
-    if member is None or member.status != "active":
-        raise Unprocessable("Payer is not an active member of this group", code="invalid_payer")
-
-
-def _check_category(session: Session, group_id: UUID, category_id: UUID | None) -> None:
-    if category_id is None:
-        return
-    if grepo.get_category(session, group_id, category_id, include_archived=False) is None:
-        raise Unprocessable("Unknown or archived category", code="invalid_category")
-
-
-def _write_shares(session: Session, expense: Expense, resolution: Resolution) -> None:
-    session.execute(
-        delete(ExpenseShare).where(
-            ExpenseShare.group_id == expense.group_id,
-            ExpenseShare.expense_id == expense.id,
-        )
-    )
-    for i, s in enumerate(resolution.shares):
-        session.add(
-            ExpenseShare(
-                expense_id=expense.id,
-                group_id=expense.group_id,
-                member_id=s.member_id,
-                sort_key=i,
-                amount_cents=s.amount_cents,
-                weight=s.weight,
-                basis_points=s.basis_points,
-                exact_cents=s.exact_cents,
+def _write_shares(
+    session: Session, expense: Expense, shares: Sequence[ResolvedShare], *, replace: bool
+) -> None:
+    """Stage the expense's shares; `replace` first deletes the stored ones (an edit)."""
+    if replace:
+        session.execute(
+            delete(ExpenseShare).where(
+                ExpenseShare.group_id == expense.group_id,
+                ExpenseShare.expense_id == expense.id,
             )
         )
-    expense.split_type = resolution.split_type
-    expense.split_origin = resolution.split_origin
-    expense.participant_mode = resolution.participant_mode
-    expense.rule_fallback = resolution.rule_fallback
-    session.flush()
+    session.add_all(
+        ExpenseShare(
+            expense_id=expense.id,
+            group_id=expense.group_id,
+            member_id=s.member_id,
+            sort_key=i,
+            amount_cents=s.amount_cents,
+            weight=s.weight,
+            basis_points=s.basis_points,
+            exact_cents=s.exact_cents,
+        )
+        for i, s in enumerate(shares)
+    )
 
 
 def _resolved(rows: Sequence[ExpenseShare]) -> list[ResolvedShare]:
@@ -150,7 +149,7 @@ def _stored_shares(session: Session, expense: Expense) -> list[ResolvedShare]:
     return _resolved(erepo.shares_for(session, expense.group_id, [expense.id]).get(expense.id, []))
 
 
-def snapshot_json(session: Session, expense: Expense) -> dict[str, Any]:
+def snapshot_json(expense: Expense, shares: Sequence[ResolvedShare]) -> dict[str, Any]:
     """Expense state stored in revisions (shares included)."""
     return {
         "id": str(expense.id),
@@ -175,7 +174,7 @@ def snapshot_json(session: Session, expense: Expense) -> dict[str, Any]:
                 "basis_points": s.basis_points,
                 "exact_cents": s.exact_cents,
             }
-            for s in _stored_shares(session, expense)
+            for s in shares
         ],
     }
 
@@ -186,6 +185,7 @@ def _revision(
     action: str,
     actor_user_id: UUID | None,
     before: dict[str, Any] | None,
+    shares: Sequence[ResolvedShare],
     reason: str | None = None,
 ) -> None:
     session.add(
@@ -198,7 +198,7 @@ def _revision(
             actor_user_id=actor_user_id,
             reason=reason,
             before=before,
-            after=snapshot_json(session, expense),
+            after=snapshot_json(expense, shares),
         )
     )
 
@@ -216,15 +216,7 @@ def _shares_read(shares: Sequence[ResolvedShare]) -> list[ShareRead]:
     ]
 
 
-def to_read(
-    session: Session,
-    actor: GroupActor,
-    expense: Expense,
-    *,
-    shares: Sequence[ExpenseShare] | None = None,
-) -> ExpenseRead:
-    """`shares` lets a list pass rows it already loaded instead of one query per expense."""
-    stored = _resolved(shares) if shares is not None else _stored_shares(session, expense)
+def to_read(expense: Expense, shares: Sequence[ResolvedShare]) -> ExpenseRead:
     return ExpenseRead(
         id=expense.id,
         group_id=expense.group_id,
@@ -240,7 +232,7 @@ def to_read(
         participant_mode=expense.participant_mode,
         rule_fallback=expense.rule_fallback,
         source=expense.source,
-        shares=_shares_read(stored),
+        shares=_shares_read(shares),
         created_by_user_id=expense.created_by_user_id,
         updated_by_user_id=expense.updated_by_user_id,
         created_at=expense.created_at,
@@ -259,11 +251,12 @@ def _load(
     return expense
 
 
-def _require_no_left_members(session: Session, expense: Expense) -> None:
+def _require_no_left_members(
+    expense: Expense, shares: Sequence[ResolvedShare], members: Sequence[GroupMember]
+) -> None:
     """D2: a member who left has a zero balance that no edit may change."""
-    involved = {expense.payer_member_id} | {s.member_id for s in _stored_shares(session, expense)}
-    active = {m.id for m in grepo.active_members(session, expense.group_id)}
-    if not involved <= active:
+    involved = {expense.payer_member_id} | {s.member_id for s in shares}
+    if not involved <= set(_active_ids(members)):
         raise Conflict("This expense involves a member who left the group", code="member_left")
 
 
@@ -271,14 +264,16 @@ def _require_no_left_members(session: Session, expense: Expense) -> None:
 
 
 def preview_split(session: Session, actor: GroupActor, data: ExpensePreviewIn) -> SplitPreviewRead:
-    _check_payer(session, actor.group_id, data.payer_member_id)
-    _check_category(session, actor.group_id, data.category_id)
+    members = grepo.list_members(session, actor.group_id)
+    category = _load_category(session, actor.group_id, data.category_id)
+    _check_payer(members, data.payer_member_id)
+    _check_category(data.category_id, category)
     res = _resolve(
-        session,
-        actor.group_id,
+        current_group(session, actor),
+        members,
+        category,
         amount_cents=data.amount_cents,
         payer_member_id=data.payer_member_id,
-        category_id=data.category_id,
         split=data.split,
         participants=data.participants,
     )
@@ -299,7 +294,12 @@ class CreateResult:
 
 
 def _same_create(
-    session: Session, actor: GroupActor, existing: Expense, data: ExpenseCreate
+    session: Session,
+    actor: GroupActor,
+    group: Group,
+    existing: Expense,
+    stored: Sequence[ResolvedShare],
+    data: ExpenseCreate,
 ) -> bool:
     """A retry must carry the same normalised payload, split included."""
     if not (
@@ -314,14 +314,13 @@ def _same_create(
         and existing.source == data.source
     ):
         return False
-    stored = [(s.member_id, s.amount_cents) for s in _stored_shares(session, existing)]
     try:
         res = _resolve(
-            session,
-            actor.group_id,
+            group,
+            grepo.list_members(session, actor.group_id),
+            _load_category(session, actor.group_id, data.category_id),
             amount_cents=data.amount_cents,
             payer_member_id=data.payer_member_id,
-            category_id=data.category_id,
             split=data.split,
             participants=data.participants,
         )
@@ -329,22 +328,24 @@ def _same_create(
         # The retry's split no longer resolves (a member left, a category was archived):
         # it cannot be the same expense. Any other error is a bug and must surface.
         return False
-    return res.split_type == existing.split_type and stored == [
-        (s.member_id, s.amount_cents) for s in res.shares
-    ]
+    return res.split_type == existing.split_type and [
+        (s.member_id, s.amount_cents) for s in stored
+    ] == [(s.member_id, s.amount_cents) for s in res.shares]
 
 
-def _replay_create(session: Session, actor: GroupActor, data: ExpenseCreate) -> CreateResult | None:
+def _replay_create(
+    session: Session, actor: GroupActor, group: Group, data: ExpenseCreate
+) -> CreateResult | None:
     """The stored expense for a retry of the same id (200), or None if there is none yet."""
     if data.id is None:
         return None
     existing = erepo.get_expense(session, actor.group_id, data.id)
     if existing is None:
         return None
-    if not _same_create(session, actor, existing, data):
+    stored = _stored_shares(session, existing)
+    if not _same_create(session, actor, group, existing, stored, data):
         raise Conflict("An expense with this id already exists", code="id_conflict")
-    body = to_read(session, actor, existing).model_dump(mode="json")
-    return CreateResult(200, body, existing.version)
+    return CreateResult(200, to_read(existing, stored).model_dump(mode="json"), existing.version)
 
 
 def create_expense(
@@ -362,59 +363,63 @@ def create_expense(
     """
     if data.source != "manual" and not trusted_source:
         raise Unprocessable("Only manual expenses can be created by clients", code="invalid_source")
-    lock_group_for_balance_write(session, actor.group_id)
+    group = lock_group_for_balance_write(session, actor.group_id)
 
-    if (replay := _replay_create(session, actor, data)) is not None:
+    if (replay := _replay_create(session, actor, group, data)) is not None:
         return replay
 
-    _check_payer(session, actor.group_id, data.payer_member_id)
-    _check_category(session, actor.group_id, data.category_id)
+    members = grepo.list_members(session, actor.group_id)
+    category = _load_category(session, actor.group_id, data.category_id)
+    _check_payer(members, data.payer_member_id)
+    _check_category(data.category_id, category)
     resolution = _resolve(
-        session,
-        actor.group_id,
+        group,
+        members,
+        category,
         amount_cents=data.amount_cents,
         payer_member_id=data.payer_member_id,
-        category_id=data.category_id,
         split=data.split,
         participants=data.participants,
     )
     now = clock.now()
-    expense = Expense(
-        group_id=actor.group_id,
-        category_id=data.category_id,
-        payer_member_id=data.payer_member_id,
-        amount_cents=data.amount_cents,
-        description=data.description,
-        notes=data.notes,
-        expense_date=data.expense_date,
-        split_type=resolution.split_type,
-        split_origin=resolution.split_origin,
-        source=data.source,
-        created_by_user_id=actor.user_id,
-        updated_by_user_id=actor.user_id,
-        version=1,
-        # Set here (not by the DB default) so it orders expenses within a day by creation.
-        created_at=now,
-        # Same instant: the DB default (transaction start) would differ from created_at,
-        # making a never-edited expense look edited.
-        updated_at=now,
-    )
-    if data.id is not None:
-        expense.id = data.id
-    try:
-        with session.begin_nested():
-            session.add(expense)
-            session.flush()
-    except IntegrityError as exc:
-        # A concurrent retry with the same id committed first: answer as a retry does.
-        if (replay := _replay_create(session, actor, data)) is not None:
+    # ON CONFLICT DO NOTHING instead of a SAVEPOINT around the INSERT: same outcome when a
+    # concurrent retry won (or the id is taken in another group), two round trips fewer.
+    expense = session.scalars(
+        insert(Expense)
+        .values(
+            id=data.id or uuid7(),
+            group_id=actor.group_id,
+            category_id=data.category_id,
+            payer_member_id=data.payer_member_id,
+            amount_cents=data.amount_cents,
+            description=data.description,
+            notes=data.notes,
+            expense_date=data.expense_date,
+            split_type=resolution.split_type,
+            split_origin=resolution.split_origin,
+            participant_mode=resolution.participant_mode,
+            rule_fallback=resolution.rule_fallback,
+            source=data.source,
+            created_by_user_id=actor.user_id,
+            updated_by_user_id=actor.user_id,
+            version=1,
+            # Set here (not by the DB default) so it orders expenses within a day by
+            # creation; updated_at is the same instant, or a never-edited expense would
+            # look edited (the DB default is the transaction start).
+            created_at=now,
+            updated_at=now,
+        )
+        .on_conflict_do_nothing(index_elements=[Expense.id])
+        .returning(Expense)
+    ).first()
+    if expense is None:
+        if (replay := _replay_create(session, actor, group, data)) is not None:
             return replay
         # The id is taken in another group: same answer, without saying where.
-        raise Conflict("An expense with this id already exists", code="id_conflict") from exc
-    _write_shares(session, expense, resolution)
-    _revision(session, expense, "create", actor.user_id, None)
-    session.flush()
-    body = to_read(session, actor, expense).model_dump(mode="json")
+        raise Conflict("An expense with this id already exists", code="id_conflict")
+    _write_shares(session, expense, resolution.shares, replace=False)
+    _revision(session, expense, "create", actor.user_id, None, resolution.shares)
+    body = to_read(expense, resolution.shares).model_dump(mode="json")
     session.commit()
     # Only a real creation notifies: the idempotent retry above returned already.
     notifier.notify(NotificationEvent("expense_created", actor.group_id, actor.user_id, expense.id))
@@ -425,7 +430,8 @@ def create_expense(
 
 
 def get_expense(session: Session, actor: GroupActor, expense_id: UUID) -> ExpenseRead:
-    return to_read(session, actor, _load(session, actor, expense_id))
+    expense = _load(session, actor, expense_id)
+    return to_read(expense, _stored_shares(session, expense))
 
 
 def _parse_cursor(data: dict[str, Any]) -> tuple[date, datetime, UUID]:
@@ -456,7 +462,7 @@ def list_expenses(
     )
     page = rows[:limit]
     shares = erepo.shares_for(session, actor.group_id, [e.id for e in page])
-    items = [to_read(session, actor, e, shares=shares.get(e.id, [])) for e in page]
+    items = [to_read(e, _resolved(shares.get(e.id, []))) for e in page]
     next_cursor = None
     if len(rows) > limit:
         last = rows[limit - 1]
@@ -497,18 +503,17 @@ def list_revisions(session: Session, actor: GroupActor, expense_id: UUID) -> lis
 
 
 def _involved_members(
-    session: Session, expense: Expense, before: dict[str, Any]
+    expense: Expense, before: dict[str, Any], shares: Sequence[ResolvedShare]
 ) -> frozenset[UUID]:
     """Payer and participants before and after a change: who an edit or deletion affects."""
     members = {expense.payer_member_id, UUID(before["payer_member_id"])}
     members.update(UUID(s["member_id"]) for s in before["shares"])
-    members.update(s.member_id for s in _stored_shares(session, expense))
+    members.update(s.member_id for s in shares)
     return frozenset(members)
 
 
-def _stored_spec(session: Session, expense: Expense) -> SplitSpec:
+def _stored_spec(expense: Expense, stored: Sequence[ResolvedShare]) -> SplitSpec:
     """The expense's own split as an explicit spec (keeps its participants and inputs)."""
-    stored = _stored_shares(session, expense)
     if expense.split_type == "equal" and not stored:
         return EqualSplit(split_type="equal")
     return spec_from_stored(expense.split_type, stored)
@@ -523,52 +528,72 @@ def update_expense(
     *,
     notifier: Notifier = _NO_NOTIFIER,
 ) -> ExpenseRead:
-    lock_group_for_balance_write(session, actor.group_id)
+    group = lock_group_for_balance_write(session, actor.group_id)
     expense = _load(session, actor, expense_id, for_update=True)
     if expense.deleted_at is not None:
         raise NotFound("Expense not found")
-    check_version(if_match, expense.version, current_body=lambda: to_read(session, actor, expense))
-    _require_no_left_members(session, expense)
+    stored = _stored_shares(session, expense)
+    check_version(if_match, expense.version, current_body=lambda: to_read(expense, stored))
+    members = grepo.list_members(session, actor.group_id)
+    _require_no_left_members(expense, stored, members)
     fields = data.model_fields_set
 
-    before = snapshot_json(session, expense)
+    before = snapshot_json(expense, stored)
     amount = data.amount_cents if data.amount_cents is not None else expense.amount_cents
     payer = data.payer_member_id or expense.payer_member_id
     category_id = data.category_id if "category_id" in fields else expense.category_id
+    resplit = bool(fields & {"split", "participants"})
+    # Same participants and inputs, new amount (or the personal expense's new payer).
+    reallocate = not resplit and (
+        amount != expense.amount_cents
+        or (payer != expense.payer_member_id and expense.split_type == "personal")
+    )
+    category = (
+        _load_category(session, actor.group_id, category_id)
+        if "category_id" in fields or resplit or reallocate
+        else None
+    )
     if "payer_member_id" in fields:
-        _check_payer(session, actor.group_id, payer)
+        _check_payer(members, payer)
     if "category_id" in fields:
-        _check_category(session, actor.group_id, category_id)
+        _check_category(category_id, category)
 
     resolution: Resolution | None = None
-    if fields & {"split", "participants"}:
+    if resplit:
         # An explicit re-split: today's rules and active members.
         resolution = _resolve(
-            session,
-            actor.group_id,
+            group,
+            members,
+            category,
             amount_cents=amount,
             payer_member_id=payer,
-            category_id=category_id,
             split=data.split,
             participants=data.participants,
         )
-    elif amount != expense.amount_cents or (
-        payer != expense.payer_member_id and expense.split_type == "personal"
-    ):
-        # Same participants and inputs, new amount (or the personal expense's new payer).
+    elif reallocate:
         resolution = _resolve(
-            session,
-            actor.group_id,
+            group,
+            members,
+            category,
             amount_cents=amount,
             payer_member_id=payer,
-            category_id=category_id,
-            split=_stored_spec(session, expense),
+            split=_stored_spec(expense, stored),
             participants=None,
         )
         resolution.split_origin = expense.split_origin
         resolution.participant_mode = expense.participant_mode
         resolution.rule_fallback = expense.rule_fallback
 
+    shares: Sequence[ResolvedShare] = stored
+    if resolution is not None:
+        # The DELETE runs now, before the expense has pending changes to autoflush: the
+        # UPDATE below is a single statement.
+        _write_shares(session, expense, resolution.shares, replace=True)
+        shares = resolution.shares
+        expense.split_type = resolution.split_type
+        expense.split_origin = resolution.split_origin
+        expense.participant_mode = resolution.participant_mode
+        expense.rule_fallback = resolution.rule_fallback
     expense.amount_cents = amount
     expense.payer_member_id = payer
     expense.category_id = category_id
@@ -577,16 +602,14 @@ def update_expense(
         expense.description = data.description
     if "notes" in fields:
         expense.notes = data.notes
-    if resolution is not None:
-        _write_shares(session, expense, resolution)
     expense.version += 1
     expense.updated_by_user_id = actor.user_id
-    session.flush()
-    _revision(session, expense, "update", actor.user_id, before)
+    session.flush()  # the UPDATE returns the new updated_at (eager_defaults)
+    _revision(session, expense, "update", actor.user_id, before, shares)
     # Built before the commit: a read afterwards would open a new transaction that stays
     # open until the session closes, after the response and its push.
-    involved = _involved_members(session, expense, before)
-    result = to_read(session, actor, expense)
+    involved = _involved_members(expense, before, shares)
+    result = to_read(expense, shares)
     session.commit()
     notifier.notify(
         NotificationEvent("expense_updated", actor.group_id, actor.user_id, expense.id, involved)
@@ -607,16 +630,17 @@ def delete_expense(
     expense = _load(session, actor, expense_id, for_update=True)
     if expense.deleted_at is not None:
         return
-    check_version(if_match, expense.version, current_body=lambda: to_read(session, actor, expense))
-    _require_no_left_members(session, expense)
-    before = snapshot_json(session, expense)
+    stored = _stored_shares(session, expense)
+    check_version(if_match, expense.version, current_body=lambda: to_read(expense, stored))
+    _require_no_left_members(expense, stored, grepo.list_members(session, actor.group_id))
+    before = snapshot_json(expense, stored)
     expense.deleted_at = clock.now()
     expense.deleted_reason = data.reason
     expense.version += 1
     expense.updated_by_user_id = actor.user_id
     session.flush()
-    _revision(session, expense, "delete", actor.user_id, before, data.reason)
-    involved = _involved_members(session, expense, before)
+    _revision(session, expense, "delete", actor.user_id, before, stored, data.reason)
+    involved = _involved_members(expense, before, stored)
     session.commit()
     notifier.notify(
         NotificationEvent("expense_deleted", actor.group_id, actor.user_id, expense.id, involved)

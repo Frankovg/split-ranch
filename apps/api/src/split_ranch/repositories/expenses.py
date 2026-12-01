@@ -48,7 +48,8 @@ def get_expense(
 ) -> Expense | None:
     stmt = select(Expense).where(Expense.group_id == group_id, Expense.id == expense_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        # Refresh an expense already in the session with the values the lock waited for.
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
     return session.scalars(stmt).first()
 
 

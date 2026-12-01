@@ -31,7 +31,7 @@ from split_ranch.schemas.split import (
     spec_from_json,
     spec_to_json,
 )
-from split_ranch.use_cases.common import audit
+from split_ranch.use_cases.common import audit, current_group
 from split_ranch.use_cases.split_resolution import spec_member_ids
 
 __all__ = [
@@ -268,7 +268,9 @@ def list_rules(session: Session, actor: GroupActor) -> SplitRulesRead:
 
 
 def _group(session: Session, actor: GroupActor, *, for_update: bool = False) -> Group:
-    group = hrepo.get_group(session, actor.group_id, for_update=for_update)
+    if not for_update:
+        return current_group(session, actor)  # loaded with the membership: no query
+    group = hrepo.get_group(session, actor.group_id, for_update=True)
     if group is None:
         raise NotFound("Group not found")
     return group

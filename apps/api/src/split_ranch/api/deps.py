@@ -81,10 +81,14 @@ def get_group_actor(
     request: Request, group_id: UUID, actor: ActorDep, session: SessionDep
 ) -> GroupActor:
     """Non-members get 404 so the group's existence does not leak."""
-    member = hrepo.get_membership(session, group_id, actor.user_id)
+    row = hrepo.get_membership_with_group(session, group_id, actor.user_id)
     # Members who left are not members any more: same 404 as for outsiders.
-    if member is None or member.status != "active":
+    if row is None or row[0].status != "active":
         raise NotFound("Group not found")
+    member, group = row
+    # The identity map only holds weak references: keep both rows alive for the request,
+    # so use cases read them back with `session.get` (see `current_group`), not a query.
+    session.info["group_actor_rows"] = (member, group)
     bind_log_context(request, group_id=str(group_id))
     sentry_sdk.set_tag("group_id", str(group_id))
     return GroupActor(

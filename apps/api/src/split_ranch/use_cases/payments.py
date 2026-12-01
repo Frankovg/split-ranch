@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from split_ranch.core import clock
@@ -112,35 +112,38 @@ def record_payment(
         status = "confirmed"
     else:
         raise Forbidden("Only the payer or the receiver can record a payment")
-    for member_id in (data.from_member_id, data.to_member_id):
-        member = grepo.get_member(session, actor.group_id, member_id)
-        if member is None or member.status != "active":
-            raise Unprocessable("Both members must be active in this group", code="invalid_payment")
+    # One query for both members (refreshed after the group lock).
+    active = {m.id for m in grepo.list_members(session, actor.group_id) if m.status == "active"}
+    if not {data.from_member_id, data.to_member_id} <= active:
+        raise Unprocessable("Both members must be active in this group", code="invalid_payment")
     now = clock.now()
-    payment = Payment(
-        id=data.id,
-        group_id=actor.group_id,
-        from_member_id=data.from_member_id,
-        to_member_id=data.to_member_id,
-        amount_cents=data.amount_cents,
-        status=status,
-        method=data.method,
-        note=data.note,
-        created_by_user_id=actor.user_id,
-        confirmed_at=now if status == "confirmed" else None,
-        confirmed_by_user_id=actor.user_id if status == "confirmed" else None,
-        version=1,
-    )
-    try:
-        with session.begin_nested():
-            session.add(payment)
-            session.flush()
-    except IntegrityError as exc:
+    # ON CONFLICT DO NOTHING instead of a SAVEPOINT around the INSERT: same outcome when a
+    # concurrent retry won (or the id is taken in another group), two round trips fewer.
+    payment = session.scalars(
+        insert(Payment)
+        .values(
+            id=data.id,
+            group_id=actor.group_id,
+            from_member_id=data.from_member_id,
+            to_member_id=data.to_member_id,
+            amount_cents=data.amount_cents,
+            status=status,
+            method=data.method,
+            note=data.note,
+            created_by_user_id=actor.user_id,
+            confirmed_at=now if status == "confirmed" else None,
+            confirmed_by_user_id=actor.user_id if status == "confirmed" else None,
+            version=1,
+        )
+        .on_conflict_do_nothing(index_elements=[Payment.id])
+        .returning(Payment)
+    ).first()
+    if payment is None:
         # A concurrent retry with the same id committed first: answer as a retry does.
         if (replay := _replay_create(session, actor, data)) is not None:
             return replay
         # The id exists in another group: same answer, without saying where.
-        raise Conflict("A payment with this id already exists", code="id_conflict") from exc
+        raise Conflict("A payment with this id already exists", code="id_conflict")
     audit(
         session,
         group_id=actor.group_id,

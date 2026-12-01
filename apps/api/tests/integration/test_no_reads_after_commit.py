@@ -90,8 +90,13 @@ def test_profile_and_category_writes(
 
 
 def test_expense_writes(client: TestClient, house: House, txlog: TransactionLog) -> None:
-    expense = add_expense(client, house, "Juli", amount=900, payer="Juli", date="2026-11-01")
-    url = house.url(f"/expenses/{expense['id']}")
+    created: dict[str, object] = {}
+    txlog.assert_ends_with_commit(
+        lambda: created.update(
+            add_expense(client, house, "Juli", amount=900, payer="Juli", date="2026-11-01")
+        )
+    )
+    url = house.url(f"/expenses/{created['id']}")
     updated: dict[str, object] = {}
 
     def update() -> None:
@@ -117,7 +122,10 @@ def test_expense_writes(client: TestClient, house: House, txlog: TransactionLog)
 
 def test_payment_writes(client: TestClient, house: House, txlog: TransactionLog) -> None:
     add_expense(client, house, "Juli", amount=900, payer="Juli", date="2026-11-01")
-    payment = pay(client, house, "Franco", payer="Franco", to="Juli", amount=300)
+    payment: dict[str, object] = {}
+    txlog.assert_ends_with_commit(
+        lambda: payment.update(pay(client, house, "Franco", payer="Franco", to="Juli", amount=300))
+    )
     confirmed: dict[str, object] = {}
 
     def confirm() -> None:
