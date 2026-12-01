@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ChevronRight, Fence, KeyRound, Plus } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Fence from 'lucide-react-native/icons/fence';
+import KeyRound from 'lucide-react-native/icons/key-round';
+import Plus from 'lucide-react-native/icons/plus';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

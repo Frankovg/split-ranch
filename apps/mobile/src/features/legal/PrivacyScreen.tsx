@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import {
-  ChevronDown,
-  Database,
-  Globe,
-  Mail,
-  ShieldCheck,
-  Smartphone,
-  Target,
-  UserCheck,
-  type LucideIcon,
-} from 'lucide-react-native';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import Database from 'lucide-react-native/icons/database';
+import Globe from 'lucide-react-native/icons/globe';
+import Mail from 'lucide-react-native/icons/mail';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
+import Smartphone from 'lucide-react-native/icons/smartphone';
+import Target from 'lucide-react-native/icons/target';
+import UserCheck from 'lucide-react-native/icons/user-check';
+import type { LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, View } from 'react-native';
 import { toast } from 'sonner-native';

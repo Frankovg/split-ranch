@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react-native';
+import Plus from 'lucide-react-native/icons/plus';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { MoneyText } from '@/components/MoneyText';

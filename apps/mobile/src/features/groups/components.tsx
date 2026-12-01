@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { router } from 'expo-router';
-import { AlertTriangle } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
 import { Pressable, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { MoneyText } from '@/components/MoneyText';

@@ -1,5 +1,6 @@
 import { router, Stack } from 'expo-router';
-import { ArrowLeftRight, ReceiptText } from 'lucide-react-native';
+import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';

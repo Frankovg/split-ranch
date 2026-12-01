@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Bell, ChevronRight, LogOut, Palette, ShieldCheck, Trash2 } from 'lucide-react-native';
+import Bell from 'lucide-react-native/icons/bell';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import LogOut from 'lucide-react-native/icons/log-out';
+import Palette from 'lucide-react-native/icons/palette';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
+import Trash2 from 'lucide-react-native/icons/trash';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { toast } from 'sonner-native';

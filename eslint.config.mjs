@@ -63,6 +63,25 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended, pluginQuery.configs['flat/recommended']],
   },
   {
+    // Metro does not tree-shake: a value import from the lucide root pulls every icon
+    // (~2000 modules) into the bundle. Import each icon from its own path instead.
+    files: ['apps/mobile/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'lucide-react-native',
+              allowTypeImports: true,
+              message: "Import each icon from its own path: import House from 'lucide-react-native/icons/house'.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.config.{js,cjs}', 'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js', 'apps/mobile/tailwind.config.js'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

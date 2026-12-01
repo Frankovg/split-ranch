@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryKey,
   queryOptions,
   useInfiniteQuery,
@@ -118,16 +119,23 @@ export function useExpensesInfinite(groupId: string | undefined, filters: Expens
   });
 }
 
-/** Total spent and totals per category / payer for the filters (insights). */
-export function useSummary(groupId: string | undefined, filters: SummaryFilters) {
-  return useGroupQuery(
-    groupId,
-    (id) => queryKeys.summary(id, { ...filters }),
-    (id) =>
+/**
+ * Total spent and totals per category / payer for the filters (insights). With
+ * `keepPrevious`, a change of filters keeps showing the last result (`isPlaceholderData`)
+ * until the new one arrives, instead of going back to the loading state.
+ */
+export function useSummary(
+  groupId: string | undefined,
+  filters: SummaryFilters,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.summary(groupId ?? '', { ...filters }),
+    queryFn: () =>
       unwrap(
         api.GET('/v1/groups/{group_id}/summary', {
           params: {
-            path: { group_id: id },
+            path: { group_id: groupId ?? '' },
             query: {
               from: filters.from,
               to: filters.to,
@@ -138,7 +146,9 @@ export function useSummary(groupId: string | undefined, filters: SummaryFilters)
           },
         }),
       ),
-  );
+    enabled: !!groupId,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
+  });
 }
 
 /** One expense; shared by `useExpense` and `queryClient.fetchQuery` (e.g. QA-1 recovery). */

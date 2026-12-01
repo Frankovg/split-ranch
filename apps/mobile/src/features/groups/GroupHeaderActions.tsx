@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ArrowLeftRight, ChartPie, EllipsisVertical, Search, Settings } from 'lucide-react-native';
+import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ChartPie from 'lucide-react-native/icons/chart-pie';
+import EllipsisVertical from 'lucide-react-native/icons/ellipsis-vertical';
+import Search from 'lucide-react-native/icons/search';
+import Settings from 'lucide-react-native/icons/settings';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SheetModal } from '@/components/SheetModal';

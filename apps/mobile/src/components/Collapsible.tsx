@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react-native';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import { type ReactNode, useEffect } from 'react';
 import { type LayoutChangeEvent, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';

@@ -1,4 +1,4 @@
-// Source: react-native-reusables icon (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: none.
+// Source: react-native-reusables icon (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: doc example imports the icon by its own path (per-icon imports, see eslint.config.mjs).
 import { type RefAttributes, useContext } from 'react';
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -32,7 +32,7 @@ cssInterop(IconImpl, {
  * @component
  * @example
  * ```tsx
- * import { ArrowRight } from 'lucide-react-native';
+ * import ArrowRight from 'lucide-react-native/icons/arrow-right';
  * import { Icon } from '@/registry/components/ui/icon';
  *
  * <Icon as={ArrowRight} className="text-red-500" size={16} />

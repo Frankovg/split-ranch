@@ -1,4 +1,6 @@
-import { ArrowRight, Check, Share2 } from 'lucide-react-native';
+import ArrowRight from 'lucide-react-native/icons/arrow-right';
+import Check from 'lucide-react-native/icons/check';
+import Share2 from 'lucide-react-native/icons/share-2';
 import { useTranslation } from 'react-i18next';
 import { Share, View } from 'react-native';
 import type { TFunction } from 'i18next';

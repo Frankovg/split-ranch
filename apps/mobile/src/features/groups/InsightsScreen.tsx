@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, ChartPie, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
+import ChartPie from 'lucide-react-native/icons/chart-pie';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
@@ -68,7 +71,13 @@ export function InsightsScreen() {
       : period === 'year'
         ? yearRange(timeZone, yearOffset)
         : {};
-  const summary = useSummary(group.data ? groupId : undefined, { ...range, mine: scope === 'me' });
+  // Changing the period or scope keeps the last chart (dimmed) until the new one arrives,
+  // instead of flashing the skeleton.
+  const summary = useSummary(
+    group.data ? groupId : undefined,
+    { ...range, mine: scope === 'me' },
+    { keepPrevious: true },
+  );
   useRefreshOnFocus(groupId);
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(
     summary.refetch,
@@ -140,29 +149,34 @@ export function InsightsScreen() {
           ) : null}
         </View>
 
-        {summary.isPending ? (
-          <BreakdownSkeleton />
-        ) : summary.isLoadingError ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title={t('common.error')}
-            action={{ label: t('common.retry'), onPress: () => void summary.refetch() }}
-          />
-        ) : summary.data.total_cents <= 0 ? (
-          <EmptyState
-            icon={ChartPie}
-            title={t(scope === 'me' ? 'insights.emptyMine' : 'insights.empty')}
-          />
-        ) : (
-          <CategoryBreakdown
-            // A new period or scope starts with no slice selected.
-            key={`${period}|${range.from ?? ''}|${scope}`}
-            summary={summary.data}
-            categoryNames={categoryLabels(categories.data, t)}
-            stableOrder={[...(categories.data ?? []).map((c) => c.id), 'none']}
-            locale={locale}
-          />
-        )}
+        <View
+          className={cn('gap-4', summary.isPlaceholderData && 'opacity-50')}
+          aria-busy={summary.isPlaceholderData}
+        >
+          {summary.isPending ? (
+            <BreakdownSkeleton />
+          ) : summary.isLoadingError ? (
+            <EmptyState
+              icon={AlertTriangle}
+              title={t('common.error')}
+              action={{ label: t('common.retry'), onPress: () => void summary.refetch() }}
+            />
+          ) : summary.data.total_cents <= 0 ? (
+            <EmptyState
+              icon={ChartPie}
+              title={t(scope === 'me' ? 'insights.emptyMine' : 'insights.empty')}
+            />
+          ) : (
+            <CategoryBreakdown
+              // A new period or scope starts with no slice selected.
+              key={`${period}|${range.from ?? ''}|${scope}`}
+              summary={summary.data}
+              categoryNames={categoryLabels(categories.data, t)}
+              stableOrder={[...(categories.data ?? []).map((c) => c.id), 'none']}
+              locale={locale}
+            />
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

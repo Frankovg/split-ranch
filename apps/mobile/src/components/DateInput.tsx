@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { CalendarDays } from 'lucide-react-native';
+import CalendarDays from 'lucide-react-native/icons/calendar-days';
 import { Platform, Pressable, View } from 'react-native';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';

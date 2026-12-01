@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Calculator, Fence, Settings } from 'lucide-react-native';
+import Calculator from 'lucide-react-native/icons/calculator';
+import Fence from 'lucide-react-native/icons/fence';
+import Settings from 'lucide-react-native/icons/settings';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

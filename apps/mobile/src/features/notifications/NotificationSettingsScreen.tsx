@@ -1,4 +1,5 @@
-import { BellOff, Settings as SettingsIcon } from 'lucide-react-native';
+import BellOff from 'lucide-react-native/icons/bell-off';
+import SettingsIcon from 'lucide-react-native/icons/settings';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, Linking, View } from 'react-native';

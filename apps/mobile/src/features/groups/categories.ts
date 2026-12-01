@@ -4,43 +4,41 @@
  * app language. "Other" is the expense without a category (`category_id: null`).
  */
 import type { TFunction } from 'i18next';
-import {
-  Baby,
-  Bike,
-  Book,
-  Briefcase,
-  Bus,
-  Car,
-  Coffee,
-  Dog,
-  Droplet,
-  Dumbbell,
-  Flame,
-  Fuel,
-  Gamepad2,
-  Gift,
-  GraduationCap,
-  Heart,
-  House,
-  type LucideIcon,
-  Music,
-  Pill,
-  Plane,
-  ShieldCheck,
-  Shirt,
-  ShoppingBag,
-  ShoppingCart,
-  Smartphone,
-  Sofa,
-  Tag,
-  Ticket,
-  Train,
-  Utensils,
-  Wifi,
-  Wine,
-  Wrench,
-  Zap,
-} from 'lucide-react-native';
+import Baby from 'lucide-react-native/icons/baby';
+import Bike from 'lucide-react-native/icons/bike';
+import Book from 'lucide-react-native/icons/book';
+import Briefcase from 'lucide-react-native/icons/briefcase';
+import Bus from 'lucide-react-native/icons/bus';
+import Car from 'lucide-react-native/icons/car';
+import Coffee from 'lucide-react-native/icons/coffee';
+import Dog from 'lucide-react-native/icons/dog';
+import Droplet from 'lucide-react-native/icons/droplet';
+import Dumbbell from 'lucide-react-native/icons/dumbbell';
+import Flame from 'lucide-react-native/icons/flame';
+import Fuel from 'lucide-react-native/icons/fuel';
+import Gamepad2 from 'lucide-react-native/icons/gamepad-2';
+import Gift from 'lucide-react-native/icons/gift';
+import GraduationCap from 'lucide-react-native/icons/graduation-cap';
+import Heart from 'lucide-react-native/icons/heart';
+import House from 'lucide-react-native/icons/house';
+import Music from 'lucide-react-native/icons/eighth-notes';
+import Pill from 'lucide-react-native/icons/pill';
+import Plane from 'lucide-react-native/icons/plane';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
+import Shirt from 'lucide-react-native/icons/shirt';
+import ShoppingBag from 'lucide-react-native/icons/shopping-bag';
+import ShoppingCart from 'lucide-react-native/icons/shopping-cart';
+import Smartphone from 'lucide-react-native/icons/smartphone';
+import Sofa from 'lucide-react-native/icons/sofa';
+import Tag from 'lucide-react-native/icons/tag';
+import Ticket from 'lucide-react-native/icons/ticket';
+import Train from 'lucide-react-native/icons/tram-front';
+import Utensils from 'lucide-react-native/icons/utensils';
+import Wifi from 'lucide-react-native/icons/wifi';
+import Wine from 'lucide-react-native/icons/wine';
+import Wrench from 'lucide-react-native/icons/wrench';
+import Zap from 'lucide-react-native/icons/zap';
+import type { LucideIcon } from 'lucide-react-native';
 import type { Category } from './types';
 
 /** Icon keys stored in `categories.icon`, in the order the icon picker shows them. */

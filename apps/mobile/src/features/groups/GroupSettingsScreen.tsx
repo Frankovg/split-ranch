@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ChevronRight, Percent, Share2, Tags, UserMinus, Wand2 } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Percent from 'lucide-react-native/icons/percent';
+import Share2 from 'lucide-react-native/icons/share-2';
+import Tags from 'lucide-react-native/icons/tags';
+import UserMinus from 'lucide-react-native/icons/user-minus';
+import Wand2 from 'lucide-react-native/icons/wand-sparkles';
 import { useTranslation } from 'react-i18next';
 import { Alert, Share, View } from 'react-native';
 import { toast } from 'sonner-native';
