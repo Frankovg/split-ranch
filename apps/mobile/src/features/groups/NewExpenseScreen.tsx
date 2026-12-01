@@ -20,11 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
 import { ApiError, apiErrorCode, errorMessage } from '@/lib/api';
 import { queryKeys } from '@/lib/query/client';
+import { cn } from '@/lib/utils';
 import { askOnceInContext } from '@/features/notifications/register';
 import {
   expenseQuery,
@@ -39,7 +41,7 @@ import {
 } from './api';
 import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
 import { matchCategoryPreset } from './category-presets';
-import { activeMembers, ErrorScreen, LoadingScreen, memberName, userName } from './components';
+import { activeMembers, ErrorScreen, memberName, userName } from './components';
 import { todayIso } from './dates';
 import { expenseChanges } from './expense-changes';
 import { invalidateExpenseChange } from './invalidation';
@@ -80,7 +82,7 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
   };
 
   if (group.isPending || (expenseId ? expense.isPending : rules.isPending && !rules.isPaused)) {
-    return <LoadingScreen />;
+    return <ExpenseFormSkeleton editing={expenseId !== undefined} />;
   }
   if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
   if (expenseId && expense.isLoadingError)
@@ -93,6 +95,78 @@ export function NewExpenseScreen({ expenseId }: { expenseId?: string }) {
       defaultRule={rules.data?.default}
       onReload={reload}
     />
+  );
+}
+
+/** Member rows of the split table while loading (the member count is not known yet). */
+const SKELETON_SPLIT_ROWS = 3;
+
+/**
+ * Loading state with ExpenseForm's layout: the real field labels (static text) over
+ * placeholders of the same height as each input, the split table and the buttons.
+ */
+function ExpenseFormSkeleton({ editing }: { editing: boolean }) {
+  const { t } = useTranslation();
+  const field = (label: string, input: string) => (
+    <View className='gap-1.5'>
+      <Label>{label}</Label>
+      <Skeleton className={input} />
+    </View>
+  );
+  return (
+    <Screen className='gap-5'>
+      {editing ? <Skeleton className='h-4 w-2/3' /> : null}
+      {field(t('expenses.amount'), 'h-16 w-full')}
+      {field(t('expenses.description'), 'h-12 w-full')}
+      <View className='gap-1.5'>
+        <Label>{t('expenses.category')}</Label>
+        <View className='flex-row items-center gap-2'>
+          <Skeleton className='h-12 flex-1' />
+          <Skeleton className='size-12' />
+        </View>
+      </View>
+      <View className='flex-row gap-3'>
+        <View className='flex-1'>{field(t('expenses.payer'), 'h-12 w-full')}</View>
+        <View className='flex-1'>{field(t('expenses.when'), 'h-12 w-full')}</View>
+      </View>
+      <View className='overflow-hidden rounded-md border border-border'>
+        <View className='min-h-14 flex-row items-center gap-2 border-b border-border bg-muted/40 px-2 py-1'>
+          <View className='flex-1 flex-row items-center gap-1'>
+            <CheckboxSkeleton />
+            <Text className='font-semibold'>{t('expenses.split')}</Text>
+          </View>
+          <Skeleton className='h-12 flex-1' />
+        </View>
+        {Array.from({ length: SKELETON_SPLIT_ROWS }, (_, i) => (
+          <View
+            key={i}
+            className={cn(
+              'min-h-14 flex-row items-center gap-2 px-2',
+              i < SKELETON_SPLIT_ROWS - 1 && 'border-b border-border',
+            )}
+          >
+            <View className='flex-1 flex-row items-center gap-1'>
+              <CheckboxSkeleton />
+              <Skeleton className='h-4 w-2/3' />
+            </View>
+            <View className='flex-1 items-end'>
+              <Skeleton className='h-5 w-16' />
+            </View>
+          </View>
+        ))}
+      </View>
+      <Skeleton className='h-14 w-full rounded-sm' />
+      {editing ? <Skeleton className='h-12 w-full rounded-sm' /> : null}
+    </Screen>
+  );
+}
+
+/** Same footprint as Checkbox: a 24dp box centred in its 40dp touch area. */
+function CheckboxSkeleton() {
+  return (
+    <View className='size-10 items-center justify-center'>
+      <Skeleton className='size-6' />
+    </View>
   );
 }
 
@@ -174,7 +248,11 @@ function ExpenseForm({
   // Every category plus "Other", always in alphabetical order.
   const categoryOptions = sortByLabel(
     [
-      ...activeCategories.map((c) => ({ value: c.id, label: categoryLabel(c, t), icon: categoryIcon(c) })),
+      ...activeCategories.map((c) => ({
+        value: c.id,
+        label: categoryLabel(c, t),
+        icon: categoryIcon(c),
+      })),
       { value: OTHER_CATEGORY, label: t('categories.other'), icon: categoryIcon(null) },
     ],
     locale,
@@ -252,7 +330,10 @@ function ExpenseForm({
       // The create's own onSuccess never ran: refresh the balance and lists now.
       void invalidateExpenseChange(qc, group.id);
       toast(t('expenses.alreadySaved'));
-      router.replace({ pathname: '/group/[groupId]/expense/[id]', params: { groupId: group.id, id: saved.id } });
+      router.replace({
+        pathname: '/group/[groupId]/expense/[id]',
+        params: { groupId: group.id, id: saved.id },
+      });
     } catch (error) {
       console.warn('Failed to open the expense already saved with this id', error);
       // The id is taken outside this group: the next save creates a new expense.
@@ -276,7 +357,10 @@ function ExpenseForm({
           payer_member_id: payer,
           expense_date: expenseDate,
           // Untouched table (as the group rule set it up) = let the group/category rule decide.
-          split: showSplit && splitSignature(split) !== splitSignature(startSplit) ? toSplitSpec(split) : undefined,
+          split:
+            showSplit && splitSignature(split) !== splitSignature(startSplit)
+              ? toSplitSpec(split)
+              : undefined,
         },
         {
           onSuccess: () => {
@@ -352,6 +436,7 @@ function ExpenseForm({
           valueCents={amountCents}
           onChangeCents={onAmountChange}
           editable={!readOnly}
+          autoFocus={!editing}
           accessibilityLabel={t('expenses.amount')}
           error={submitted && !amountValid ? t('money.invalid') : undefined}
         />

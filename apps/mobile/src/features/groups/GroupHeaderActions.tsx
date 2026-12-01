@@ -7,8 +7,11 @@ import { SheetModal } from '@/components/SheetModal';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 
-/** Group header, top right: search, insights and a ⋮ menu (settle up, group settings). */
-export function GroupHeaderActions({ groupId }: { groupId: string }) {
+/**
+ * Group header, top right: search, insights and a ⋮ menu (settle up, group settings).
+ * `disabled` shows them inert while the group loads, so the header keeps its final layout.
+ */
+export function GroupHeaderActions({ groupId, disabled = false }: { groupId: string; disabled?: boolean }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const params = { groupId };
@@ -18,6 +21,7 @@ export function GroupHeaderActions({ groupId }: { groupId: string }) {
         variant='ghost'
         size='icon'
         accessibilityLabel={t('search.title')}
+        disabled={disabled}
         onPress={() => router.navigate({ pathname: '/group/[groupId]/search', params })}>
         <Icon as={Search} size={22} />
       </Button>
@@ -25,10 +29,16 @@ export function GroupHeaderActions({ groupId }: { groupId: string }) {
         variant='ghost'
         size='icon'
         accessibilityLabel={t('insights.title')}
+        disabled={disabled}
         onPress={() => router.navigate({ pathname: '/group/[groupId]/insights', params })}>
         <Icon as={ChartPie} size={22} />
       </Button>
-      <Button variant='ghost' size='icon' accessibilityLabel={t('group.menu')} onPress={() => setMenuOpen(true)}>
+      <Button
+        variant='ghost'
+        size='icon'
+        accessibilityLabel={t('group.menu')}
+        disabled={disabled}
+        onPress={() => setMenuOpen(true)}>
         <Icon as={EllipsisVertical} size={22} />
       </Button>
       <SheetModal

@@ -58,6 +58,21 @@ export function ErrorScreen({ t, onRetry }: { t: TFunction; onRetry: () => void 
   );
 }
 
+/** Loading placeholder with ExpenseRow's layout: icon, three text lines and the amount. */
+export function ExpenseRowSkeleton() {
+  return (
+    <View className='flex-row items-center gap-3 py-3'>
+      <Skeleton className='size-10 rounded-full' />
+      <View className='flex-1 gap-1.5'>
+        <Skeleton className='h-5 w-3/5' />
+        <Skeleton className='h-4 w-2/5' />
+        <Skeleton className='h-3 w-1/2' />
+      </View>
+      <Skeleton className='h-5 w-16' />
+    </View>
+  );
+}
+
 /** One expense: category icon, description, who paid, who added it and when; tap to edit. */
 export function ExpenseRow({
   expense,

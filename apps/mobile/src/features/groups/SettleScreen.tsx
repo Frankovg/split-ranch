@@ -16,8 +16,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { currentMoneyLocale } from '@/i18n';
@@ -35,7 +42,7 @@ import {
   usePayments,
   useRecordPayment,
 } from './api';
-import { ErrorScreen, LoadingScreen, memberName } from './components';
+import { ErrorScreen, memberName } from './components';
 import { instantLabel } from './dates';
 import { useGroupId } from './route';
 import { PaymentIds } from './payment-ids';
@@ -64,7 +71,7 @@ export function SettleScreen() {
   useRefreshOnFocus(groupId);
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(balance.refetch, payments.refetch);
 
-  if (group.isPending || balance.isPending || payments.isPending) return <LoadingScreen />;
+  if (group.isPending || balance.isPending || payments.isPending) return <SettleSkeleton />;
   if (group.isLoadingError || balance.isLoadingError || payments.isLoadingError) {
     return (
       <ErrorScreen
@@ -86,7 +93,10 @@ export function SettleScreen() {
       <ScrollView
         contentContainerClassName='gap-4 px-4 py-4'
         keyboardShouldPersistTaps='handled'
-        refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}>
+        refreshControl={
+          <RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />
+        }
+      >
         <OfflineNotice />
         <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
 
@@ -95,11 +105,82 @@ export function SettleScreen() {
             <CardTitle>{t('settle.payments')}</CardTitle>
           </CardHeader>
           <CardContent>
-            {live.length === 0 ? <Text className='text-muted-foreground'>{t('settle.noPayments')}</Text> : null}
+            {live.length === 0 ? (
+              <Text className='text-muted-foreground'>{t('settle.noPayments')}</Text>
+            ) : null}
             {live.map((p, i) => (
               <View key={p.id}>
                 {i > 0 ? <Separator /> : null}
                 <PaymentRow group={g} payment={p} />
+              </View>
+            ))}
+          </CardContent>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** Suggestion and payment rows shown while loading. */
+const SKELETON_SUGGESTIONS = 2;
+const SKELETON_PAYMENTS = 2;
+
+/**
+ * Loading state with the loaded screen's layout: the suggestions card (rows, method, note
+ * and the record button) and the payments card with its real title.
+ */
+function SettleSkeleton() {
+  const { t } = useTranslation();
+  return (
+    <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <ScreenBackground />
+      <ScrollView contentContainerClassName='gap-4 px-4 py-4'>
+        <OfflineNotice />
+        <Card>
+          <CardContent className='pt-2'>
+            {Array.from({ length: SKELETON_SUGGESTIONS }, (_, i) => (
+              <View key={i}>
+                {i > 0 ? <Separator /> : null}
+                <View className='flex-row items-center gap-3 py-4'>
+                  <View className='flex-1 flex-row items-center gap-2'>
+                    <Skeleton className='h-6 w-16' />
+                    <Icon as={ArrowRight} size={18} className='text-muted-foreground/40' />
+                    <Skeleton className='h-6 w-16' />
+                  </View>
+                  <Skeleton className='h-9 w-24' />
+                </View>
+              </View>
+            ))}
+            <View className='gap-4'>
+              <Separator />
+              <View className='gap-1.5'>
+                <Label>{t('settle.method')}</Label>
+                <Skeleton className='h-12 w-full' />
+              </View>
+              <View className='gap-1.5'>
+                <Label>{t('settle.note')}</Label>
+                <Skeleton className='h-12 w-full' />
+              </View>
+              <Skeleton className='h-12 w-full rounded-sm' />
+            </View>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('settle.payments')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {Array.from({ length: SKELETON_PAYMENTS }, (_, i) => (
+              <View key={i}>
+                {i > 0 ? <Separator /> : null}
+                <View className='gap-2 py-3'>
+                  <View className='flex-row items-center gap-2'>
+                    <Skeleton className='h-5 flex-1' />
+                    <Skeleton className='h-5 w-16' />
+                  </View>
+                  <Skeleton className='h-4 w-1/2' />
+                  <Skeleton className='h-6 w-20 rounded-full' />
+                </View>
               </View>
             ))}
           </CardContent>
@@ -150,7 +231,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const me = group.my_member_id;
   const showCheckboxes = group.members.filter((m) => m.status !== 'left').length > 2;
   const isMine = (s: Suggestion) => s.from_member_id === me || s.to_member_id === me;
-  const isSelected = (s: Suggestion) => isMine(s) && (!showCheckboxes || !deselected.has(suggestionKey(s)));
+  const isSelected = (s: Suggestion) =>
+    isMine(s) && (!showCheckboxes || !deselected.has(suggestionKey(s)));
   const actionable = suggestions.filter(isMine);
   const selected = suggestions.filter(isSelected);
   // What each selected suggestion records: the full amount unless a valid partial one was typed.
@@ -198,7 +280,9 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
       }),
     );
     setSubmitting(false);
-    const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => r.reason);
+    const failures = results
+      .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      .map((r) => r.reason);
     const [firstFailure] = failures;
     if (failures.length === 0) setNote('');
     else if (failures.some((error) => apiErrorCode(error) === 'invalid_payment')) {
@@ -237,7 +321,9 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
               mine={isMine(s)}
               checked={isSelected(s)}
               onToggle={() => toggle(s)}
-              partialCents={partial.has(suggestionKey(s)) ? (partial.get(suggestionKey(s)) ?? null) : undefined}
+              partialCents={
+                partial.has(suggestionKey(s)) ? (partial.get(suggestionKey(s)) ?? null) : undefined
+              }
               onPartialChange={(cents) => setPartialAmount(suggestionKey(s), cents)}
             />
           </View>
@@ -252,7 +338,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
                 value={{ value: method, label: t(`settle.method_${method}`) }}
                 onValueChange={(option) => {
                   if (isOneOf(PAYMENT_METHODS, option?.value)) setMethod(option.value);
-                }}>
+                }}
+              >
                 <SelectTrigger aria-labelledby='settle-method'>
                   <SelectValue placeholder={t('settle.method')} />
                 </SelectTrigger>
@@ -273,7 +360,10 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
                 maxLength={280}
               />
             </View>
-            <Button disabled={submitting || selected.length === 0 || !allValid} onPress={() => void submit()}>
+            <Button
+              disabled={submitting || selected.length === 0 || !allValid}
+              onPress={() => void submit()}
+            >
               <Text>{buttonLabel}</Text>
             </Button>
           </View>
@@ -309,7 +399,12 @@ function SuggestionRow({
   const from = memberName(group, suggestion.from_member_id, t);
   const to = memberName(group, suggestion.to_member_id, t);
   // Coloured from the caller's side: what I owe is negative, what I am owed is positive.
-  const tone = suggestion.from_member_id === me ? 'negative' : suggestion.to_member_id === me ? 'positive' : 'muted';
+  const tone =
+    suggestion.from_member_id === me
+      ? 'negative'
+      : suggestion.to_member_id === me
+        ? 'positive'
+        : 'muted';
   const canPayPart = mine && checked;
   const iPay = suggestion.from_member_id === me;
 
@@ -322,9 +417,16 @@ function SuggestionRow({
           <Icon as={ArrowRight} size={18} className='text-muted-foreground' />
           <Text className='text-lg font-semibold'>{to}</Text>
         </View>
-        {showCheckbox && !mine ? <Text className='text-sm text-muted-foreground'>{t('settle.notYours')}</Text> : null}
+        {showCheckbox && !mine ? (
+          <Text className='text-sm text-muted-foreground'>{t('settle.notYours')}</Text>
+        ) : null}
       </View>
-      <MoneyText cents={suggestion.amount_cents} tone={tone} size='3xl' accessibilityPrefix={`${from} → ${to}`} />
+      <MoneyText
+        cents={suggestion.amount_cents}
+        tone={tone}
+        size='3xl'
+        accessibilityPrefix={`${from} → ${to}`}
+      />
     </View>
   );
 
@@ -337,7 +439,8 @@ function SuggestionRow({
         aria-checked={checked}
         aria-label={t('settle.selectSuggestion', { from, to })}
         onPress={onToggle}
-        className='active:opacity-70'>
+        className='active:opacity-70'
+      >
         {content}
       </Pressable>
     );
@@ -351,7 +454,8 @@ function SuggestionRow({
           variant='link'
           size='sm'
           className='-mt-3 mb-1 self-start px-0'
-          onPress={() => onPartialChange(suggestion.amount_cents)}>
+          onPress={() => onPartialChange(suggestion.amount_cents)}
+        >
           <Text>{iPay ? t('settle.payPart') : t('settle.receivePart')}</Text>
         </Button>
       ) : (
@@ -401,12 +505,17 @@ function PartialAmountEditor({
       ? t('settle.settlesAll')
       : iPay
         ? t('settle.remainingIOwe', { amount: displayMoney(check.remainingCents, locale) })
-        : t('settle.remainingOwedToMe', { name: debtor, amount: displayMoney(check.remainingCents, locale) })
+        : t('settle.remainingOwedToMe', {
+            name: debtor,
+            amount: displayMoney(check.remainingCents, locale),
+          })
     : undefined;
 
   return (
     <View className='mb-4 gap-2 rounded-md bg-muted/50 p-3'>
-      <Label nativeID={inputId}>{iPay ? t('settle.amountToPay') : t('settle.amountReceived')}</Label>
+      <Label nativeID={inputId}>
+        {iPay ? t('settle.amountToPay') : t('settle.amountReceived')}
+      </Label>
       <MoneyInput
         nativeID={inputId}
         size='lg'
@@ -451,7 +560,8 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
         onSuccess: () => setDisputing(false),
         onError: (error) =>
           toast.error(
-            apiErrorCode(error) === 'payment_state_changed' || apiErrorCode(error) === 'version_conflict'
+            apiErrorCode(error) === 'payment_state_changed' ||
+              apiErrorCode(error) === 'version_conflict'
               ? t('settle.changed')
               : errorMessage(t, error, t('settle.actionFailed')),
           ),
@@ -477,7 +587,9 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
         <Badge variant={payment.status === 'confirmed' ? 'default' : 'secondary'}>
           <Text>{t(`settle.status_${payment.status}`)}</Text>
         </Badge>
-        {payment.note ? <Text className='flex-1 text-sm text-muted-foreground'>{payment.note}</Text> : null}
+        {payment.note ? (
+          <Text className='flex-1 text-sm text-muted-foreground'>{payment.note}</Text>
+        ) : null}
       </View>
       {open && iReceive ? (
         <View className='flex-row flex-wrap gap-2'>
@@ -485,7 +597,12 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
             <Text>{t('settle.received')}</Text>
           </Button>
           {payment.status === 'sent' ? (
-            <Button size='sm' variant='outline' disabled={action.isPending} onPress={() => setDisputing(true)}>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={action.isPending}
+              onPress={() => setDisputing(true)}
+            >
               <Text>{t('settle.notReceived')}</Text>
             </Button>
           ) : null}
@@ -504,7 +621,8 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
             size='sm'
             variant='outline'
             disabled={action.isPending || disputeNote.trim() === ''}
-            onPress={() => run('dispute', disputeNote.trim())}>
+            onPress={() => run('dispute', disputeNote.trim())}
+          >
             <Text>{t('settle.notReceived')}</Text>
           </Button>
         </View>

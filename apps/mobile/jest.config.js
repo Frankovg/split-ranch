@@ -5,6 +5,9 @@
 module.exports = {
   preset: 'jest-expo',
   testMatch: ['<rootDir>/src/**/*.test.tsx'],
+  // Reanimated 4 (used by ui/button and others): resolve its web build, set up in jest.setup.js.
+  resolver: 'react-native-reanimated/jest/resolver',
+  setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     // Its `react-native` export condition points to an .mjs build jest-expo does not

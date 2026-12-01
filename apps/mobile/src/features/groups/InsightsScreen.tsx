@@ -10,6 +10,7 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -22,7 +23,7 @@ import { useAppColorScheme } from '@/theme/ThemeSync';
 import { type ColorScheme, tokenColor } from '@/theme/tokens';
 import { useCategories, useGroup, useSummary } from './api';
 import { categoryLabels } from './categories';
-import { ErrorScreen, LoadingScreen } from './components';
+import { ErrorScreen } from './components';
 import { monthLabel, monthRange, yearRange } from './dates';
 import { buildPie, percentOf, type PieModel, type Slice } from './insights';
 import { useGroupId } from './route';
@@ -74,7 +75,7 @@ export function InsightsScreen() {
     categories.refetch,
   );
 
-  if (group.isPending) return <LoadingScreen />;
+  if (group.isPending) return <InsightsSkeleton />;
   if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
 
   const locale = currentMoneyLocale();
@@ -140,7 +141,7 @@ export function InsightsScreen() {
         </View>
 
         {summary.isPending ? (
-          <Card className='h-48 opacity-60' />
+          <BreakdownSkeleton />
         ) : summary.isLoadingError ? (
           <EmptyState
             icon={AlertTriangle}
@@ -164,6 +165,87 @@ export function InsightsScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Legend and list rows shown while the summary loads. */
+const SKELETON_ROWS = 4;
+
+/** Whole screen while the group loads: the filters (month view by default) and the result. */
+function InsightsSkeleton() {
+  return (
+    <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <ScreenBackground />
+      <ScrollView contentContainerClassName='gap-4 px-4 py-4'>
+        <OfflineNotice />
+        <View className='gap-3'>
+          <Skeleton className='h-11 w-full' />
+          <Skeleton className='h-12 w-full' />
+          <View className='h-12 flex-row items-center justify-between'>
+            <Skeleton className='size-8 rounded-full' />
+            <Skeleton className='h-5 w-36' />
+            <Skeleton className='size-8 rounded-full' />
+          </View>
+        </View>
+        <BreakdownSkeleton />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * CategoryBreakdown while the summary loads: the chart card (donut ring and legend) and the
+ * ranked list card with its real heading.
+ */
+function BreakdownSkeleton() {
+  const { t } = useTranslation();
+  const ring = PIE_RADIUS * 2;
+  const hole = PIE_INNER_RADIUS * 2;
+  return (
+    <>
+      <Card className='py-4'>
+        <CardContent className='flex-row items-center gap-4 px-4'>
+          <Skeleton
+            className='items-center justify-center rounded-full'
+            style={{ width: ring, height: ring }}
+          >
+            <View className='rounded-full bg-card' style={{ width: hole, height: hole }} />
+          </Skeleton>
+          <View className='flex-1'>
+            {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+              <View
+                key={i}
+                className='flex-row items-center gap-2 px-1'
+                style={{ height: LEGEND_ROW_HEIGHT }}
+              >
+                <Skeleton className='h-3 w-3 rounded-sm' />
+                <Skeleton className='h-3 flex-1' />
+                <Skeleton className='h-3 w-6' />
+              </View>
+            ))}
+          </View>
+        </CardContent>
+      </Card>
+      <Card className='py-4'>
+        <CardContent className='gap-3 px-4'>
+          <View className='flex-row items-baseline justify-between gap-3'>
+            <Text className='font-semibold' role='heading'>
+              {t('insights.byCategory')}
+            </Text>
+            <Skeleton className='h-4 w-16' />
+          </View>
+          <View className='gap-1'>
+            {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+              <View key={i} className='min-h-10 flex-row items-center gap-3'>
+                <Skeleton className='h-3 w-3 rounded-sm' />
+                <Skeleton className='h-4 flex-1' />
+                <Skeleton className='h-4 w-16' />
+              </View>
+            ))}
+          </View>
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
