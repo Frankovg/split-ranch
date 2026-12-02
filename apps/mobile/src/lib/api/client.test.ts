@@ -25,7 +25,12 @@ describe('apiErrorCode', () => {
 });
 
 describe('errorMessage', () => {
-  const t = (key: string) => (key === 'common.needsConnection' ? 'Needs connection' : 'Service unavailable');
+  const messages: Record<string, string> = {
+    'common.needsConnection': 'Needs connection',
+    'common.serviceUnavailable': 'Service unavailable',
+    'common.groupLocked': 'Group locked',
+  };
+  const t = (key: string) => messages[key] ?? key;
 
   it('asks for a connection when a write was refused offline', () => {
     expect(errorMessage(t, new OfflineError(), 'Could not save.')).toBe('Needs connection');
@@ -33,6 +38,10 @@ describe('errorMessage', () => {
 
   it('says the service is unavailable for auth_unavailable (503)', () => {
     expect(errorMessage(t, new ApiError(503, { code: 'auth_unavailable' }), 'Could not save.')).toBe('Service unavailable');
+  });
+
+  it('says the group is locked for group_locked (409)', () => {
+    expect(errorMessage(t, new ApiError(409, { code: 'group_locked' }), 'Could not save.')).toBe('Group locked');
   });
 
   it('keeps the screen message for any other failure', () => {

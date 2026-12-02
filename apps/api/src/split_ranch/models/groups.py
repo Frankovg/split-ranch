@@ -55,6 +55,9 @@ class Group(Base):
     require_payment_confirmation: Mapped[bool] = mapped_column(
         Boolean, server_default=text("true"), default=True
     )
+    # True: the group is frozen. Everyone can still see it, but nobody can add, edit or
+    # delete expenses or record or answer payments until a member unlocks it.
+    locked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
     # One shareable join code per group (regenerated when it expires or is revoked).
     invite_code: Mapped[str | None] = mapped_column(String(8), unique=True)
     invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

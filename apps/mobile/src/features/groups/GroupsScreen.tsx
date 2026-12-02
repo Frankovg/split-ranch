@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Fence from 'lucide-react-native/icons/fence';
 import KeyRound from 'lucide-react-native/icons/key-round';
+import Lock from 'lucide-react-native/icons/lock';
 import Plus from 'lucide-react-native/icons/plus';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
@@ -140,6 +141,11 @@ function GroupCard({ group }: { group: Group }) {
           </Text>
           <Text className='text-sm text-muted-foreground'>{meta}</Text>
         </View>
+        {group.locked ? (
+          <View accessible accessibilityLabel={t('group.lockedTitle')}>
+            <Icon as={Lock} size={20} className='text-negative' />
+          </View>
+        ) : null}
         <Icon as={ChevronRight} size={20} className='text-muted-foreground' />
       </Card>
     </Pressable>

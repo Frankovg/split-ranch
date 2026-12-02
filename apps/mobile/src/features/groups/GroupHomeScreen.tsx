@@ -28,6 +28,7 @@ import {
   ExpenseRow,
   ExpenseRowSkeleton,
   memberName,
+  LockedNotice,
 } from './components';
 import { dayHeader, groupByDay } from './dates';
 import { GroupHeaderActions } from './GroupHeaderActions';
@@ -113,6 +114,7 @@ export function GroupHomeScreen() {
           ListHeaderComponent={
             <View className='gap-4 pb-2'>
               <OfflineNotice />
+              {g.locked ? <LockedNotice t={t} /> : null}
               <BalanceCard group={g} balance={balance.data} />
               <ExpenseTotals
                 mine={
@@ -155,12 +157,15 @@ export function GroupHomeScreen() {
             />
           )}
         />
-        <Fab
-          label={t('expenses.add')}
-          onPress={() =>
-            router.navigate({ pathname: '/group/[groupId]/expense/new', params: { groupId: g.id } })
-          }
-        />
+        {/* A locked group takes no new expenses. */}
+        {g.locked ? null : (
+          <Fab
+            label={t('expenses.add')}
+            onPress={() =>
+              router.navigate({ pathname: '/group/[groupId]/expense/new', params: { groupId: g.id } })
+            }
+          />
+        )}
       </View>
     </SafeAreaView>
   );

@@ -1,6 +1,7 @@
 """Expenses: create, preview, read, list, summary, update, delete, revisions.
 
-Any active member can change any expense at any time; every change is a `history` row.
+Any active member can change any expense at any time, unless the group is locked
+(`409 group_locked`); every change is a `history` row.
 Splits are resolved against the group's active members when they are created, or when an
 edit changes `split` or `participants`. Any other edit keeps the stored participants and
 inputs (an amount change re-allocates over them), and a rule change never re-splits
@@ -47,6 +48,7 @@ from split_ranch.use_cases.common import (
     check_version,
     current_group,
     lock_group_for_balance_write,
+    require_unlocked,
 )
 from split_ranch.use_cases.notifications import NotificationEvent, Notifier, NullNotifier
 from split_ranch.use_cases.pagination import DEFAULT_PAGE, clamp_limit, decode_cursor, encode_cursor
@@ -367,6 +369,7 @@ def create_expense(
 
     if (replay := _replay_create(session, actor, group, data)) is not None:
         return replay
+    require_unlocked(group)
 
     members = grepo.list_members(session, actor.group_id)
     category = _load_category(session, actor.group_id, data.category_id)
@@ -529,6 +532,7 @@ def update_expense(
     notifier: Notifier = _NO_NOTIFIER,
 ) -> ExpenseRead:
     group = lock_group_for_balance_write(session, actor.group_id)
+    require_unlocked(group)
     expense = _load(session, actor, expense_id, for_update=True)
     if expense.deleted_at is not None:
         raise NotFound("Expense not found")
@@ -626,10 +630,11 @@ def delete_expense(
     *,
     notifier: Notifier = _NO_NOTIFIER,
 ) -> None:
-    lock_group_for_balance_write(session, actor.group_id)
+    group = lock_group_for_balance_write(session, actor.group_id)
     expense = _load(session, actor, expense_id, for_update=True)
     if expense.deleted_at is not None:
         return
+    require_unlocked(group)
     stored = _stored_shares(session, expense)
     check_version(if_match, expense.version, current_body=lambda: to_read(expense, stored))
     _require_no_left_members(expense, stored, grepo.list_members(session, actor.group_id))

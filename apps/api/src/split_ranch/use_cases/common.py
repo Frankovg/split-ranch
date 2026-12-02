@@ -7,7 +7,13 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from split_ranch.core.actor import GroupActor
-from split_ranch.core.errors import Forbidden, NotFound, PreconditionFailed, PreconditionRequired
+from split_ranch.core.errors import (
+    Conflict,
+    Forbidden,
+    NotFound,
+    PreconditionFailed,
+    PreconditionRequired,
+)
 from split_ranch.models import Group, History
 from split_ranch.repositories import groups as grepo
 
@@ -43,6 +49,12 @@ def lock_group_for_balance_write(session: Session, group_id: UUID) -> Group:
     if group is None:
         raise NotFound("Group not found")
     return group
+
+
+def require_unlocked(group: Group) -> None:
+    """Refuse expense and payment writes while the group is locked (frozen on purpose)."""
+    if group.locked:
+        raise Conflict("The group is locked: unlock it in its settings first", code="group_locked")
 
 
 def check_version(

@@ -18,6 +18,7 @@ import type {
   Expense,
   ExpenseCreateInput,
   ExpenseUpdateInput,
+  Group,
   Payment,
   PaymentCreateInput,
   PaymentStatus,
@@ -283,14 +284,21 @@ export function useRenameGroup(groupId: string) {
   });
 }
 
-/** Group options (any member): today only whether payments need the receiver's confirmation. */
+/** The group options set by switches: one changes per request. */
+export type GroupOptions = { require_payment_confirmation?: boolean; locked?: boolean };
+
+/** Group options (any member): payments need the receiver's confirmation, group locked. */
 export function useUpdateGroupOptions(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (options: { require_payment_confirmation: boolean }) =>
+    mutationFn: (options: GroupOptions) =>
       unwrap(api.PATCH('/v1/groups/{group_id}', { params: { path: { group_id: groupId } }, body: options })),
-    // The response is the updated group: shown at once, no refetch needed.
-    onSuccess: (group) => qc.setQueryData(queryKeys.group(groupId), group),
+    // The response is the updated group: shown at once, no refetch needed. The groups list
+    // holds the same group (its card shows the lock), so it gets the new copy too.
+    onSuccess: (group) => {
+      qc.setQueryData(queryKeys.group(groupId), group);
+      qc.setQueryData<Group[]>(queryKeys.groups(), (list) => list?.map((g) => (g.id === group.id ? group : g)));
+    },
   });
 }
 

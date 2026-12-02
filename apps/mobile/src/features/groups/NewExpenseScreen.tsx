@@ -46,7 +46,7 @@ import {
 } from './api';
 import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
 import { matchCategoryPreset } from './category-presets';
-import { activeMembers, ErrorScreen, memberName, userName } from './components';
+import { activeMembers, ErrorScreen, LockedNotice, memberName, userName } from './components';
 import { todayIso } from './dates';
 import { expenseChanges } from './expense-changes';
 import { invalidateExpenseChange } from './invalidation';
@@ -240,7 +240,8 @@ function ExpenseForm({
   const [newId, setNewId] = useState(() => Crypto.randomUUID());
   const [recovering, setRecovering] = useState(false);
   const editing = expense !== undefined;
-  const readOnly = editing && !expense.can_edit;
+  // A locked group is read only: nothing can be added, edited or deleted.
+  const readOnly = group.locked || (editing && !expense.can_edit);
   const today = todayIso(group.timezone);
   // Category presets pick the category of a new expense from its description until the
   // user chooses one by hand; edits never change the stored category on their own.
@@ -469,6 +470,7 @@ function ExpenseForm({
 
   return (
     <Screen className='gap-5'>
+      {group.locked ? <LockedNotice t={t} /> : null}
       {editing ? (
         <Text className='text-sm text-muted-foreground'>
           {t('expenses.addedBy', { name: userName(group, expense.created_by_user_id, t) })}

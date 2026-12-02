@@ -16,11 +16,12 @@ jest.mock('sonner-native', () => ({ toast: { error: jest.fn() } }));
 jest.mock('@/components/OfflineNotice', () => ({ OfflineNotice: () => null }));
 jest.mock('@/components/ScreenBackground', () => ({ ScreenBackground: () => null }));
 
-const group = (requireConfirmation: boolean): Group => ({
+const group = (requireConfirmation: boolean, locked = false): Group => ({
   id: 'g1',
   name: 'Piso',
   timezone: 'Europe/Madrid',
   require_payment_confirmation: requireConfirmation,
+  locked,
   created_at: '2026-12-01T00:00:00Z',
   members: [],
   my_member_id: 'm1',
@@ -47,6 +48,26 @@ describe('Group options card', () => {
     await user.press(toggle);
 
     expect(mockMutate).toHaveBeenCalledWith({ require_payment_confirmation: false }, expect.anything());
+  });
+
+  it('shows the lock switch off by default and locks the group', async () => {
+    const user = userEvent.setup();
+    await render(<OptionsCard group={group(true)} />);
+
+    const toggle = screen.getByRole('switch', { name: i18n.t('group.lockGroup') });
+    expect(toggle).not.toBeChecked();
+    await user.press(toggle);
+
+    expect(mockMutate).toHaveBeenCalledWith({ locked: true }, expect.anything());
+  });
+
+  it('keeps the other option at its stored value while one is saved', async () => {
+    mockUpdate.isPending = true;
+    mockUpdate.variables = { locked: false };
+    await render(<OptionsCard group={group(true, true)} />);
+
+    expect(screen.getByRole('switch', { name: i18n.t('group.lockGroup') })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: i18n.t('group.confirmPayments') })).toBeChecked();
   });
 
   it('shows the value being saved while the request runs', async () => {

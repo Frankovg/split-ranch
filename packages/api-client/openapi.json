@@ -4337,6 +4337,10 @@
             "type": "boolean",
             "title": "Require Payment Confirmation"
           },
+          "locked": {
+            "type": "boolean",
+            "title": "Locked"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4365,6 +4369,7 @@
           "name",
           "timezone",
           "require_payment_confirmation",
+          "locked",
           "created_at",
           "members",
           "my_member_id",
@@ -4409,6 +4414,17 @@
               }
             ],
             "title": "Require Payment Confirmation"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked"
           }
         },
         "additionalProperties": false,

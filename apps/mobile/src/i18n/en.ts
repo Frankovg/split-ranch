@@ -20,6 +20,7 @@ const en: typeof es = {
     offline: 'Offline: you may not see the latest changes.',
     serviceUnavailable: 'The service is not available right now. Please try again in a while.',
     needsConnection: 'You need a connection to make changes.',
+    groupLocked: 'The group is locked. Unlock it in its settings to make changes.',
     memberGone: 'That member is no longer in the group. The member list was updated.',
   },
   boot: {
@@ -93,6 +94,10 @@ const en: typeof es = {
     confirmPayments: 'Confirm when receiving a payment',
     confirmPaymentsHint: 'Whoever gets the money confirms it arrived. Turn it off and payments count in the balance as soon as they are recorded.',
     optionsFailed: 'Could not save the option.',
+    lockGroup: 'Lock group',
+    lockGroupHint: 'Freezes the group: it can be viewed, but nobody can add, edit or delete expenses or record payments until it is unlocked.',
+    lockedTitle: 'Group locked',
+    lockedNotice: 'Read only. Unlock it in the group settings to make changes.',
     menu: 'More options',
     name: 'Name',
     admin: 'Admin',

@@ -18,6 +18,7 @@ const es = {
     offline: 'Sin conexión: puede que no veas los últimos cambios.',
     serviceUnavailable: 'El servicio no está disponible ahora mismo. Inténtalo en un rato.',
     needsConnection: 'Necesitas conexión para hacer cambios.',
+    groupLocked: 'El grupo está bloqueado. Desbloquéalo en sus ajustes para hacer cambios.',
     memberGone: 'Ese miembro ya no está en el grupo. Se actualizó la lista de miembros.',
   },
   boot: {
@@ -91,6 +92,10 @@ const es = {
     confirmPayments: 'Confirmar al recibir un pago',
     confirmPaymentsHint: 'Quien recibe el dinero confirma que le llegó. Si lo apagas, los pagos cuentan en el balance en cuanto se registran.',
     optionsFailed: 'No se pudo guardar la opción.',
+    lockGroup: 'Bloquear grupo',
+    lockGroupHint: 'Congela el grupo: se puede ver, pero nadie puede añadir, editar ni borrar gastos ni registrar pagos hasta que se desbloquee.',
+    lockedTitle: 'Grupo bloqueado',
+    lockedNotice: 'Solo lectura. Desbloquéalo en los ajustes del grupo para hacer cambios.',
     menu: 'Más opciones',
     name: 'Nombre',
     admin: 'Administrador',

@@ -34,6 +34,7 @@ import {
   useRenameGroup,
   useSplitRules,
   useUpdateGroupOptions,
+  type GroupOptions,
 } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
@@ -58,7 +59,8 @@ function Settings({ group }: { group: Group }) {
 
   const balanceError = (error: unknown) =>
     toast.error(
-      apiErrorCode(error) === 'member_has_open_balance' || apiErrorCode(error) === 'group_has_open_balances'
+      apiErrorCode(error) === 'member_has_open_balance' ||
+        apiErrorCode(error) === 'group_has_open_balances'
         ? t('group.settleFirst')
         : errorMessage(t, error, t('common.error')),
     );
@@ -67,7 +69,9 @@ function Settings({ group }: { group: Group }) {
     invite.mutate(undefined, {
       onSuccess: async (inv) => {
         try {
-          await Share.share({ message: t('group.inviteMessage', { name: group.name, code: inv.code }) });
+          await Share.share({
+            message: t('group.inviteMessage', { name: group.name, code: inv.code }),
+          });
         } catch (error) {
           console.warn('Share failed', error);
         }
@@ -82,19 +86,27 @@ function Settings({ group }: { group: Group }) {
         text: t('group.leave'),
         style: 'destructive',
         // The group screens behind this one are gone for this user: back to the group list.
-        onPress: () => leave.mutate(undefined, { onSuccess: () => router.dismissTo('/'), onError: balanceError }),
+        onPress: () =>
+          leave.mutate(undefined, {
+            onSuccess: () => router.dismissTo('/'),
+            onError: balanceError,
+          }),
       },
     ]);
 
   const onRemove = (memberId: string) =>
-    Alert.alert(t('group.removeTitle', { name: memberName(group, memberId, t) }), t('group.removeBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('group.remove'),
-        style: 'destructive',
-        onPress: () => removeMember.mutate(memberId, { onError: balanceError }),
-      },
-    ]);
+    Alert.alert(
+      t('group.removeTitle', { name: memberName(group, memberId, t) }),
+      t('group.removeBody'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('group.remove'),
+          style: 'destructive',
+          onPress: () => removeMember.mutate(memberId, { onError: balanceError }),
+        },
+      ],
+    );
 
   return (
     <Screen>
@@ -129,7 +141,8 @@ function Settings({ group }: { group: Group }) {
                   variant='ghost'
                   size='icon'
                   accessibilityLabel={t('group.removeTitle', { name: memberName(group, m.id, t) })}
-                  onPress={() => onRemove(m.id)}>
+                  onPress={() => onRemove(m.id)}
+                >
                   <Icon as={UserMinus} size={18} />
                 </Button>
               ) : null}
@@ -149,13 +162,23 @@ function Settings({ group }: { group: Group }) {
         <CardHeader>
           <CardTitle>{t('rule.title')}</CardTitle>
           <CardDescription>
-            {rules.data ? <RuleSummary group={group} rule={rules.data.default} /> : t('rule.settingsHint')}
+            {rules.data ? (
+              <RuleSummary group={group} rule={rules.data.default} />
+            ) : (
+              t('rule.settingsHint')
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button
             variant='outline'
-            onPress={() => router.navigate({ pathname: '/group/[groupId]/split-rule', params: { groupId: group.id } })}>
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/split-rule',
+                params: { groupId: group.id },
+              })
+            }
+          >
             <Icon as={Percent} size={18} />
             <Text>{t('rule.edit')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
@@ -171,7 +194,13 @@ function Settings({ group }: { group: Group }) {
         <CardContent>
           <Button
             variant='outline'
-            onPress={() => router.navigate({ pathname: '/group/[groupId]/categories', params: { groupId: group.id } })}>
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/categories',
+                params: { groupId: group.id },
+              })
+            }
+          >
             <Icon as={Tags} size={18} />
             <Text>{t('categories.listTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
@@ -187,7 +216,13 @@ function Settings({ group }: { group: Group }) {
         <CardContent>
           <Button
             variant='outline'
-            onPress={() => router.navigate({ pathname: '/group/[groupId]/category-presets', params: { groupId: group.id } })}>
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/category-presets',
+                params: { groupId: group.id },
+              })
+            }
+          >
             <Icon as={Wand2} size={18} />
             <Text>{t('group.presets')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
@@ -219,12 +254,12 @@ function Settings({ group }: { group: Group }) {
 export function OptionsCard({ group }: { group: Group }) {
   const { t } = useTranslation();
   const update = useUpdateGroupOptions(group.id);
-  const confirmPayments = update.isPending
-    ? update.variables.require_payment_confirmation
-    : group.require_payment_confirmation;
-  const setConfirmPayments = (checked: boolean) =>
+  // While a request runs, the option it changes shows the value being saved.
+  const shown = (key: keyof GroupOptions): boolean =>
+    (update.isPending ? update.variables[key] : undefined) ?? group[key];
+  const set = (key: keyof GroupOptions, checked: boolean) =>
     update.mutate(
-      { require_payment_confirmation: checked },
+      { [key]: checked },
       { onError: (error) => toast.error(errorMessage(t, error, t('group.optionsFailed'))) },
     );
   return (
@@ -232,23 +267,64 @@ export function OptionsCard({ group }: { group: Group }) {
       <CardHeader>
         <CardTitle>{t('group.options')}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <View className='flex-row items-center gap-4'>
-          <View className='flex-1 gap-0.5'>
-            <Label disabled={update.isPending} onPress={() => !update.isPending && setConfirmPayments(!confirmPayments)}>
-              {t('group.confirmPayments')}
-            </Label>
-            <Text className='text-sm text-muted-foreground'>{t('group.confirmPaymentsHint')}</Text>
-          </View>
-          <Switch
-            checked={confirmPayments}
-            disabled={update.isPending}
-            onCheckedChange={setConfirmPayments}
-            accessibilityLabel={t('group.confirmPayments')}
-          />
-        </View>
+      <CardContent className='gap-5'>
+        <OptionRow
+          label={t('group.confirmPayments')}
+          hint={t('group.confirmPaymentsHint')}
+          checked={shown('require_payment_confirmation')}
+          disabled={update.isPending}
+          onChange={(checked) => set('require_payment_confirmation', checked)}
+        />
+        <OptionRow
+          label={t('group.lockGroup')}
+          hint={t('group.lockGroupHint')}
+          checked={shown('locked')}
+          disabled={update.isPending}
+          onChange={(checked) => set('locked', checked)}
+        />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * One option: label and hint on the left, the switch on the right (the label toggles too).
+ * The switch is centred on the label line, not on label + hint; the hint keeps the
+ * label's column width (the spacer matches the switch's `w-8`).
+ */
+function OptionRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <View className='gap-0.5'>
+      <View className='flex-row items-start gap-4'>
+        <View className='flex-1'>
+          <Label disabled={disabled} onPress={() => !disabled && onChange(!checked)}>
+            {label}
+          </Label>
+        </View>
+        <Switch
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onChange}
+          accessibilityLabel={label}
+        />
+      </View>
+      <View className='flex-row gap-4'>
+        <Text className='flex-1 text-sm text-muted-foreground'>{hint}</Text>
+        <View className='w-8' />
+      </View>
+    </View>
   );
 }
 
@@ -258,10 +334,14 @@ const renameSchema = z.object({ name: trimmed(zGroupCreate.shape.name) });
 function RenameGroupForm({ group }: { group: Group }) {
   const { t } = useTranslation();
   const rename = useRenameGroup(group.id);
-  const { control, handleSubmit } = useZodForm(renameSchema, { defaultValues: { name: group.name } });
+  const { control, handleSubmit } = useZodForm(renameSchema, {
+    defaultValues: { name: group.name },
+  });
   const name = useWatch({ control, name: 'name' });
   const submit = handleSubmit((values) =>
-    rename.mutate(values.name, { onError: (error) => toast.error(errorMessage(t, error, t('common.error'))) }),
+    rename.mutate(values.name, {
+      onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
+    }),
   );
   return (
     <View className='gap-3'>
@@ -280,7 +360,11 @@ function RenameGroupForm({ group }: { group: Group }) {
           />
         )}
       />
-      <Button variant='outline' disabled={rename.isPending || name.trim() === group.name} onPress={() => void submit()}>
+      <Button
+        variant='outline'
+        disabled={rename.isPending || name.trim() === group.name}
+        onPress={() => void submit()}
+      >
         <Text>{t('common.save')}</Text>
       </Button>
     </View>
@@ -293,7 +377,9 @@ function RenameGroupForm({ group }: { group: Group }) {
  */
 function deleteSchema(groupName: string) {
   return z.object({
-    confirm_name: trimmed(zGroupDeleteIn.shape.confirm_name).refine((name) => name === groupName.trim()),
+    confirm_name: trimmed(zGroupDeleteIn.shape.confirm_name).refine(
+      (name) => name === groupName.trim(),
+    ),
   });
 }
 
@@ -323,7 +409,11 @@ function DeleteGroupForm({ group, onError }: { group: Group; onError: (error: un
           />
         )}
       />
-      <Button variant='destructive' disabled={deleteGroup.isPending || !matches} onPress={() => void submit()}>
+      <Button
+        variant='destructive'
+        disabled={deleteGroup.isPending || !matches}
+        onPress={() => void submit()}
+      >
         <Text>{t('group.delete')}</Text>
       </Button>
     </View>

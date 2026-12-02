@@ -49,7 +49,7 @@ import {
   usePaymentHistory,
   useRecordPayment,
 } from './api';
-import { ErrorScreen, memberName } from './components';
+import { ErrorScreen, LockedNotice, memberName } from './components';
 import { instantLabel } from './dates';
 import { useGroupId } from './route';
 import { PaymentIds } from './payment-ids';
@@ -122,6 +122,7 @@ export function SettleScreen() {
         ListHeaderComponent={
           <View className='gap-4'>
             <OfflineNotice />
+            {g.locked ? <LockedNotice t={t} /> : null}
             <SuggestionsCard group={g} suggestions={balance.data.suggestions} />
             {open.length > 0 ? <OpenPaymentsCard group={g} payments={open} /> : null}
             {past.length > 0 ? (
@@ -328,7 +329,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
 
   const me = group.my_member_id;
   const showCheckboxes = group.members.filter((m) => m.status !== 'left').length > 2;
-  const isMine = (s: Suggestion) => s.from_member_id === me || s.to_member_id === me;
+  // A locked group records no payments: every suggestion is shown read only.
+  const isMine = (s: Suggestion) => !group.locked && (s.from_member_id === me || s.to_member_id === me);
   const isSelected = (s: Suggestion) =>
     isMine(s) && (!showCheckboxes || !deselectedKeys.includes(suggestionKey(s)));
   const actionable = suggestions.filter(isMine);
@@ -656,7 +658,8 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
   const me = group.my_member_id;
   const iReceive = payment.to_member_id === me;
   const iPay = payment.from_member_id === me;
-  const open = payment.status === 'sent' || payment.status === 'disputed';
+  // Open payments can be answered, unless the group is locked.
+  const open = !group.locked && (payment.status === 'sent' || payment.status === 'disputed');
 
   const run = (kind: PaymentAction, note?: string) =>
     action.mutate(

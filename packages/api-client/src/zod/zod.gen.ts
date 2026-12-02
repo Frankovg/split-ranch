@@ -127,7 +127,8 @@ export const zGroupDeleteIn = z.object({
 export const zGroupUpdate = z.object({
     name: z.string().min(1).max(80).nullish(),
     timezone: z.string().max(64).nullish(),
-    require_payment_confirmation: z.boolean().nullish()
+    require_payment_confirmation: z.boolean().nullish(),
+    locked: z.boolean().nullish()
 });
 
 /**
@@ -179,6 +180,7 @@ export const zGroupRead = z.object({
     name: z.string(),
     timezone: z.string(),
     require_payment_confirmation: z.boolean(),
+    locked: z.boolean(),
     created_at: z.iso.datetime(),
     members: z.array(zMemberRead),
     my_member_id: z.uuid(),

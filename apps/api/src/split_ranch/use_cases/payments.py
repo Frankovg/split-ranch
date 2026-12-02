@@ -7,6 +7,7 @@ it. A creditor recording a payment directly creates it `confirmed` (cash receive
 with `require_payment_confirmation` off creates the debtor's payments `confirmed` too, so
 nobody has to confirm them. Only confirmed payments count in the balance. A confirmed
 payment is never changed: a mistake is fixed with a payment in the opposite direction.
+A locked group refuses every payment write (`409 group_locked`).
 """
 
 from datetime import datetime
@@ -26,7 +27,9 @@ from split_ranch.schemas.payments import PaymentCreate, PaymentDispute, PaymentN
 from split_ranch.use_cases.common import (
     audit,
     check_version,
+    current_group,
     lock_group_for_balance_write,
+    require_unlocked,
 )
 from split_ranch.use_cases.notifications import (
     EventKind,
@@ -105,6 +108,7 @@ def record_payment(
     group = lock_group_for_balance_write(session, actor.group_id)
     if (replay := _replay_create(session, actor, data)) is not None:
         return replay
+    require_unlocked(group)
     if data.from_member_id == data.to_member_id:
         raise Unprocessable("A payment needs two different members", code="invalid_payment")
     if actor.member_id == data.from_member_id:
@@ -178,6 +182,8 @@ def transition_payment(
     notifier: Notifier = _NO_NOTIFIER,
 ) -> PaymentRead:
     who, allowed_from, target = _TRANSITIONS[action]
+    # The group was loaded with the membership check: no extra query.
+    require_unlocked(current_group(session, actor))
     payment = prepo.get_payment(session, actor.group_id, payment_id, for_update=True)
     if payment is None:
         raise NotFound("Payment not found")

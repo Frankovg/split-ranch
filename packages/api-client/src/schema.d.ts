@@ -920,6 +920,8 @@ export interface components {
             timezone: string;
             /** Require Payment Confirmation */
             require_payment_confirmation: boolean;
+            /** Locked */
+            locked: boolean;
             /**
              * Created At
              * Format: date-time
@@ -943,6 +945,8 @@ export interface components {
             timezone?: string | null;
             /** Require Payment Confirmation */
             require_payment_confirmation?: boolean | null;
+            /** Locked */
+            locked?: boolean | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

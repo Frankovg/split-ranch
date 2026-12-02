@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import { router } from 'expo-router';
+import Lock from 'lucide-react-native/icons/lock';
 import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
 import { Pressable, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
@@ -34,6 +35,22 @@ export function memberName(group: Group, memberId: string, t: TFunction): string
 export function userName(group: Group, userId: string | null, t: TFunction): string {
   const member = group.members.find((m) => m.user_id === userId);
   return member ? memberName(group, member.id, t) : t('home.unnamed');
+}
+
+/**
+ * Shown on group screens while the group is locked: it can be read but not changed.
+ * Brand pink (the `negative` token) so it stands out from the mint of the regular UI.
+ */
+export function LockedNotice({ t }: { t: TFunction }) {
+  return (
+    <View className='flex-row items-start gap-3 rounded-xl border border-negative bg-negative/15 px-4 py-3' role='alert'>
+      <Icon as={Lock} size={22} className='mt-0.5 text-negative' />
+      <View className='flex-1 gap-0.5'>
+        <Text className='font-semibold'>{t('group.lockedTitle')}</Text>
+        <Text className='text-sm text-foreground'>{t('group.lockedNotice')}</Text>
+      </View>
+    </View>
+  );
 }
 
 export function LoadingScreen() {

@@ -6,9 +6,11 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from split_ranch.core.ids import uuid7
 from split_ranch.domain import (
     Balance,
     LedgerExpense,
@@ -246,6 +248,72 @@ def test_group_without_payment_confirmation(
     )
     again = pay(client, house, "Ana", payer="Ana", to="Juli", amount=100)
     assert again["status"] == "sent"
+
+
+def test_locked_group_refuses_expense_and_payment_writes(
+    client: TestClient, march_house: House, db_session: Session
+) -> None:
+    house = march_house
+    e = _march_expenses(client, house)
+    assert ok(client.get(house.url(), headers=house.h("Ana")))["locked"] is False
+    retried_id = str(uuid7())
+    add_expense(client, house, "Ana", amount=500, payer="Ana", date="2026-03-05", id=retried_id)
+    pending = pay(client, house, "Ana", payer="Ana", to="Juli", amount=1000)
+    balance_before = ok(client.get(house.url("/balance"), headers=house.h("Ana")))
+
+    # Any member can lock it; the change is in the group history.
+    locked = ok(client.patch(house.url(), json={"locked": True}, headers=house.h("Franco")))
+    assert locked["locked"] is True
+    diffs = db_session.scalars(
+        select(History.after).where(
+            History.group_id == UUID(house.id),
+            History.entity == "group",
+            History.action == "update",
+        )
+    ).all()
+    assert {"locked": {"before": False, "after": True}} in diffs
+
+    def refused(r: Response) -> None:
+        assert r.status_code == 409, r.text
+        assert r.json()["code"] == "group_locked"
+
+    # Expenses: no create, edit or delete.
+    refused(
+        client.post(
+            house.url("/expenses"),
+            json={
+                "amount_cents": 100,
+                "description": "Pan",
+                "payer_member_id": house.members["Ana"],
+                "expense_date": "2026-03-05",
+            },
+            headers=house.h("Ana"),
+        )
+    )
+    e1_url = house.url(f"/expenses/{e['E1']['id']}")
+    refused(client.patch(e1_url, json={"amount_cents": 1}, headers=_if("Juli", house, 1)))
+    refused(client.delete(e1_url, headers=_if("Juli", house, 1)))
+    # Payments: no new one and no confirm, dispute or cancel.
+    pay(client, house, "Franco", payer="Franco", to="Juli", amount=100, expect=409)
+    pending_url = house.url(f"/payments/{pending['id']}")
+    refused(client.post(f"{pending_url}/confirm", json={}, headers=_if("Juli", house, 1)))
+    refused(
+        client.post(f"{pending_url}/dispute", json={"note": "No"}, headers=_if("Juli", house, 1))
+    )
+    refused(client.post(f"{pending_url}/cancel", json={}, headers=_if("Ana", house, 1)))
+    # A retry of an expense created before the lock still gets the stored one back.
+    add_expense(
+        client, house, "Ana", amount=500, payer="Ana", date="2026-03-05", id=retried_id, expect=200
+    )
+
+    # Reading still works and nothing moved.
+    assert ok(client.get(house.url("/balance"), headers=house.h("Ana"))) == balance_before
+    assert ok(client.get(e1_url, headers=house.h("Ana")))["amount_cents"] == 120000
+    assert ok(client.get(pending_url, headers=house.h("Ana")))["status"] == "sent"
+
+    # Unlocked: writes work again.
+    ok(client.patch(house.url(), json={"locked": False}, headers=house.h("Ana")))
+    ok(client.post(f"{pending_url}/confirm", json={}, headers=_if("Juli", house, 1)))
 
 
 def test_payment_rules(client: TestClient, march_house: House) -> None:
