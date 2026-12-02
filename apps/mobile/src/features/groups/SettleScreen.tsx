@@ -37,6 +37,7 @@ import { apiErrorCode, errorMessage } from '@/lib/api';
 import { trimmed, useZodForm } from '@/lib/forms';
 import { queryKeys } from '@/lib/query/client';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
@@ -386,8 +387,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const only = selected.length === 1 ? selected[0] : undefined;
   // The single-payment label names the amount, so a partial payment is explicit before recording it.
   const onlyAmount = only !== undefined ? amountFor(only) : null;
-  const amountText = onlyAmount !== null ? displayMoney(onlyAmount, currentMoneyLocale()) : '';
-  const buttonLabel =
+  // Visible text uses the formatted amount; the screen-reader label spells it out.
+  const labelFor = (amountText: string) =>
     only?.from_member_id === me
       ? onlyAmount !== null
         ? t('settle.iPaidAmount', { amount: amountText })
@@ -397,6 +398,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
           ? t('settle.iReceivedAmount', { amount: amountText })
           : t('settle.iReceived')
         : t('settle.recordSelected', { count: selected.length });
+  const buttonLabel = labelFor(onlyAmount !== null ? displayMoney(onlyAmount, currentMoneyLocale()) : '');
+  const spokenButtonLabel = labelFor(onlyAmount !== null ? spokenMoney(onlyAmount, t) : '');
 
   return (
     <Card>
@@ -463,6 +466,7 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
             />
             <Button
               disabled={formState.isSubmitting || !parsed.success}
+              accessibilityLabel={spokenButtonLabel}
               onPress={() => void submit()}
             >
               <Text>{buttonLabel}</Text>
@@ -529,7 +533,7 @@ function SuggestionRow({
         cents={suggestion.amount_cents}
         tone={tone}
         size='3xl'
-        accessibilityPrefix={`${from} → ${to}`}
+        accessibilityPrefix={t('settle.paysSpoken', { from, to })}
       />
     </View>
   );
@@ -602,16 +606,16 @@ function PartialAmountEditor({
   const debtor = memberName(group, suggestion.from_member_id, t);
   const inputId = `settle-partial-${suggestionKey(suggestion)}`;
 
-  const remaining = check.ok
-    ? check.remainingCents === 0
-      ? t('settle.settlesAll')
-      : iPay
-        ? t('settle.remainingIOwe', { amount: displayMoney(check.remainingCents, locale) })
-        : t('settle.remainingOwedToMe', {
-            name: debtor,
-            amount: displayMoney(check.remainingCents, locale),
-          })
-    : undefined;
+  const remainingFor = (amount: string) =>
+    check.ok
+      ? check.remainingCents === 0
+        ? t('settle.settlesAll')
+        : iPay
+          ? t('settle.remainingIOwe', { amount })
+          : t('settle.remainingOwedToMe', { name: debtor, amount })
+      : undefined;
+  const remaining = check.ok ? remainingFor(displayMoney(check.remainingCents, locale)) : undefined;
+  const spokenRemaining = check.ok ? remainingFor(spokenMoney(check.remainingCents, t)) : undefined;
 
   return (
     <View className='mb-4 gap-2 rounded-md bg-muted/50 p-3'>
@@ -627,7 +631,10 @@ function PartialAmountEditor({
         error={error}
       />
       {remaining ? (
-        <Text className='text-sm text-muted-foreground' accessibilityLiveRegion='polite'>
+        <Text
+          className='text-sm text-muted-foreground'
+          accessibilityLiveRegion='polite'
+          accessibilityLabel={spokenRemaining}>
           {remaining}
         </Text>
       ) : null}
@@ -637,7 +644,11 @@ function PartialAmountEditor({
             <Text>{t('settle.half')}</Text>
           </Button>
         ) : null}
-        <Button size='sm' variant='ghost' onPress={() => onChange(undefined)}>
+        <Button
+          size='sm'
+          variant='ghost'
+          accessibilityLabel={t('settle.allOfIt', { amount: spokenMoney(owed, t) })}
+          onPress={() => onChange(undefined)}>
           <Text>{t('settle.allOfIt', { amount: displayMoney(owed, locale) })}</Text>
         </Button>
       </View>
@@ -679,7 +690,12 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
   return (
     <View className='gap-2 py-3'>
       <View className='flex-row items-center gap-2'>
-        <Text className='flex-1'>
+        <Text
+          className='flex-1'
+          accessibilityLabel={t('settle.paysSpoken', {
+            from: memberName(group, payment.from_member_id, t),
+            to: memberName(group, payment.to_member_id, t),
+          })}>
           {t('settle.pays', {
             from: memberName(group, payment.from_member_id, t),
             to: memberName(group, payment.to_member_id, t),

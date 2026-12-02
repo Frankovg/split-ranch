@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
@@ -360,7 +361,7 @@ function CategoryBreakdown({
                 <View
                   key={row.key}
                   accessible
-                  accessibilityLabel={`${row.label}: ${value}`}
+                  accessibilityLabel={`${row.label}: ${spokenMoney(row.cents, t)}`}
                   className='min-h-10 flex-row items-center gap-3'
                 >
                   <Swatch color={tokenColor(scheme, row.color)} />
@@ -399,7 +400,7 @@ function Donut({
   return (
     <View
       accessible
-      accessibilityLabel={`${t('insights.total')}: ${displayMoney(pie.totalCents, locale)}`}
+      accessibilityLabel={`${t('insights.total')}: ${spokenMoney(pie.totalCents, t)}`}
       importantForAccessibility='yes'
     >
       <PieChart

@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import type { QuickResult } from '../compute';
 import { buildShareText } from '../share-text';
 import type { QuickEvent } from '../types';
@@ -125,7 +126,9 @@ export function ResultCard({ event, result }: ResultCardProps) {
                 <View key={b.id} className='min-h-10 flex-row flex-wrap items-center justify-between gap-2'>
                   <View className='flex-shrink'>
                     <Text>{displayName(b.id, b.name)}</Text>
-                    <Text className='text-sm text-muted-foreground'>
+                    <Text
+                      className='text-sm text-muted-foreground'
+                      accessibilityLabel={t('quick.paid', { amount: spokenMoney(b.paidCents, t) })}>
                       {t('quick.paid', { amount: displayMoney(b.paidCents, currentMoneyLocale()) })}
                     </Text>
                   </View>
@@ -156,7 +159,7 @@ export function ResultCard({ event, result }: ResultCardProps) {
                       <View
                         className='flex-1 flex-row flex-wrap items-center gap-1'
                         accessible
-                        accessibilityLabel={`${tr.fromName} → ${tr.toName}`}>
+                        accessibilityLabel={t('settle.paysSpoken', { from: tr.fromName, to: tr.toName })}>
                         <Text className='font-medium'>{displayName(tr.fromId, tr.fromName)}</Text>
                         <Icon as={ArrowRight} size={16} className='text-muted-foreground' />
                         <Text className='font-medium'>{displayName(tr.toId, tr.toName)}</Text>
@@ -165,7 +168,7 @@ export function ResultCard({ event, result }: ResultCardProps) {
                       <MoneyText
                         cents={tr.amountCents}
                         tone={paid ? 'muted' : 'default'}
-                        accessibilityPrefix={`${tr.fromName} → ${tr.toName}`}
+                        accessibilityPrefix={t('settle.paysSpoken', { from: tr.fromName, to: tr.toName })}
                       />
                     </View>
                   );

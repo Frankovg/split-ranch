@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { useBalance, useCategories, useExpensesInfinite, useGroup, useSummary } from './api';
 import { categoriesById } from './categories';
@@ -288,7 +289,15 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
             size='3xl'
             tone={myNet > 0 ? 'positive' : myNet < 0 ? 'negative' : 'default'}
           />
-          <Text className='text-muted-foreground'>
+          <Text
+            className='text-muted-foreground'
+            accessibilityLabel={
+              myNet > 0
+                ? t('money.youAreOwed', { amount: spokenMoney(myNet, t) })
+                : myNet < 0
+                  ? t('money.youOwe', { amount: spokenMoney(-myNet, t) })
+                  : t('money.settled')
+            }>
             {myNet > 0
               ? t('money.youAreOwed', { amount: displayMoney(myNet, locale) })
               : myNet < 0
@@ -298,7 +307,9 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
           {/* Visible folded too: the balance counts only confirmed payments while Settle up
               already discounts sent ones, so without this line the two seem to disagree. */}
           {pending > 0 ? (
-            <Text className='text-sm text-muted-foreground'>
+            <Text
+              className='text-sm text-muted-foreground'
+              accessibilityLabel={t('home.pendingFolded', { amount: spokenMoney(pending, t) })}>
               {t('home.pendingFolded', { amount: displayMoney(pending, locale) })}
             </Text>
           ) : null}
@@ -308,7 +319,14 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
       <Collapsible expanded={expanded}>
         <CardContent className='gap-1 px-4 pb-3'>
           {mySuggestions.map((s) => (
-            <Text key={`${s.from_member_id}-${s.to_member_id}`} className='text-sm'>
+            <Text
+              key={`${s.from_member_id}-${s.to_member_id}`}
+              className='text-sm'
+              accessibilityLabel={t('settle.suggestionSpoken', {
+                from: memberName(group, s.from_member_id, t),
+                to: memberName(group, s.to_member_id, t),
+                amount: spokenMoney(s.amount_cents, t),
+              })}>
               {t('settle.suggestion', {
                 from: memberName(group, s.from_member_id, t),
                 to: memberName(group, s.to_member_id, t),

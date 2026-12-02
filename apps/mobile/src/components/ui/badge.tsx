@@ -1,4 +1,4 @@
-// Source: react-native-reusables badge (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: none.
+// Source: react-native-reusables badge (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: destructive badge text uses the destructive-foreground token instead of white (contrast in dark mode).
 import { type ComponentProps, type RefAttributes } from 'react';
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -42,7 +42,7 @@ const badgeTextVariants = cva('text-xs font-medium', {
     variant: {
       default: 'text-primary-foreground',
       secondary: 'text-secondary-foreground',
-      destructive: 'text-white',
+      destructive: 'text-destructive-foreground',
       outline: 'text-foreground',
     },
   },
