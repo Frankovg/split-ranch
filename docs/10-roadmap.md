@@ -132,12 +132,12 @@ Decided 2026-11-16; design and review in [egm/design_draft.md](egm/design_draft.
 | 4 | ~~Private expenses visibility~~ | — | — | **Dropped 2026-11-26**: `personal` expenses stay visible to every member |
 | 5 | ~~Multi-group UI~~ | — | — | **Done** in T-5.17 (group list, open a group from the route) |
 | 6 | ~~Budgets per category + alerts~~ | — | — | **Dropped 2026-11-26**: not going to be built |
-| 7 | ~~Charts, month-over-month, CSV/PDF export~~ | — | — | **Dropped 2026-11-26**: the Insights screen stays as it is; a later export goes through Google Sheets ([06](06-google-sheets.md)) |
+| 7 | ~~Charts, month-over-month, CSV/PDF export~~ | — | — | **Dropped 2026-11-26**: the Insights screen stays as it is; a later export goes through Google Sheets ([06](06-google-sheets.md)). Exception (2026-12-02): the AI assistant shows pie charts in the chat with the same donut ([07](07-future-ai.md)) |
 | 8 | ~~Quick-split result as image~~ | — | — | **Dropped 2026-11-26**: the result is shared as text only |
 | 9 | ~~Comments/reactions + optional approval flow~~ | — | — | **Dropped 2026-11-26**: no comments or reactions and no approval of expenses. What exists instead: the optional `note` when recording a payment and the group option "Confirm when receiving a payment" (`require_payment_confirmation`, 2026-12-01) |
 | 10 | ~~Full offline sync~~ | — | — | **Dropped**: offline stays read-only, nothing is queued |
 | 11 | ~~Home-screen widget / quick add~~ | — | — | **Dropped 2026-11-26**: no widget and no "Nuevo gasto" app shortcut |
-| 12 | **AI phase** | High (differentiator) | L | See [07](07-future-ai.md); after push |
+| 12 | **AI assistant** | High (differentiator) | L | Design agreed 2026-12-02 in [07](07-future-ai.md): Claude (Haiku 5.5) with tools over the use cases, Groq Whisper for voice, pie charts from the Insights donut. Next up |
 | — | ~~iOS~~ | — | — | **Dropped**: Android only |
 
 ## Dependencies summary

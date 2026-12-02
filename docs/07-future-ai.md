@@ -1,69 +1,180 @@
-# 07 — Future AI phase (design only, not implemented)
+# 07 — AI assistant (design agreed 2026-12-02, not implemented yet)
 
-Goal: a chat (text and voice) that records expenses for the user — "Ayer pagué 45 euros de luz, a medias con Juli" — and later answers questions ("¿cuánto llevamos en super este mes?").
+Goal: a chat inside each group, by text or voice, that records expenses for the user ("Ayer pagué 45 euros de luz, a medias con Juli"), finds and explains expenses ("¿cuánto gasté de nafta en los últimos 4 meses?") and answers with pie charts like the Insights screen.
 
-## Decisions made today that enable it
+Scale: the app has two users in one home. The design favours the simplest thing that works for them (no per-user quotas, no stored conversations, no new tables); the cost cap is the spend limit of the Anthropic and Groq accounts.
 
-| Today | Why it matters for AI |
-|---|---|
-| Use-case layer (`create_expense`, `preview_expense`, `get_balance`, …) | AI tools are thin adapters over the same functions; no duplicated rules |
-| Strict Pydantic schemas (`extra="forbid"`, discriminated split union) | Become the JSON Schemas of the tools; LLM output validated exactly like REST input |
-| `expenses.status = 'draft'` | "AI proposes, user confirms": tool creates a draft, user confirms in the UI |
-| `expenses.source` (`ai_text`, `ai_voice`) + `source_transcript` | Traceability, evaluation, and the ability to show "created from: …" |
-| Identity from JWT only | The model can never choose `user_id`/`group_id`; the tool runtime injects the `Actor` |
-| `POST /expenses/preview` | Lets the assistant show the resolved split before saving |
-| Revisions table | Every AI-originated change is auditable and reversible |
-| Client-generated ids | Safe retries when the model repeats a tool call (creating the same expense id twice returns the stored one) |
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Where the agent runs | In the FastAPI API (`split_ranch/assistant/`), one more router; no new service | Tools reuse the use cases and `GroupActor`; the API keys stay on the server (`EXPO_PUBLIC_*` is bundled) |
+| LLM | Anthropic, official Python SDK `anthropic`; model from settings, `claude-haiku-5-5` for now | Cheap ($0.10 / $0.50 per MTok) and good at tool use; changing model is an env var |
+| Agent loop | Our own loop over the Messages API (stream, run tools, repeat) with a hard cap on rounds | Full control of streaming events and short DB sessions per tool call |
+| Data access | Typed tools over the use cases, always scoped by the group in the path. **No SQL from the model** | Keeps tenant isolation and the business rules; totals come from code, never from the model's arithmetic |
+| Writes | The assistant **proposes** an expense; the user confirms it in the app, which calls the existing `POST /expenses` with `source = ai_text / ai_voice` | No `draft` status, nothing is saved without a tap |
+| Charts | Chart data is produced by the server from a tool result and sent as a structured part; the app draws it with the Insights donut | The model never writes the numbers of a chart |
+| Chat UI | `useChat` from `@ai-sdk/react` + `DefaultChatTransport` from `ai` with `expo/fetch`; the API speaks the AI SDK *UI message stream* protocol (SSE) | Streaming text, tool status and custom parts without writing a client; the AI SDK is used only in the app, never for the model call |
+| Voice | Push to talk in the app, transcribed by the API through **Groq** (`whisper-large-v3`, configurable) | Fast (~190× real time), about $0.0003 per short message, same quality on every Android, and a `prompt` with the group's member and category names |
+| Conversation storage | None: the app keeps the conversation while the screen is open and sends it with each message | No table for it |
+| Limits | The existing per-user rate limit, a cap on tool rounds per message, body size limits, and the spend limits set in the Anthropic and Groq consoles | Two users: per-user quotas and an `ai_usage` table would cost more than they protect |
+
+Dropped from the earlier design: `expenses.status = 'draft'`, `update_expense_draft`, `expenses.source_transcript` (the transcript is shown in the chat and not stored), on-device speech recognition (`expo-speech-recognition`), the `ai_usage` table and daily quotas. **This feature needs no database migration.**
 
 ## Flow
 
 ```mermaid
 sequenceDiagram
   participant U as User
-  participant A as App
-  participant API as API /v1/assistant
-  participant STT as Speech-to-text
-  participant LLM as LLM (tool calling)
+  participant A as App (assistant screen)
+  participant API as API /v1/groups/{id}/assistant
+  participant STT as Groq Whisper
+  participant LLM as Claude (tool use)
   participant UC as Use cases
-  U->>A: holds mic / types
-  A->>STT: audio (or on-device STT)
-  STT-->>A: transcript
-  A->>API: POST /assistant/messages {group_id, text, conversation_id}
-  API->>LLM: system prompt + group context (members, categories, today) + tools
-  LLM->>API: tool_call create_expense_draft{...}
-  API->>UC: create_expense(actor, ExpenseCreate(status=draft, source=ai_voice, transcript))
-  UC-->>API: draft + resolved shares
-  API->>LLM: tool result
-  LLM-->>API: "He preparado: Luz 45,00 € …"
-  API-->>A: assistant message + draft card
-  U->>A: Confirmar / Editar
-  A->>API: POST /expenses/{id}/confirm
+  U->>A: holds mic, speaks, releases
+  A->>API: POST /transcribe (m4a)
+  API->>STT: audio + language + prompt (members, categories)
+  STT-->>API: text
+  API-->>A: {text}
+  U->>A: edits if needed, sends
+  A->>API: POST /messages {messages} (SSE response)
+  API->>LLM: system (rules + group context) + tools + messages
+  LLM->>API: tool_use spending_summary{...}
+  API->>UC: get_summary(actor, filters)
+  UC-->>API: totals
+  API-->>A: data-chart part
+  API->>LLM: tool_result
+  LLM-->>API: text
+  API-->>A: text deltas
+  Note over U,A: For an expense: data-expense-proposal card → Confirmar → POST /expenses (source=ai_voice)
 ```
 
-## Tools (initial set)
+## API
 
-| Tool | Maps to | Writes? |
+| Route | Body | Response |
 |---|---|---|
-| `list_members`, `list_categories` | read repositories | no |
-| `preview_expense` | `preview_expense` | no |
-| `create_expense_draft` | `create_expense(status='draft')` | draft only |
-| `update_expense_draft` | `update_expense` on own drafts | draft only |
-| `get_balance(month?)` | `get_balance` | no |
-| `search_expenses(filters)` | `list_expenses` | no |
+| `POST /v1/groups/{group_id}/assistant/messages` | What `useChat` sends: `{ id, messages: UIMessage[], trigger?, messageId? }` plus our `source: 'ai_text' \| 'ai_voice'` and `locale: 'es' \| 'en'` (set through the transport's `body`) | `text/event-stream` in the UI message stream protocol |
+| `POST /v1/groups/{group_id}/assistant/transcribe` | `multipart/form-data`: `file` (m4a, ≤ 2 MB ≈ 60 s at 32 kbps), `locale` | `{ text }` |
 
-Hard rules: the assistant **never confirms** expenses, edits confirmed expenses, deletes groups or records payments. Those require the UI.
+- Both use the normal JWT auth and membership (`GroupActorDep`) and the existing per-user rate limit.
+- `GET /v1/config` gains `features.assistant` (true when `ANTHROPIC_API_KEY` is set) and `features.voice` (true when `GROQ_API_KEY` is set too). The app hides the assistant button or the mic from it. If called anyway, the routes return 503 `assistant_unavailable` / `voice_unavailable`. The API starts normally without the keys.
+- The `/messages` body model ignores unknown fields (the AI SDK may add some between versions), unlike the strict REST schemas. From `messages` it keeps only text parts (data and tool parts sent back are dropped and never trusted), the last 20 messages, ≤ 2 000 characters per user message.
+- Before streaming starts, the route loads what it needs (group context) and **closes the request's DB session**: a FastAPI `yield` dependency stays open until the response finishes, so the stream must not run on it. Each tool call then opens and closes its own short session from `app.state.session_factory`.
+- SSE response headers: `x-vercel-ai-ui-message-stream: v1`, `Cache-Control: no-cache`, `X-Accel-Buffering: no`. On the Render free plan the first message after 15 min idle waits for the cold start (~1 min); the app shows its normal "thinking" state meanwhile.
+- `/transcribe` needs `python-multipart` (FastAPI's form parsing). Starlette may spool a large upload to a temporary file during the request; nothing is kept after it.
 
-## Limits and safety
-- Per-user quotas (e.g. 50 assistant messages/day, 10 min audio/day) stored in `ai_usage`; per-group monthly cost cap.
-- Max tool calls per turn (e.g. 5); max drafts per message (e.g. 5).
-- Transcripts stored only with the expense (`source_transcript`), retention aligned with the expense; raw audio not stored by default.
-- Prompt-injection surface is small (user's own text), but expense descriptions from other members are treated as data in context.
-- Provider choice deferred; prefer an EU-hosted or EU-data-processing option for GDPR; STT on-device (Android `SpeechRecognizer`) as the cheapest first step.
+### Errors
 
-## Evaluation
-- Golden set of ~200 utterances (Spanish, regional variants, amounts like "cuarenta y cinco con cincuenta", "a medias", "lo pago yo", relative dates) → expected `ExpenseCreate` JSON.
-- Metrics: exact-match on amount/payer/date, category accuracy, split accuracy, draft acceptance rate in production, edit-before-confirm rate.
-- Offline eval in CI (nightly) against the chosen model; regression gate when changing prompt/model.
+| Case | Where | What the app shows |
+|---|---|---|
+| Assistant/voice not configured | 503 `assistant_unavailable` / `voice_unavailable` before the stream | Hides the button (it already knows from `/config`) |
+| Rate limit | 429 `rate_limited` (existing) | Existing toast |
+| Bad body, audio too big or empty | 422 `invalid_request` / 413 `audio_too_large` / 422 `audio_too_short` | Toast |
+| Anthropic or Groq down / timeout | 502 `assistant_upstream_error` before the stream; `error` part with that code once streaming | "No pude responder, probá de nuevo" + retry |
+| Model refused (`stop_reason: refusal`) | `error` part `assistant_refused` | "No puedo ayudar con eso" |
+| Tool rounds cap or `max_tokens` reached | the text so far + `error` part `assistant_incomplete` | "Me quedé a medias, reformulá la pregunta" |
 
-## Later ideas (not committed)
-Automatic categorisation suggestions on manual entry, anomaly detection ("this electricity bill is 2× usual"), monthly insights.
+The `error` part carries a code, never a sentence; the app maps codes to i18n keys (`assistant.errors.*`), so the API has no user-facing text in any language.
+
+### Settings (`core/settings.py`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | — | Missing → assistant disabled |
+| `AI_MODEL` | `claude-haiku-5-5` | Any Claude model id |
+| `AI_EFFORT` | `low` | `output_config.effort` |
+| `AI_MAX_TOKENS` | `4000` | Per model call |
+| `AI_MAX_TOOL_ROUNDS` | `6` | Model calls per user message |
+| `GROQ_API_KEY` | — | Missing → voice disabled |
+| `STT_MODEL` | `whisper-large-v3` | Or `whisper-large-v3-turbo` |
+
+Both keys live in the Render env group `split-ranch-prod`; never in `EXPO_PUBLIC_*`. A monthly spend limit is set in both consoles.
+
+## Model call
+
+- `client.messages.stream(...)` with `tools`, `system`, `messages`; thinking left at the model default (adaptive), `effort` from settings.
+- `system` = fixed rules (stable, cached with `cache_control`) + a second block with the group context: name, today's date in the group time zone, the caller's member id, active members (id, name), categories (id, name), the default split rule, and the reply language (`locale`). Expense descriptions and member names are data: the rules say so and the tools return them as JSON.
+- Inside one user message, each round appends the model's full `response.content` (thinking blocks included, unchanged) before the tool results; across messages only the text travels (from the app).
+- Every `tool_use` input is validated with the Pydantic schema of the tool (`extra="forbid"`); a validation error goes back as `tool_result` with `is_error: true`. Identity is never an input: the runtime passes `actor` (user + group) to the use case.
+- `stop_reason`: `tool_use` → run tools (all results in one user message), `end_turn` → finish, `max_tokens` / round cap → `assistant_incomplete`, `refusal` → `assistant_refused` (Claude Haiku 5.5 has no server-side fallback).
+- Log the model, tokens, tool names and latency; never the message text (structlog, as today).
+
+## Tools
+
+| Tool | Calls | Returns | Writes |
+|---|---|---|---|
+| `search_expenses(from?, to?, category_id?, payer_member_id?, q?, limit≤50)` | `list_expenses` | id, date, description, amount, category, payer, shares | no |
+| `get_expense(expense_id)` | `get_expense` | the expense with its shares | no |
+| `spending_summary(from?, to?, category_id?, payer_member_id?, q?, mine?, group_by: 'category' \| 'payer' \| 'month')` | `get_summary` (+ `by_month`, new) | totals in cents; also emits `data-chart` | no |
+| `get_balance()` | `get_balance` (`use_cases/balance.py`) | per-member balance and suggested payments | no |
+| `propose_expense(description, amount_cents, expense_date, payer_member_id, category_id?, split?)` | `preview_split` | resolved shares; emits `data-expense-proposal` | no |
+
+`spending_summary` with `group_by: 'month'` needs a `by_month` list in `get_summary` (one `GROUP BY date_trunc('month', expense_date)`), also exposed on `GET /summary`.
+
+"¿Cuánto gasté de nafta en los últimos 4 meses?" → the model picks the category from the context (or uses `q='nafta'` when there is none), then `spending_summary(from=<4 months ago>, to=<today>, category_id=…, mine=true, group_by='month')`, and answers with the total and the chart.
+
+Hard rules: the assistant never saves, edits or deletes expenses, never records or confirms payments and never changes group settings. Those stay in the UI.
+
+### Structured parts
+
+```ts
+// data-chart: drawn with the Insights donut
+{ kind: 'pie'; title: string; from?: string; to?: string; totalCents: number;
+  slices: { key: string; label: string; cents: number }[] }
+
+// data-expense-proposal: a card with "Confirmar" and "Descartar"
+{ id: string /* UUID generated by the server, reused by POST /expenses */; description: string;
+  amountCents: number; expenseDate: string; payerMemberId: string; categoryId: string | null;
+  split: SplitSpec /* always the resolved spec, never null */; shares: { memberId: string; cents: number }[] }
+```
+
+- The proposal `id` is generated by the API, so tapping "Confirmar" twice (or retrying) hits the existing idempotency of `POST /expenses` and saves one expense.
+- `split` is always sent explicitly (the spec `preview_split` resolved), so what is saved is exactly what the card showed even if the group rule changes in between.
+- "Confirmar" sends the proposal to `POST /expenses` with `source` = `ai_text` or `ai_voice`. Errors (e.g. the group is locked) use the existing error toast. "Descartar" only hides the card. To fix a proposal the user says so in the chat ("no, eran 50"); there is no prefilled edit form in the first version.
+- `POST /expenses` today rejects `source ≠ manual` from clients (`invalid_source`, `trusted_source` flag in `create_expense`). With this feature the guard is removed: `source` is a label the client declares, which is enough for two users ([04](04-api.md) updated, test changed).
+- The Zod schemas of both parts live in the app (`src/features/assistant/parts.ts`), not in `packages/api-client`, which is generated and never edited by hand. A Python test fixture and a vitest test share one JSON example per part to keep both sides in sync.
+
+## Voice (Groq)
+
+- App, recording with `expo-audio` (`npx expo install expo-audio`; checked against the current docs on 2026-12-02, which Context7 serves as "latest", not pinned to SDK 58):
+  - Config plugin in `app.config.ts`: `['expo-audio', { recordAudioAndroid: true, enableBackgroundRecording: false, enableBackgroundPlayback: false }]`. `RECORD_AUDIO` is the only new Android permission; background playback is on by default and adds a media foreground service, so it is turned off (the app plays no audio). `microphonePermission` is iOS-only. New native config → rebuild the dev client and the preview APK.
+  - One preset of our own instead of `RecordingPresets.HIGH_QUALITY` (44.1 kHz stereo, 128 kbps, far more than speech needs): `{ extension: '.m4a', sampleRate: 16000, numberOfChannels: 1, bitRate: 32000, android: { outputFormat: 'mpeg4', audioEncoder: 'aac', audioSource: 'voice_recognition' }, ios: …, web: … }`. 60 s ≈ 240 KB. `voice_recognition` is the Android microphone source tuned for speech recognition.
+  - `useAudioRecorder(preset)` + `useAudioRecorderState(recorder)` for the elapsed time (`durationMillis`). Before the first recording: `requestRecordingPermissionsAsync()` and `setAudioModeAsync({ allowsRecording: true })`. Start with `await recorder.prepareToRecordAsync()` then `recorder.record({ forDuration: 60 })` (60 s hard stop); `await recorder.stop()` and read `recorder.uri`.
+  - Push to talk: `onPressIn` starts, `onPressOut` stops and uploads; sliding the finger off the button before releasing cancels (nothing is uploaded). A timer and a "Suelta para transcribir · desliza para cancelar" hint show while recording. Recordings under ~0.5 s are dropped without uploading.
+  - The recorder is prepared ahead of time (`prepareToRecordAsync()` when the screen opens with permission granted, and again after each stop), so the press only calls `record()` and the first word is not cut off.
+  - First press without permission: it only asks for the permission and does not record; the next press records.
+  - TalkBack cannot hold a button, so with a screen reader active (`AccessibilityInfo.isScreenReaderEnabled()`) the same button switches to tap to start / tap to stop.
+  - Upload as `FormData` (`{ uri, name: 'voice.m4a', type: 'audio/mp4' }`) through `authFetch` with React Native's `fetch` (the streaming `expo/fetch` is only needed for the chat), then delete the file from the cache (`expo-file-system`, already in the dependency tree through `expo`). The text goes into the input so the user can fix it before sending; the message is sent with `source: 'ai_voice'`.
+- API: `groq` Python SDK, `client.audio.transcriptions.create(model=STT_MODEL, file=…, language=locale, prompt='<member names>, <category names>', response_format='json', temperature=0)`. The audio is sent and discarded: never stored, never logged.
+- Zero Data Retention is enabled in the Groq console (Data Controls) before release.
+
+## Mobile
+
+- Group home: a smaller round assistant button (icon `Sparkles`) next to the "+" FAB → `app/(app)/group/[groupId]/assistant.tsx`, a thin route. `Fab` today is one absolutely positioned, centred button, so the group home gets a small bottom action row (assistant button + the existing "+") instead of a second absolute button; `FAB_CLEARANCE` stays valid. Shown only when `/config` says `features.assistant`.
+- `src/features/assistant/`: `AssistantScreen.tsx`, `transport.ts` (`DefaultChatTransport` with `fetch: (input, init) => authFetch(new Request(input, init), expoFetch)`, so the existing token refresh on 401 also covers the chat, and `body: { source, locale }`), `parts.ts` (Zod for the data parts), `ChartPart.tsx`, `ExpenseProposalCard.tsx`, `useVoiceInput.ts`.
+- The donut is moved out of `InsightsScreen.tsx` into a shared component (`src/components/charts/Donut.tsx`) used by both screens; the chart part maps `slices` to the donut's colours with the same palette as Insights.
+- Strings through i18n keys (`assistant.*`, errors in `assistant.errors.*`), Spanish and English. Accessibility: the chart keeps its spoken total; the mic button has a label, a hint ("Mantén pulsado para hablar") and a "recording" state, and becomes tap-to-toggle with a screen reader.
+- The conversation lives in component state: leaving the screen clears it.
+
+## Privacy and security
+
+- New processors: Anthropic (messages, group context: member names, categories, expense descriptions and amounts) and Groq (audio). Both in the US; update the privacy policy (`features/legal`), the RoPA entry and [08](08-security-and-privacy.md) before release.
+- Nothing about the chat is stored; expenses created from it keep `source`.
+- Prompt injection: the model can only read the caller's group and propose expenses the user must confirm, so an injected description can at worst produce a wrong answer or a wrong proposal.
+
+## Testing
+
+- Unit: each tool adapter against the DB fixture (scoping, validation errors, cents), the stream encoder (exact SSE frames), message trimming, the error codes, `by_month`.
+- The model client is behind a small protocol so tests use a scripted fake (tool calls and text in order); no test calls Anthropic or Groq.
+- Mobile: Jest tests for the part renderers and the proposal card (confirm calls `POST /expenses` with the server id and the right `source`).
+- Evaluation (manual, before changing prompt or model): a set of ~50 Spanish utterances (amounts like "cuarenta y cinco con cincuenta", "a medias", "lo pago yo", relative dates, rioplatense words) with the expected proposal or answer.
+
+## Implementation order
+
+Every step that changes routes or schemas runs `pnpm api:openapi` in the same change, so the API-contract CI job stays green.
+
+1. API, text only: settings, `/config` features, `by_month`, `source` guard removed, read-only tools, model loop + SSE encoder + `/messages`, tests.
+2. Mobile, text only: shared Donut, bottom action row, assistant screen with text and charts.
+3. Proposals: `propose_expense` + the proposal card.
+4. Voice: `/transcribe` with Groq; `expo-audio` + config plugin, push to talk, dev-client and preview APK rebuild.
+5. Privacy policy text, docs 05/08 final pass, evaluation set.

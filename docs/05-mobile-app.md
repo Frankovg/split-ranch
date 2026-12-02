@@ -14,7 +14,7 @@ apps/mobile/
 │   ├── _layout.tsx                   # providers: Query, Theme, Toast, i18n
 │   ├── (auth)/sign-in.tsx  (auth)/quick-splits.tsx
 │   ├── (app)/_layout.tsx             # stack of the signed-in area (group screens sit above the tabs)
-│   ├── (app)/(tabs)/_layout.tsx      # tabs: Ranchs · Cuentas rápidas · Ajustes (an AI chat tab later)
+│   ├── (app)/(tabs)/_layout.tsx      # tabs: Ranchs · Cuentas rápidas · Ajustes
 │   ├── (app)/(tabs)/index.tsx        # Ranchs: one card per group, "+" → create / join
 │   ├── (app)/(tabs)/quick/index.tsx
 │   ├── (app)/(tabs)/settings.tsx
@@ -23,6 +23,7 @@ apps/mobile/
 │   ├── (app)/group/[groupId].tsx     # group home: balance, suggestions, members, expenses; header: search · insights · ⋮
 │   ├── (app)/group/[groupId]/search.tsx    # text search over the group's expenses
 │   ├── (app)/group/[groupId]/insights.tsx  # read-only: date range, totals, charts (no adding)
+│   ├── (app)/group/[groupId]/assistant.tsx # planned: AI chat (text + voice), opened from the button next to "+"; see docs/07
 │   ├── (app)/group/[groupId]/settle.tsx    # suggestions, record payment, confirm / dispute / cancel
 │   ├── (app)/group/[groupId]/settings.tsx  # name, members, invite, leave, remove + delete (admin)
 │   ├── (app)/group/[groupId]/expense/new.tsx   # presented as modal

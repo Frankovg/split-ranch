@@ -25,7 +25,7 @@ A second, independent tool — **Quick splits** — solves the dinner/trip case:
 Nothing pending: push notifications and the multi-group UI, first planned here, are already built.
 
 ### Out of scope
-Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), recurring expenses, hiding `personal` expenses from other members, category budgets with alerts, the Quick-split result as an image, comments/reactions and an approval flow on expenses (only payments keep an optional note and an optional confirmation), a home-screen widget or "Nuevo gasto" app shortcut, and CSV/PDF export or charts beyond the Insights screen (all dropped 2026-11-26; a later export goes through Google Sheets), multi-currency (only the `currency` column exists, always `EUR`), full offline sync (offline is read-only), iOS (Android only), AI features (architecture only — see [07](07-future-ai.md)).
+Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), recurring expenses, hiding `personal` expenses from other members, category budgets with alerts, the Quick-split result as an image, comments/reactions and an approval flow on expenses (only payments keep an optional note and an optional confirmation), a home-screen widget or "Nuevo gasto" app shortcut, and CSV/PDF export or charts beyond the Insights screen (all dropped 2026-11-26; a later export goes through Google Sheets), multi-currency (only the `currency` column exists, always `EUR`), full offline sync (offline is read-only), iOS (Android only). The AI assistant (chat in each group, text and voice) is designed in [07](07-future-ai.md) and not built yet.
 
 ## Key decisions
 

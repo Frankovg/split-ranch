@@ -79,7 +79,7 @@ Rotation runbook documented in `infra/README.md` (Phase 7).
 | Supabase auth/API logs | Per Supabase plan retention (Free plan: short, about a day) |
 | DB backups (GitHub Actions artifacts, gpg-encrypted) | 60 days |
 | Logs | 30 days; Sentry 90 days |
-| AI transcripts (future) | With the expense; raw audio not stored |
+| AI assistant (planned, [07](07-future-ai.md)) | Chat and transcripts not stored; audio discarded after transcription (Groq, ZDR on); only `expenses.source` records that an expense came from the assistant |
 
 **Privacy policy**: the in-app screen `/privacy` (`features/legal/PrivacyScreen.tsx`, text in the i18n files, Spanish + English), linked from sign-in and Settings → Account. Controller: Franco Gabriel Amoroso, contact@franamoroso.com. The public URL for the store listing is not published yet (TODO in `PrivacyScreen.tsx`). Include a Records of Processing Activities (RoPA) entry and a lightweight DPIA note (financial-ish data, small scale → DPIA likely not mandatory, but document the assessment).
 

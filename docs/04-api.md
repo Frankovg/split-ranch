@@ -117,7 +117,7 @@ Create payload:
 }
 ```
 
-`split = null` → resolved by precedence; `participants` = optional subset (makes it an override). `source` values other than `manual` are only accepted from server-side callers; a public client sending `ai_*` gets `422`.
+`split = null` → resolved by precedence; `participants` = optional subset (makes it an override). `source` values other than `manual` are only accepted from server-side callers; a public client sending `ai_*` gets `422`. Planned change with the AI assistant ([07](07-future-ai.md)): the app sends `ai_text` / `ai_voice` when the user confirms a proposal, so the guard is removed and `source` becomes a label the client declares.
 
 ## Balance and payments
 
