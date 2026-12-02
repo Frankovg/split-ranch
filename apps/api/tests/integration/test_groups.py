@@ -1,7 +1,5 @@
 """Groups, invitation code, members, categories and split rules."""
 
-from __future__ import annotations
-
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime

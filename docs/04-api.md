@@ -23,7 +23,7 @@ Groups replaced households and periods in migration 0006 (design: [egm/design_dr
 | Rate limits | Per user (token bucket, process memory): 120 req/min on every authenticated route, checked right after the JWT and before any DB work; 10 req/min extra on `GET /invitations/{code}` and `POST /invitations/{code}/accept`. Over the limit: `429 rate_limited` + `Retry-After` (seconds). Tunable with `RATE_LIMIT_PER_MINUTE` / `INVITE_RATE_LIMIT_PER_MINUTE`. There are no public (unauthenticated) endpoints, so no per-IP limit |
 
 ### Error codes (`code`)
-`unauthenticated`, `token_expired`, `forbidden_role` (403), `not_found`, `validation_error`, `split_mismatch`, `invalid_split`, `invalid_ratios`, `invalid_payer`, `invalid_category`, `invalid_source`, `invalid_payment`, `version_conflict` (412), `precondition_required` (428), `id_conflict` (409), `invitation_expired` (410), `already_member` (409), `category_exists` (409), `category_archived` (409), `preset_exists` (409), `member_has_open_balance` (409), `group_has_open_balances` (409), `account_has_open_balances` (409, with `groups: [{group_id, group_name, net_cents, pending_payments}]`), `account_deleted` (401), `account_deletion_failed` (502), `account_deletion_unavailable` (503), `auth_unavailable` (503, with `Retry-After`; Supabase JWKS unreachable and no recent key set), `member_left` (409), `cannot_remove_self` (409), `confirm_name` (422), `payment_state_changed` (409), `rate_limited`.
+`unauthenticated`, `token_expired`, `forbidden_role` (403), `not_found`, `validation_error`, `split_mismatch`, `invalid_split`, `invalid_ratios`, `invalid_payer`, `invalid_category`, `invalid_source`, `invalid_payment`, `version_conflict` (412), `precondition_required` (428), `id_conflict` (409), `invitation_expired` (410), `already_member` (409), `category_exists` (409), `category_archived` (409), `preset_exists` (409), `member_has_open_balance` (409), `group_has_open_balances` (409), `account_has_open_balances` (409, with `groups: [{group_id, group_name, net_cents, pending_payments}]`), `account_deleted` (401), `account_deletion_failed` (502), `account_deletion_unavailable` (503), `auth_unavailable` (503, with `Retry-After`; Supabase JWKS unreachable and no recent key set), `member_left` (409), `cannot_remove_self` (409), `confirm_name` (422), `payment_state_changed` (409), `group_locked` (409), `rate_limited`.
 
 Removed with periods: `period_locked`, `reason_required`, `period_state_changed`, `no_open_period`, `period_open`, `period_not_latest`, `last_admin`.
 
@@ -52,7 +52,7 @@ Every active member has the same rights; the admin (the creator, or whoever the 
 | POST | `/groups` | any user | `{name, timezone?}` → creator becomes admin; default categories copied, default rule = equal |
 | GET | `/groups` | any user | my groups (active memberships), oldest first |
 | GET | `/groups/{gid}` | member | settings, members (`joined_at`, `left_at`, role, status), `my_member_id`, `my_role` |
-| PATCH | `/groups/{gid}` | member | `{name?, timezone?}` |
+| PATCH | `/groups/{gid}` | member | `{name?, timezone?, require_payment_confirmation?, locked?}`; `GroupRead` includes both options. While `locked`, every expense write (create, edit, delete) and payment write (record, confirm, dispute, cancel) is `409 group_locked` ([03 §5](03-business-rules.md#5-groups-and-membership)) |
 | DELETE | `/groups/{gid}` | admin | `{confirm_name}` (must equal the name); soft delete; `409 group_has_open_balances` unless every net is 0 and no payment is waiting |
 | POST | `/groups/{gid}/invitations` | member | → `{code, expires_at}`: the group's single join code, reused while valid (7 days), a new one otherwise |
 | DELETE | `/groups/{gid}/invitations` | member | revoke the current code |
@@ -97,7 +97,7 @@ Pydantic models use a **discriminated union on `split_type`** (`EqualSplit`, `We
 | GET | `/groups/{gid}/expenses/{eid}` | includes shares, `split_origin`, `rule_fallback`, `created_by_user_id`, `updated_by_user_id`, `can_edit` |
 | PATCH | `/groups/{gid}/expenses/{eid}` | any member; `If-Match`; only `split`/`participants` re-split, an amount change re-allocates over the stored participants ([03 §4](03-business-rules.md#4-editing-expenses)); `409 member_left` if a former member is involved |
 | DELETE | `/groups/{gid}/expenses/{eid}` | any member; `If-Match`; soft delete; optional `{reason}` |
-| GET | `/groups/{gid}/expenses/{eid}/revisions` | history (the expense's rows in `history`) |
+| GET | `/groups/{gid}/expenses/{eid}/revisions` | history (the expense's rows in `history`, oldest first; `before`/`after` typed as `ExpenseSnapshotRead`); shown in the app as the folded "Historial de cambios" card at the bottom of the expense |
 | POST | `/groups/{gid}/expenses/preview` | resolves shares without saving |
 
 Create payload:
@@ -125,7 +125,7 @@ Create payload:
 |---|---|---|---|
 | GET | `/groups/{gid}/balance` | member | `{balances: [{member_id, paid_cents, owed_cents, net_cents, pending_out_cents, pending_in_cents}], suggestions: [{from_member_id, to_member_id, amount_cents}]}`. `net_cents` counts confirmed payments only; suggestions also count `sent` ones |
 | GET | `/groups/{gid}/payments` | member | newest first, cursor; `?status=sent&status=disputed` |
-| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`) → `201`; the payer creates it `sent`, the receiver `confirmed` (cash). Another member → `403` |
+| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`) → `201`; the payer creates it `sent` (`confirmed` when the group's `require_payment_confirmation` is off), the receiver `confirmed` (cash). Another member → `403` |
 | GET | `/groups/{gid}/payments/{pid}` | member | with `ETag` |
 | POST | `/groups/{gid}/payments/{pid}/confirm` | receiver | `{note?}`; `sent`/`disputed` → `confirmed` |
 | POST | `/groups/{gid}/payments/{pid}/dispute` | receiver | `{note}` required; `sent` → `disputed` |

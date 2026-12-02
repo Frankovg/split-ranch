@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search } from 'lucide-react-native';
+import Search from 'lucide-react-native/icons/search';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

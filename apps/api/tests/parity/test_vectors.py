@@ -1,7 +1,5 @@
 """TS <-> Python parity: run every shared vector in packages/domain-vectors."""
 
-from __future__ import annotations
-
 import json
 import os
 from pathlib import Path

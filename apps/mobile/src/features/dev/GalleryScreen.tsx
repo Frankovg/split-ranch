@@ -1,6 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Inbox, Moon, Plus, Sun } from 'lucide-react-native';
+import Inbox from 'lucide-react-native/icons/inbox';
+import Moon from 'lucide-react-native/icons/moon';
+import Plus from 'lucide-react-native/icons/plus';
+import Sun from 'lucide-react-native/icons/sun';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';

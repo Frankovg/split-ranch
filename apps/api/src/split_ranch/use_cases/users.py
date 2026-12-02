@@ -1,7 +1,5 @@
 """Users: ensure_user and profile."""
 
-from __future__ import annotations
-
 import threading
 import time
 from uuid import UUID
@@ -152,5 +150,7 @@ def update_profile(session: Session, actor: Actor, data: MeUpdate) -> MeRead:
             **(user.notification_prefs or {}),
             **changes,
         }
+    # Built before the commit: a read afterwards would start a new transaction.
+    result = get_me(session, actor)
     session.commit()
-    return get_me(session, actor)
+    return result

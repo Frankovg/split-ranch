@@ -11,8 +11,6 @@ younger than 24 h, Expo's retention) is checked first. Tokens Expo reports as
 `DeviceNotRegistered`, in a ticket or a receipt, are deleted.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -47,6 +45,7 @@ EventKind = Literal[
     "expense_deleted",
     "payment_sent",
     "payment_recorded",
+    "payment_received",
     "payment_confirmed",
     "payment_disputed",
     "payment_cancelled",
@@ -60,6 +59,7 @@ PREF_FOR_KIND: dict[str, str] = {
     "expense_deleted": "expense_changed",
     "payment_sent": "payments",
     "payment_recorded": "payments",
+    "payment_received": "payments",
     "payment_confirmed": "payments",
     "payment_disputed": "payments",
     "payment_cancelled": "payments",
@@ -73,6 +73,7 @@ CHANNEL_FOR_KIND: dict[str, str] = {
     "expense_deleted": "expenses",
     "payment_sent": "payments",
     "payment_recorded": "payments",
+    "payment_received": "payments",
     "payment_confirmed": "payments",
     "payment_disputed": "payments",
     "payment_cancelled": "payments",

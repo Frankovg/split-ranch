@@ -4,8 +4,6 @@ The text is built on the server because the push is shown by the OS, without run
 code. Each device's token stores the app language of that device.
 """
 
-from __future__ import annotations
-
 from typing import Literal
 
 Locale = Literal["es", "en"]
@@ -33,6 +31,10 @@ TEMPLATES: dict[str, dict[Locale, str]] = {
     "payment_recorded": {
         "es": "{actor} registró que le pagaste {amount}",
         "en": "{actor} recorded your payment of {amount}",
+    },
+    "payment_received": {
+        "es": "{actor} te pagó {amount}",
+        "en": "{actor} paid you {amount}",
     },
     "payment_confirmed": {
         "es": "{actor} confirmó tu pago de {amount}",

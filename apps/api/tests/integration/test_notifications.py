@@ -4,8 +4,6 @@ The notifier dependency is replaced by one that dispatches right away inside the
 transaction, with an Expo client over httpx.MockTransport that records every message.
 """
 
-from __future__ import annotations
-
 import json
 import uuid
 from collections.abc import Callable
@@ -260,6 +258,20 @@ def test_payments_notify_the_other_party(client: TestClient, house: House, expo:
     pay(client, house, "Ana", payer="Franco", to="Ana", amount=500)
     assert expo.to() == [token_of("Franco")]
     assert expo.sent[0]["data"]["type"] == "payment_recorded"
+
+
+def test_unconfirmed_group_tells_the_receiver(
+    client: TestClient, house: House, expo: FakeExpo
+) -> None:
+    ok(
+        client.patch(
+            house.url(), json={"require_payment_confirmation": False}, headers=house.h("Juli")
+        )
+    )
+    pay(client, house, "Franco", payer="Franco", to="Juli", amount=2500)
+    assert expo.to() == [token_of("Juli")]
+    assert expo.sent[0]["data"]["type"] == "payment_received"
+    assert expo.sent[0]["body"] == "Franco te pagó 25,00 €"
 
 
 def test_member_joined_notifies_the_group(

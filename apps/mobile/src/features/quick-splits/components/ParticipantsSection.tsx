@@ -1,8 +1,13 @@
 import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react-native';
+import type { TFunction } from 'i18next';
+import Plus from 'lucide-react-native/icons/plus';
+import Trash2 from 'lucide-react-native/icons/trash';
+import { Controller } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
+import { FormField } from '@/components/FormField';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,9 +20,9 @@ import {
 } from '@/components/ui/dialog';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
+import { useZodForm } from '@/lib/forms';
 import { useQuickSplitsStore } from '@/stores/quick-splits';
 import { canRemoveParticipant, isDuplicateName, normaliseName } from '../model';
 import type { QuickEvent, QuickParticipant } from '../types';
@@ -29,6 +34,18 @@ function initials(name: string): string {
     .join('')
     .slice(0, 2)
     .toUpperCase();
+}
+
+/**
+ * A participant name: normalised like the model stores it, not blank, and not already in the
+ * event (case ignored). `exceptId` is the participant being renamed.
+ */
+function nameSchema(t: TFunction, event: QuickEvent, exceptId?: string) {
+  return z
+    .string()
+    .transform(normaliseName)
+    .pipe(z.string().min(1, t('form.required')))
+    .refine((name) => !isDuplicateName(event, name, exceptId), t('quick.duplicateName'));
 }
 
 function ParticipantDialog({
@@ -44,17 +61,17 @@ function ParticipantDialog({
   const update = useQuickSplitsStore((s) => s.updateParticipant);
   const remove = useQuickSplitsStore((s) => s.removeParticipant);
   const setMe = useQuickSplitsStore((s) => s.setMe);
-  const [name, setName] = useState(participant.name);
-  const [isMe, setIsMe] = useState(event.meId === participant.id);
-  const duplicate = isDuplicateName(event, name, participant.id);
-  const valid = normaliseName(name) !== '' && !duplicate;
+  const wasMe = event.meId === participant.id;
+  const { control, handleSubmit, formState } = useZodForm(
+    z.object({ name: nameSchema(t, event, participant.id), isMe: z.boolean() }),
+    { mode: 'onChange', defaultValues: { name: participant.name, isMe: wasMe } },
+  );
 
-  const onSave = () => {
-    if (!valid) return;
+  const onSave = handleSubmit(({ name, isMe }) => {
     update(event.id, participant.id, { name });
-    if (isMe !== (event.meId === participant.id)) setMe(event.id, isMe ? participant.id : null);
+    if (isMe !== wasMe) setMe(event.id, isMe ? participant.id : null);
     onClose();
-  };
+  });
 
   const onRemove = () => {
     if (!canRemoveParticipant(event, participant.id)) {
@@ -71,23 +88,38 @@ function ParticipantDialog({
         <DialogHeader>
           <DialogTitle>{t('quick.editParticipant', { name: participant.name })}</DialogTitle>
         </DialogHeader>
-        <View className='gap-1.5'>
-          <Label nativeID='participant-name'>{t('quick.participantName')}</Label>
-          <Input value={name} onChangeText={setName} aria-labelledby='participant-name' aria-invalid={duplicate} />
-          {duplicate ? <Text className='text-sm text-destructive'>{t('quick.duplicateName')}</Text> : null}
-        </View>
-        <View className='min-h-12 flex-row items-center gap-3'>
-          <Switch checked={isMe} onCheckedChange={setIsMe} accessibilityLabel={t('quick.thisIsMe')} />
-          <Text className='flex-1' onPress={() => setIsMe((v) => !v)}>
-            {t('quick.thisIsMe')}
-          </Text>
-        </View>
+        <FormField
+          control={control}
+          name='name'
+          label={t('quick.participantName')}
+          render={({ field, fieldState, inputId }) => (
+            <Input
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              aria-labelledby={`${inputId}-label`}
+              aria-invalid={fieldState.invalid}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name='isMe'
+          render={({ field }) => (
+            <View className='min-h-12 flex-row items-center gap-3'>
+              <Switch checked={field.value} onCheckedChange={field.onChange} accessibilityLabel={t('quick.thisIsMe')} />
+              <Text className='flex-1' onPress={() => field.onChange(!field.value)}>
+                {t('quick.thisIsMe')}
+              </Text>
+            </View>
+          )}
+        />
         <DialogFooter className='flex-row flex-wrap justify-between gap-2'>
           <Button variant='ghost' onPress={onRemove}>
             <Icon as={Trash2} size={18} className='text-destructive' />
             <Text className='text-destructive'>{t('quick.removeParticipant', { name: participant.name })}</Text>
           </Button>
-          <Button onPress={onSave} disabled={!valid}>
+          <Button onPress={() => void onSave()} disabled={!formState.isValid}>
             <Text>{t('common.save')}</Text>
           </Button>
         </DialogFooter>
@@ -99,14 +131,15 @@ function ParticipantDialog({
 export function ParticipantsSection({ event }: { event: QuickEvent }) {
   const { t } = useTranslation();
   const addParticipant = useQuickSplitsStore((s) => s.addParticipant);
-  const [name, setName] = useState('');
   const [editing, setEditing] = useState<QuickParticipant | null>(null);
-  const duplicate = name.trim() !== '' && isDuplicateName(event, name);
+  const { control, handleSubmit, reset, formState } = useZodForm(z.object({ name: nameSchema(t, event) }), {
+    mode: 'onChange',
+    defaultValues: { name: '' },
+  });
 
-  const onAdd = () => {
-    if (normaliseName(name) === '' || duplicate) return;
-    if (addParticipant(event.id, name)) setName('');
-  };
+  const onAdd = handleSubmit(({ name }) => {
+    if (addParticipant(event.id, name)) reset({ name: '' });
+  });
 
   return (
     <Card>
@@ -133,23 +166,33 @@ export function ParticipantsSection({ event }: { event: QuickEvent }) {
           ))}
         </View>
         <View className='flex-row items-start gap-2'>
-          <View className='flex-1 gap-1'>
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder={t('quick.participantPlaceholder')}
-              accessibilityLabel={t('quick.participantName')}
-              onSubmitEditing={onAdd}
-              submitBehavior='submit'
-              returnKeyType='done'
-              aria-invalid={duplicate}
-            />
-            {duplicate ? <Text className='text-sm text-destructive'>{t('quick.duplicateName')}</Text> : null}
-          </View>
+          <Controller
+            control={control}
+            name='name'
+            render={({ field, fieldState }) => (
+              <View className='flex-1 gap-1'>
+                <Input
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder={t('quick.participantPlaceholder')}
+                  accessibilityLabel={t('quick.participantName')}
+                  onSubmitEditing={() => void onAdd()}
+                  submitBehavior='submit'
+                  returnKeyType='done'
+                  aria-invalid={fieldState.invalid}
+                />
+                {/* Only "already in the list" is worth saying while typing; empty just disables the button. */}
+                {fieldState.error && field.value.trim() !== '' ? (
+                  <Text className='text-sm text-destructive'>{fieldState.error.message}</Text>
+                ) : null}
+              </View>
+            )}
+          />
           <Button
             size='icon'
-            onPress={onAdd}
-            disabled={normaliseName(name) === '' || duplicate}
+            onPress={() => void onAdd()}
+            disabled={!formState.isValid}
             accessibilityLabel={t('quick.addParticipant')}>
             <Icon as={Plus} size={22} />
           </Button>

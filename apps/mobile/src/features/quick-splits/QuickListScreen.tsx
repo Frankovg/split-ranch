@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { router } from 'expo-router';
-import { Calculator, ChevronRight, Plus } from 'lucide-react-native';
+import Calculator from 'lucide-react-native/icons/calculator';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Plus from 'lucide-react-native/icons/plus';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';

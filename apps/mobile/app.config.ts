@@ -56,10 +56,6 @@ const config: ExpoConfig = {
       'android.permission.WRITE_EXTERNAL_STORAGE',
     ],
   },
-  ios: {
-    bundleIdentifier: 'com.splitranch.app',
-    supportsTablet: false,
-  },
   web: {
     favicon: './assets/favicon.png',
   },
@@ -72,7 +68,7 @@ const config: ExpoConfig = {
       'expo-font',
       {
         // Android: one family with a definition per weight (fontFamily 'ReadexPro' +
-        // fontWeight). iOS: the files are listed and resolved by family name 'Readex Pro'.
+        // fontWeight).
         android: {
           fonts: [
             {
@@ -81,7 +77,6 @@ const config: ExpoConfig = {
             },
           ],
         },
-        ios: { fonts: READEX_WEIGHTS.map(({ path }) => path) },
       },
     ],
     [
@@ -113,10 +108,7 @@ const config: ExpoConfig = {
     ['@sentry/react-native/expo', { url: 'https://de.sentry.io/' }],
     // Google sign-in (react-native-nitro-google-signin) needs no config plugin on Android:
     // the native module is autolinked and the web client id is passed at runtime via
-    // EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID. Its plugin only adds the iOS URL scheme and throws
-    // without `iosUrlScheme`, so add it as
-    // ['react-native-nitro-google-signin', { iosUrlScheme: 'com.googleusercontent.apps.<ios-client-id>' }]
-    // when iOS is built.
+    // EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.
   ],
   experiments: {
     typedRoutes: true,

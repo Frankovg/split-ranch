@@ -1,7 +1,5 @@
 """DELETE /v1/me: settle-first rule, leaving every group, anonymisation, auth user."""
 
-from __future__ import annotations
-
 import uuid
 from collections.abc import Callable
 from typing import Any

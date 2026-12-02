@@ -4,8 +4,6 @@ Only the HTTP layer and the monotonic clock are faked, so these tests break if t
 version in use stops rate-limiting refetches triggered by unknown `kid` values.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import types

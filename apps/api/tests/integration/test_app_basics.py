@@ -1,7 +1,5 @@
 """Skeleton: health, config, problem+json, auth dependency end to end."""
 
-from __future__ import annotations
-
 import uuid
 from collections.abc import Callable
 

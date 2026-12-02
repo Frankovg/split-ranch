@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { router } from 'expo-router';
-import { AlertTriangle } from 'lucide-react-native';
+import Lock from 'lucide-react-native/icons/lock';
+import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
 import { Pressable, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { MoneyText } from '@/components/MoneyText';
@@ -36,6 +37,22 @@ export function userName(group: Group, userId: string | null, t: TFunction): str
   return member ? memberName(group, member.id, t) : t('home.unnamed');
 }
 
+/**
+ * Shown on group screens while the group is locked: it can be read but not changed.
+ * Brand pink (the `negative` token) so it stands out from the mint of the regular UI.
+ */
+export function LockedNotice({ t }: { t: TFunction }) {
+  return (
+    <View className='flex-row items-start gap-3 rounded-xl border border-negative bg-negative/15 px-4 py-3' role='alert'>
+      <Icon as={Lock} size={22} className='mt-0.5 text-negative' />
+      <View className='flex-1 gap-0.5'>
+        <Text className='font-semibold'>{t('group.lockedTitle')}</Text>
+        <Text className='text-sm text-foreground'>{t('group.lockedNotice')}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function LoadingScreen() {
   return (
     <Screen>
@@ -55,6 +72,21 @@ export function ErrorScreen({ t, onRetry }: { t: TFunction; onRetry: () => void 
         action={{ label: t('common.retry'), onPress: onRetry }}
       />
     </Screen>
+  );
+}
+
+/** Loading placeholder with ExpenseRow's layout: icon, three text lines and the amount. */
+export function ExpenseRowSkeleton() {
+  return (
+    <View className='flex-row items-center gap-3 py-3'>
+      <Skeleton className='size-10 rounded-full' />
+      <View className='flex-1 gap-1.5'>
+        <Skeleton className='h-5 w-3/5' />
+        <Skeleton className='h-4 w-2/5' />
+        <Skeleton className='h-3 w-1/2' />
+      </View>
+      <Skeleton className='h-5 w-16' />
+    </View>
   );
 }
 

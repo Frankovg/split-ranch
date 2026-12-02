@@ -180,6 +180,7 @@ Example where greedy is not optimal: nets A +4, B +3, C +3, D −6, E −4. Gree
 ```mermaid
 stateDiagram-v2
   [*] --> sent: debtor records "I've paid"
+  [*] --> confirmed: debtor records "I've paid" in a group without confirmation
   [*] --> confirmed: creditor records "I received it" (e.g. cash)
   sent --> confirmed: creditor taps "Received"
   sent --> disputed: creditor taps "Not received" (+ note)
@@ -189,6 +190,7 @@ stateDiagram-v2
 ```
 
 - Only the payment's debtor or creditor can record it; only the creditor confirms or disputes; only the debtor cancels. Both must be active members.
+- **Group option "Confirm when receiving a payment"** (`groups.require_payment_confirmation`, on by default, decided 2026-12-01): any member can turn it off in group settings. Off, a payment the debtor records is created `confirmed` (confirmed by the debtor), so it counts at once, the receiver gets a "paid you" notification and there is no Received / Not received step. Payments already `sent` or `disputed` when it is turned off keep their flow and buttons.
 - Only `confirmed` payments count in the balance. A confirmed payment is never changed: a mistake is fixed with a payment in the opposite direction.
 - Payments are idempotent by their client-generated id and use `If-Match`; every transition writes `history`.
 
@@ -220,6 +222,7 @@ In March, Franco paid *Supermercado* 100.00 split equally (33.34/33.33/33.33), a
 | Invite | **Any member** gets (or revokes) the group's 8-character code, valid 7 days, and shares it; the invitee types it in the app |
 | Join | The new member takes part in expenses created from now on. Existing expenses are never re-split. Rejoining reactivates the old member row |
 | Permissions | Every active member has the same rights (expenses, categories, rules, group name, invitations). Only the admin **removes members** and **deletes the group** |
+| Lock the group | Group option "Lock group" (`groups.locked`, off by default, decided 2026-12-02): **any member** turns it on or off in group settings, recorded in `history`. Locked, the group freezes to avoid accidental changes: everyone can still see expenses, balance and payments, but nobody can create, edit or delete expenses or record, confirm, dispute or cancel payments (`409 group_locked`). An identical retry of an expense or payment created before the lock still gets the stored one back. Categories, rules, invitations, leaving and deleting the group are not affected |
 | Leave / removed | Only with a zero net and no `sent`/`disputed` payment involving the member (`409 member_has_open_balance`). The member becomes `left` and loses access (404 like an outsider); their (zero) balance and history stay |
 | Admin leaves | The admin role passes to the next active member in canonical order (`sort_key, id`). The last member leaving deletes the group |
 | Delete the group | Admin only, confirmed by typing the group name, and only when every net is zero and no payment is waiting (`sent` or `disputed`; `409 group_has_open_balances`). Soft delete: it disappears for everyone |
@@ -304,7 +307,7 @@ Quick splits are **not linked to any payment method** (no Bizum, PayPal.me or Re
 
 **Decided 2026-11-10:** the app does not link to any payment platform. There is no Pay button, no Bizum/PayPal.me/Revolut links or deep links, no bank-app list, and no payment handles (phone, usernames) in profiles. People pay each other however they like, outside the app.
 
-- Groups: the debtor records a payment as **sent** (optional note, e.g. "en efectivo"); the creditor **confirms** or **disputes** it (§3). A creditor can record cash received directly as confirmed.
+- Groups: the debtor records a payment as **sent** (optional note, e.g. "en efectivo"); the creditor **confirms** or **disputes** it (§3). A creditor can record cash received directly as confirmed. A group can turn off the creditor's confirmation (§3).
 - Quick splits: a manual "Debe / Ha pagado" status per person (§6).
 
-Never claim a payment happened automatically: confirmation is always the creditor's.
+Never claim a payment happened automatically: confirmation is always the creditor's, unless the group turned confirmation off (then the debtor's word counts).

@@ -43,7 +43,7 @@ Superseded by the above: the 2026-11-07/09 decisions on closing periods and whol
 8. ~~Lock trigger.~~ Obsolete: no periods, no locks.
 9. ~~Grace days default~~ — obsolete: there is no automatic close.
 10. ~~Expense date in a locked period.~~ Obsolete: any expense can be added with any date.
-11. ~~Approval flow.~~ Obsolete: dropped 2026-11-26, there is no approval flow.
+11. ~~Approval flow.~~ Obsolete: dropped 2026-11-26, expenses are never approved. Only payments have an optional confirmation (group option, decided 2026-12-01).
 
 ## Settlement and payments
 12. **Disputed payments at long durations** — escalate to admins after N days? **Default:** reminder to both after 7 days, no escalation.

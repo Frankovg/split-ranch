@@ -1,7 +1,5 @@
 """Rule precedence resolver (pure) and small helpers."""
 
-from __future__ import annotations
-
 import uuid
 
 import pytest

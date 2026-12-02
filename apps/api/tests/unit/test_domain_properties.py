@@ -1,7 +1,5 @@
 """Hypothesis property tests for the pure domain (see docs/09)."""
 
-from __future__ import annotations
-
 import random
 from fractions import Fraction
 

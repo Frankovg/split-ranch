@@ -15,8 +15,13 @@ services:
     branch: main
     # Deploy only when the CI checks on main pass.
     autoDeployTrigger: checksPass
-    buildCommand: pip install uv && uv sync --frozen --no-dev && uv run --no-sync alembic upgrade head
-    startCommand: uv run --no-sync uvicorn split_ranch.main:app --host 0.0.0.0 --port $PORT --proxy-headers
+    # Bytecode is compiled at build time (uv skips it by default; the project itself is an
+    # editable install, hence compileall): otherwise every cold start on 0.1 CPU recompiles
+    # every imported module.
+    buildCommand: pip install uv && uv sync --frozen --no-dev --compile-bytecode && uv run --no-sync python -m compileall -q src && uv run --no-sync alembic upgrade head
+    # --no-access-log: the app logs each request itself (with no client IP); uvicorn's
+    # access log would print every request twice and include the client address.
+    startCommand: uv run --no-sync uvicorn split_ranch.main:app --host 0.0.0.0 --port $PORT --proxy-headers --no-access-log
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION

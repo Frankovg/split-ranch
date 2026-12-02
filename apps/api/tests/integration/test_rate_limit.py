@@ -1,7 +1,5 @@
 """Per-user rate limits on the API (429 problem+json with Retry-After)."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 
 import pytest

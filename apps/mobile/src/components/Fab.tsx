@@ -1,6 +1,7 @@
-import { Plus } from 'lucide-react-native';
+import Plus from 'lucide-react-native/icons/plus';
 import { Pressable } from 'react-native';
 import { Icon } from '@/components/ui/icon';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** Height plus bottom margin of the FAB: lists add this as bottom padding so nothing hides under it. */
 export const FAB_CLEARANCE = 96;
@@ -22,4 +23,9 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
       <Icon as={Plus} size={30} className='text-primary-foreground' />
     </Pressable>
   );
+}
+
+/** Loading placeholder of the FAB: same size and position, placed the same way. */
+export function FabSkeleton() {
+  return <Skeleton className='absolute bottom-6 h-16 w-16 self-center rounded-full' />;
 }

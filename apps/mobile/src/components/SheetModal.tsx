@@ -1,6 +1,7 @@
 import { Modal, Pressable, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
@@ -30,21 +31,25 @@ type SheetModalProps = {
 export function SheetModal({ open, onClose, options, variant, title }: SheetModalProps) {
   const insets = useSafeAreaInsets();
   const sheet = variant === 'sheet';
+  const reduceMotion = useReducedMotion();
   return (
     <Modal
       visible={open}
       transparent
-      animationType={sheet ? 'slide' : 'fade'}
+      animationType={reduceMotion ? 'none' : sheet ? 'slide' : 'fade'}
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}>
+      {/* The backdrop is not an accessibility element: as a labelled button it would swallow the
+          options for TalkBack. Screen-reader users close the sheet with the back gesture. */}
       <Pressable
-        accessibilityRole='button'
-        accessibilityLabel={title}
+        accessible={false}
         onPress={onClose}
         className={cn('flex-1 bg-black/50', sheet ? 'justify-end' : 'items-end')}>
         {/* Swallow taps inside the panel so only the backdrop closes it. */}
         <Pressable
+          accessible={false}
+          accessibilityViewIsModal
           onPress={() => {}}
           style={sheet ? { paddingBottom: insets.bottom + 16 } : { marginTop: insets.top + 8 }}
           className={cn(

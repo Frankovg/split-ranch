@@ -1,7 +1,5 @@
 """Keyset pagination shared by list endpoints: page size bounds and opaque cursors."""
 
-from __future__ import annotations
-
 import base64
 import json
 from collections.abc import Callable

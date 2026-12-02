@@ -1,7 +1,5 @@
 """Token-bucket rate limiter."""
 
-from __future__ import annotations
-
 import pytest
 
 from split_ranch.core.rate_limit import RateLimited, RateLimiter

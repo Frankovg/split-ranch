@@ -1,7 +1,5 @@
 """SupabaseAuthAdmin: request shape and status handling."""
 
-from __future__ import annotations
-
 import uuid
 
 import httpx

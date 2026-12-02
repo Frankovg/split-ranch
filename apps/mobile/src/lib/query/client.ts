@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, type Query, QueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
 
 /** A persisted cache older than this is discarded on restore (docs/05 "State and data"). */
@@ -28,13 +28,45 @@ export const queryClient = new QueryClient({
   },
 });
 
+/** A text search of a group's expenses: `['group', id, 'expenses', { q, ... }]` with a `q`. */
+function isExpenseSearch(queryKey: readonly unknown[]): boolean {
+  const filters = queryKey[3];
+  return (
+    queryKey[0] === 'group' &&
+    queryKey[2] === 'expenses' &&
+    typeof filters === 'object' &&
+    filters !== null &&
+    'q' in filters &&
+    Boolean(filters.q)
+  );
+}
+
+function isInfiniteData(data: unknown): data is { pages: unknown[]; pageParams: unknown[] } {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    Array.isArray((data as { pages?: unknown }).pages) &&
+    Array.isArray((data as { pageParams?: unknown }).pageParams)
+  );
+}
+
 /**
- * What the persister saves to disk: queries only. Mutations are never saved, so none can
- * be resumed after a restart or on reconnect (TanStack v5 saves paused mutations by
- * default). The app is read-only offline (docs/05 "Offline"): every write happens online,
- * now or never.
+ * What the persister saves to disk. The whole cache is serialized on every change (throttled)
+ * and parsed back while the splash is up, so it is kept small:
+ * - Successful queries only (TanStack's default), minus expense searches: every debounced
+ *   search term is its own query, and results are transient (the list itself is kept).
+ * - Paginated lists keep their first page; further pages load again when scrolled online.
+ * - Mutations are never saved, so none can be resumed after a restart or on reconnect
+ *   (TanStack v5 saves paused mutations by default). The app is read-only offline
+ *   (docs/05 "Offline"): every write happens online, now or never.
  */
 export const PERSIST_DEHYDRATE_OPTIONS = {
+  shouldDehydrateQuery: (query: Query) =>
+    defaultShouldDehydrateQuery(query) && !isExpenseSearch(query.queryKey),
+  serializeData: (data: unknown) =>
+    isInfiniteData(data)
+      ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }
+      : data,
   shouldDehydrateMutation: () => false,
 } as const;
 
@@ -62,4 +94,7 @@ export const queryKeys = {
   /** Prefix of every single-expense query of the group. */
   expenseDetails: (groupId: string) => ['group', groupId, 'expense'] as const,
   expense: (groupId: string, expenseId: string) => ['group', groupId, 'expense', expenseId] as const,
+  /** Under `expenseDetails`, so every expense change refreshes it too. */
+  expenseRevisions: (groupId: string, expenseId: string) =>
+    ['group', groupId, 'expense', expenseId, 'revisions'] as const,
 };

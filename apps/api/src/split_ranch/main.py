@@ -1,7 +1,6 @@
 """FastAPI application factory. Run with `uvicorn split_ranch.main:app`."""
 
-from __future__ import annotations
-
+import asyncio
 import re
 import time
 import uuid
@@ -15,10 +14,11 @@ from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
 from split_ranch.api.routers import expenses, groups, me, payments, system
-from split_ranch.core.db import create_db_engine, create_session_factory
+from split_ranch.core.db import create_db_engine, create_session_factory, warm_up
 from split_ranch.core.errors import install_error_handlers
 from split_ranch.core.logging import configure_logging
 from split_ranch.core.observability import init_sentry
+from split_ranch.core.query_stats import start_request_stats, track_queries
 from split_ranch.core.rate_limit import RateLimiter
 from split_ranch.core.security import TokenVerifier
 from split_ranch.core.settings import Settings, get_settings
@@ -34,9 +34,13 @@ REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    # Fetch the JWKS before the first request instead of during it (blocking urllib).
+    # Fetch the JWKS before the first request instead of during it (blocking urllib), and
+    # open the first database connection meanwhile. Each one only logs its failures.
     verifier: TokenVerifier = app.state.token_verifier
-    await run_in_threadpool(verifier.preload)
+    warmups = [run_in_threadpool(verifier.preload)]
+    if app.state.warm_up_engine:
+        warmups.append(run_in_threadpool(warm_up, app.state.engine))
+    await asyncio.gather(*warmups)
     yield
     # Uvicorn has finished the in-flight requests (and their background pushes) by now.
     closers: list[tuple[str, Callable[[], None]]] = app.state.shutdown_closers
@@ -75,10 +79,13 @@ def create_app(
     # one engine across apps) belong to the caller.
     closers: list[tuple[str, Callable[[], None]]] = []
     app.state.shutdown_closers = closers
+    # Only an engine the app creates is warmed up on start-up (tests inject theirs).
+    app.state.warm_up_engine = engine is None
     if engine is None:
         engine = create_db_engine(settings)
         closers.append(("db_engine", engine.dispose))
     app.state.engine = engine
+    track_queries(engine)
     app.state.session_factory = create_session_factory(app.state.engine)
     app.state.token_verifier = token_verifier or TokenVerifier(
         jwks_url=settings.jwks_url,
@@ -122,6 +129,8 @@ def create_app(
         # Lets a Sentry event be matched with the request's log lines.
         sentry_sdk.set_tag("request_id", request_id)
         start = time.perf_counter()
+        # Set before call_next: the request's task and worker threads copy this context.
+        db_stats = start_request_stats()
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Min-App-Version"] = settings.min_app_version
@@ -134,6 +143,7 @@ def create_app(
             path=request.url.path,
             status=response.status_code,
             duration_ms=round((time.perf_counter() - start) * 1000, 1),
+            **db_stats.log_fields(),
         )
         return response
 

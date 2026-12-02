@@ -1,7 +1,5 @@
 """Supabase JWT verification with a local ES256 key and a fake JWKS."""
 
-from __future__ import annotations
-
 import time
 import uuid
 

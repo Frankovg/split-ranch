@@ -1,18 +1,22 @@
-import { useState } from 'react';
-import { Trash2 } from 'lucide-react-native';
+import { zCategoryPresetCreate } from '@split-ranch/api-client/zod';
+import type { TFunction } from 'i18next';
+import Trash2 from 'lucide-react-native/icons/trash';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
+import { FormField } from '@/components/FormField';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { apiErrorCode, errorMessage } from '@/lib/api';
+import { trimmed, useZodForm } from '@/lib/forms';
 import { useCategories, useCategoryPresets, useCreateCategoryPreset, useDeleteCategoryPreset } from './api';
 import { categoriesById, categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
 import { presetKeywordTaken } from './category-presets';
@@ -40,6 +44,17 @@ export function CategoryPresetsScreen() {
   return <Presets groupId={groupId} categories={categories.data} presets={presets.data} />;
 }
 
+/** A keyword the group does not have yet (case and accents ignored) and a category. */
+function buildSchema(t: TFunction, presets: readonly CategoryPreset[]) {
+  return z.object({
+    keyword: trimmed(zCategoryPresetCreate.shape.keyword, t('presets.keywordRequired')).refine(
+      (keyword) => !presetKeywordTaken(keyword, presets),
+      t('presets.exists'),
+    ),
+    category_id: z.string().min(1, t('presets.categoryRequired')).pipe(zCategoryPresetCreate.shape.category_id),
+  });
+}
+
 function Presets({
   groupId,
   categories,
@@ -53,9 +68,10 @@ function Presets({
   const locale = currentMoneyLocale();
   const create = useCreateCategoryPreset(groupId);
   const remove = useDeleteCategoryPreset(groupId);
-  const [keyword, setKeyword] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const { control, handleSubmit, reset } = useZodForm(buildSchema(t, presets), {
+    defaultValues: { keyword: '', category_id: '' },
+  });
+  const categoryId = useWatch({ control, name: 'category_id' });
 
   const byId = categoriesById(categories);
   const options = sortByLabel(
@@ -63,29 +79,16 @@ function Presets({
     locale,
   );
   const selected = options.find((o) => o.value === categoryId);
-  const keywordValid = keyword.trim() !== '';
-  const categoryValid = selected !== undefined;
 
-  const submit = () => {
-    setSubmitted(true);
-    if (!keywordValid || !categoryValid || create.isPending) return;
-    if (presetKeywordTaken(keyword, presets)) {
-      toast.error(t('presets.exists'));
-      return;
-    }
-    create.mutate(
-      { keyword: keyword.trim(), category_id: categoryId },
-      {
-        onSuccess: () => {
-          // Ready for the next one; the category often repeats, so it stays selected.
-          setKeyword('');
-          setSubmitted(false);
-        },
-        onError: (error) =>
-          toast.error(apiErrorCode(error) === 'preset_exists' ? t('presets.exists') : errorMessage(t, error, t('presets.saveFailed'))),
-      },
-    );
-  };
+  const submit = handleSubmit((input) => {
+    if (create.isPending) return;
+    create.mutate(input, {
+      // Ready for the next one; the category often repeats, so it stays selected.
+      onSuccess: () => reset({ keyword: '', category_id: input.category_id }),
+      onError: (error) =>
+        toast.error(apiErrorCode(error) === 'preset_exists' ? t('presets.exists') : errorMessage(t, error, t('presets.saveFailed'))),
+    });
+  });
 
   return (
     <Screen>
@@ -96,52 +99,55 @@ function Presets({
           <CardTitle>{t('presets.addTitle')}</CardTitle>
         </CardHeader>
         <CardContent className='gap-3'>
-          <View className='gap-1.5'>
-            <Label nativeID='preset-keyword'>{t('presets.keyword')}</Label>
-            <Input
-              aria-labelledby='preset-keyword'
-              value={keyword}
-              onChangeText={setKeyword}
-              placeholder={t('presets.keywordPlaceholder')}
-              maxLength={40}
-              returnKeyType='done'
-              onSubmitEditing={submit}
-              className={submitted && !keywordValid ? 'border-destructive' : undefined}
-            />
-            {submitted && !keywordValid ? (
-              <Text className='text-sm text-destructive'>{t('presets.keywordRequired')}</Text>
-            ) : null}
-          </View>
+          <FormField
+            control={control}
+            name='keyword'
+            label={t('presets.keyword')}
+            render={({ field, fieldState, inputId }) => (
+              <Input
+                aria-labelledby={`${inputId}-label`}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                placeholder={t('presets.keywordPlaceholder')}
+                maxLength={40}
+                returnKeyType='done'
+                onSubmitEditing={() => void submit()}
+                className={fieldState.error ? 'border-destructive' : undefined}
+              />
+            )}
+          />
 
-          <View className='gap-1.5'>
-            <Label nativeID='preset-category'>{t('presets.category')}</Label>
-            <Select
-              value={selected ? { value: selected.value, label: selected.label } : undefined}
-              onValueChange={(option) => setCategoryId(option?.value ?? '')}>
-              <SelectTrigger
-                aria-labelledby='preset-category'
-                className={submitted && !categoryValid ? 'border-destructive' : undefined}>
-                <View className='flex-1 flex-row items-center gap-2'>
-                  {selected ? <Icon as={selected.icon} size={18} className='text-primary' /> : null}
-                  <SelectValue placeholder={t('presets.category')} />
-                </View>
-              </SelectTrigger>
-              <SelectContent>
-                <ScrollView className='max-h-80' keyboardShouldPersistTaps='handled'>
-                  {options.map((o) => (
-                    <SelectItem key={o.value} value={o.value} label={o.label}>
-                      <Icon as={o.icon} size={18} className='text-primary' />
-                    </SelectItem>
-                  ))}
-                </ScrollView>
-              </SelectContent>
-            </Select>
-            {submitted && !categoryValid ? (
-              <Text className='text-sm text-destructive'>{t('presets.categoryRequired')}</Text>
-            ) : null}
-          </View>
+          <FormField
+            control={control}
+            name='category_id'
+            label={t('presets.category')}
+            render={({ field, fieldState, inputId }) => (
+              <Select
+                value={selected ? { value: selected.value, label: selected.label } : undefined}
+                onValueChange={(option) => field.onChange(option?.value ?? '')}>
+                <SelectTrigger
+                  aria-labelledby={`${inputId}-label`}
+                  className={fieldState.error ? 'border-destructive' : undefined}>
+                  <View className='flex-1 flex-row items-center gap-2'>
+                    {selected ? <Icon as={selected.icon} size={18} className='text-primary' /> : null}
+                    <SelectValue placeholder={t('presets.category')} />
+                  </View>
+                </SelectTrigger>
+                <SelectContent>
+                  <ScrollView className='max-h-80' keyboardShouldPersistTaps='handled'>
+                    {options.map((o) => (
+                      <SelectItem key={o.value} value={o.value} label={o.label}>
+                        <Icon as={o.icon} size={18} className='text-primary' />
+                      </SelectItem>
+                    ))}
+                  </ScrollView>
+                </SelectContent>
+              </Select>
+            )}
+          />
 
-          <Button disabled={create.isPending} onPress={submit}>
+          <Button disabled={create.isPending} onPress={() => void submit()}>
             <Text>{t('presets.add')}</Text>
           </Button>
         </CardContent>

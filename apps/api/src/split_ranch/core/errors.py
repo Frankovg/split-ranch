@@ -1,7 +1,5 @@
 """Application errors and RFC 9457 problem+json handlers."""
 
-from __future__ import annotations
-
 from typing import Any
 
 import structlog

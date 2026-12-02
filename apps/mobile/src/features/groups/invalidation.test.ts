@@ -50,6 +50,22 @@ describe('invalidateExpenseChange', () => {
   });
 });
 
+describe('invalidateExpenseChange on paginated lists', () => {
+  it('cuts every expense list of the group back to its first page', async () => {
+    const twoPages = { pages: [{ items: [1] }, { items: [2] }], pageParams: [null, 'a'] };
+    qc.setQueryData(keys.homeExpenses, twoPages);
+    qc.setQueryData(keys.searchExpenses, twoPages);
+    qc.setQueryData(keys.otherExpenses, twoPages);
+
+    await invalidateExpenseChange(qc, G);
+
+    const firstPage = { pages: [{ items: [1] }], pageParams: [null] };
+    expect(qc.getQueryData(keys.homeExpenses)).toEqual(firstPage);
+    expect(qc.getQueryData(keys.searchExpenses)).toEqual(firstPage);
+    expect(qc.getQueryData(keys.otherExpenses)).toEqual(twoPages);
+  });
+});
+
 describe('invalidatePaymentChange', () => {
   it('invalidates balance and both payment lists of the group only', async () => {
     await invalidatePaymentChange(qc, G);

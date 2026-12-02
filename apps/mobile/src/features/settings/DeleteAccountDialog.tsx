@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { zMeDeleteIn } from '@split-ranch/api-client/zod';
 import { useMutation } from '@tanstack/react-query';
+import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { toast } from 'sonner-native';
+import { z } from 'zod';
+import { FormField } from '@/components/FormField';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,10 +16,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
 import { signOut } from '@/features/auth/google';
 import { api, apiErrorCode, ApiError, unwrap, errorMessage } from '@/lib/api';
+import { useZodForm } from '@/lib/forms';
 
 /** Groups the API lists in `409 account_has_open_balances`. */
 function unsettledGroups(error: unknown): string[] {
@@ -32,9 +35,18 @@ function unsettledGroups(error: unknown): string[] {
 export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const word = t('settings.deleteWord');
-  const [typed, setTyped] = useState('');
+  // The user types the word in their language; the API gets its fixed confirmation literal.
+  const schema = z.object({
+    confirm: z
+      .string()
+      .refine((typed) => typed.trim().toUpperCase() === word)
+      .transform(() => zMeDeleteIn.shape.confirm.value),
+  });
+  const { control, handleSubmit } = useZodForm(schema, { defaultValues: { confirm: '' } });
+  const typed = useWatch({ control, name: 'confirm' });
+  const matches = schema.safeParse({ confirm: typed }).success;
   const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE('/v1/me', { body: { confirm: 'DELETE' } })),
+    mutationFn: (body: z.output<typeof schema>) => unwrap(api.DELETE('/v1/me', { body })),
     onSuccess: async () => {
       toast.success(t('settings.deleted'));
       await signOut('local');
@@ -62,24 +74,29 @@ export function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
             ))}
           </View>
         ) : null}
-        <View className='gap-2'>
-          <Label nativeID='delete-account-word'>{t('settings.deleteConfirmLabel', { word })}</Label>
-          <Input
-            aria-labelledby='delete-account-word'
-            autoCapitalize='characters'
-            autoCorrect={false}
-            value={typed}
-            onChangeText={setTyped}
-          />
-        </View>
+        <FormField
+          control={control}
+          name='confirm'
+          label={t('settings.deleteConfirmLabel', { word })}
+          render={({ field, inputId }) => (
+            <Input
+              aria-labelledby={`${inputId}-label`}
+              autoCapitalize='characters'
+              autoCorrect={false}
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        />
         <DialogFooter>
           <Button variant='outline' onPress={onClose}>
             <Text>{t('common.cancel')}</Text>
           </Button>
           <Button
             variant='destructive'
-            disabled={remove.isPending || typed.trim().toUpperCase() !== word}
-            onPress={() => remove.mutate()}>
+            disabled={remove.isPending || !matches}
+            onPress={() => void handleSubmit((body) => remove.mutate(body))()}>
             <Text>{t('settings.deleteConfirm')}</Text>
           </Button>
         </DialogFooter>

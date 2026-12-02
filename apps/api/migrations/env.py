@@ -1,7 +1,5 @@
 """Alembic environment: owns only the `app` schema."""
 
-from __future__ import annotations
-
 from typing import Any
 
 from alembic import context

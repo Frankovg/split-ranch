@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { router, Stack } from 'expo-router';
-import { SearchX, Trash2 } from 'lucide-react-native';
+import SearchX from 'lucide-react-native/icons/search-x';
+import Trash2 from 'lucide-react-native/icons/trash';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';

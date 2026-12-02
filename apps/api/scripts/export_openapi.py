@@ -5,8 +5,6 @@ repo root, which also regenerates the TypeScript types). Needs no database or ne
 engine connects lazily and the schema is built from the routes only.
 """
 
-from __future__ import annotations
-
 import json
 import sys
 from pathlib import Path

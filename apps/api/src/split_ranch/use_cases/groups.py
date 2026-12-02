@@ -7,8 +7,6 @@ waiting for confirmation (decision D2). When the admin leaves, the role passes t
 active member in canonical order (D1); the last member leaving deletes the group.
 """
 
-from __future__ import annotations
-
 import re
 import secrets
 from collections.abc import Sequence
@@ -34,7 +32,7 @@ from split_ranch.schemas.groups import (
     MemberRead,
 )
 from split_ranch.use_cases.balance import compute_group_balance
-from split_ranch.use_cases.common import audit, require_admin
+from split_ranch.use_cases.common import audit, current_group, require_admin
 from split_ranch.use_cases.notifications import NotificationEvent, Notifier, NullNotifier
 
 _NO_NOTIFIER = NullNotifier()
@@ -78,6 +76,8 @@ def _group_read(
         id=group.id,
         name=group.name,
         timezone=group.timezone,
+        require_payment_confirmation=group.require_payment_confirmation,
+        locked=group.locked,
         created_at=group.created_at,
         members=[
             MemberRead(
@@ -146,8 +146,11 @@ def create_group(session: Session, actor: Actor, data: GroupCreate) -> GroupRead
         action="create",
         diff={"name": group.name, "timezone": group.timezone},
     )
+    # Responses are built before the commit: a read afterwards would start a new
+    # transaction, kept open until the session closes after the response.
+    result = _group_read(session, group, member)
     session.commit()
-    return _group_read(session, group, member)
+    return result
 
 
 def list_groups(session: Session, actor: Actor) -> list[GroupRead]:
@@ -158,9 +161,10 @@ def list_groups(session: Session, actor: Actor) -> list[GroupRead]:
 
 
 def get_group(session: Session, actor: GroupActor) -> GroupRead:
-    group = repo.get_group(session, actor.group_id)
-    member = repo.get_member(session, actor.group_id, actor.member_id)
-    if group is None or member is None:
+    # Both were loaded by the membership check: identity-map hits, no query.
+    group = current_group(session, actor)
+    member = session.get(GroupMember, actor.member_id)
+    if member is None:
         raise NotFound("Group not found")
     return _group_read(session, group, member)
 
@@ -188,8 +192,9 @@ def update_group(session: Session, actor: GroupActor, data: GroupUpdate) -> Grou
             action="update",
             diff=diff,
         )
+    result = get_group(session, actor)
     session.commit()
-    return get_group(session, actor)
+    return result
 
 
 # Payments waiting for the receiver: a `sent` one may still be confirmed, and a `disputed`
@@ -377,9 +382,10 @@ def accept_invitation(
         action=action,
         diff={"user_id": str(actor.user_id)},
     )
+    result = _group_read(session, group, member)
     session.commit()
     notifier.notify(NotificationEvent("member_joined", group.id, actor.user_id, member.id))
-    return _group_read(session, group, member)
+    return result
 
 
 # ---------------------------------------------------------------- members
@@ -460,8 +466,9 @@ def remove_member(session: Session, actor: GroupActor, member_id: UUID) -> Group
         raise Conflict("Use leave to leave the group", code="cannot_remove_self")
     _require_settled(session, group.id, member)
     _leave(session, group, member, actor.user_id)
+    result = get_group(session, actor)
     session.commit()
-    return get_group(session, actor)
+    return result
 
 
 def leave_every_group(session: Session, user_id: UUID) -> None:

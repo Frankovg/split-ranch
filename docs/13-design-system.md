@@ -55,7 +55,7 @@ Semantic colour tokens (HSL CSS variables, shadcn naming so copied components wo
 |---|---|---|---|
 | `background` / `foreground` | near-white / near-black | near-black / near-white | screens, text |
 | `card` / `card-foreground` | | | cards, sheets |
-| `primary` / `primary-foreground` | deep mint `163 70% 30%` | mint `#5cedc2` | links, tab tint, focus, FAB, button press fill |
+| `primary` / `primary-foreground` | deep mint `163 70% 27%` | mint `#5cedc2` | links, tab tint, focus, FAB, button press fill |
 | `secondary`, `muted`, `accent` (+ foregrounds) | | | chips, subtle backgrounds |
 | `destructive` | red | red (lighter) | delete |
 | `border`, `input`, `ring` | | | outlines, focus |
@@ -64,7 +64,7 @@ Semantic colour tokens (HSL CSS variables, shadcn naming so copied components wo
 | **`warning`** | amber | amber | edited after close, rule fallback |
 | `chart-1…6` | colour-blind-safe palette | | category charts, member colours |
 
-Brand palette (from the author's web portfolio; dark is the reference): background `#121212`, surfaces (`card`, `muted`) `#242424`, mint `#5cedc2` for `primary` and `positive`, deep green `#122f27` for `accent` and `border`, pink `#e453bc` for `negative`, `#ff2301` destructive, `#f5ec28` warning. Light keeps the hues, darkened where they are text on a light background. `chart-1…6` keep the Okabe-Ito order with the bluish green and reddish purple replaced by the brand mint and pink. Tailwind colours are `hsl(var(--x) / <alpha-value>)`, so opacity modifiers (`bg-primary/90`) work.
+Brand palette (from the author's web portfolio; dark is the reference): background `#121212`, surfaces (`card`, `muted`) `#242424`, mint `#5cedc2` for `primary` and `positive`, deep green `#122f27` for `accent` and `border`, pink `#e453bc` for `negative`, soft coral destructive (lighter in dark, darker in light; never a saturated red; text on `bg-destructive` is white in light and near-black in dark, so both reach 4.5:1), `#f5ec28` warning. Light keeps the hues, darkened where they are text on a light background. `chart-1…6` keep the Okabe-Ito order with the bluish green and reddish purple replaced by the brand mint and pink. Tailwind colours are `hsl(var(--x) / <alpha-value>)`, so opacity modifiers (`bg-primary/90`) work.
 
 Rules: never encode meaning only in colour — amounts owed carry a sign and a label ("Debes 12,50 €").
 
@@ -129,11 +129,11 @@ Other tokens:
 ## 6. Accessibility
 - Touch targets ≥ 48×48 dp (`min-h-12 min-w-12`, `hitSlop` on icons).
 - Every icon-only button has `accessibilityLabel`; roles/states come from `@rn-primitives`.
-- Contrast ≥ 4.5:1 for text, 3:1 for large text/UI — checked for both themes when tokens change.
+- Contrast ≥ 4.5:1 for text, 3:1 for large text/UI — checked for both themes when tokens change. Audited 2026-12-02: every text token (`foreground`, `muted-foreground`, `primary`, `positive`, `negative`, `warning`, `destructive`) reaches 4.5:1 on `background`, `card`, `muted`, `secondary` and `accent`, each `*-foreground` on its fill, and `input` borders 3:1. Known exceptions: `border` is decorative only, and light `chart-2`/`chart-5` stay below 3:1 because the pie always has the ranked list with labels and amounts next to it.
 - Font scaling: no `allowFontScaling={false}`; layouts tested at 200 % (wrap instead of truncate amounts; `MoneyText` never truncates).
-- Amounts announced as currency (`accessibilityLabel="Debes doce euros con cincuenta"` built with `Intl` + i18n).
+- Amounts announced as currency: `spokenMoney` (`src/lib/money/spoken.ts`) spells them out with i18n plurals ("1 euro con 50 céntimos"); `MoneyText` uses it, and sentences that embed an amount set an `accessibilityLabel` with the spoken form. Arrows (`Ana → Luis`) are never read: labels use `settle.paysSpoken` ("Ana paga a Luis").
 - Focus order and TalkBack tested on the main flows (expense form, settle up, quick splits).
-- Reduced motion respected.
+- Reduced motion respected: Reanimated animations default to `ReduceMotion.System`; RN `Modal`s use `animationType='none'` when `useReducedMotion()` is on.
 
 ## 7. Keeping the UI consistent
 - **Internal component gallery** at `app/dev/gallery.tsx` (only in development builds): every `ui/` component with all variants, light/dark toggle, font-scale preview. Cheaper than Storybook for RN and always in sync with the real app. Storybook for React Native is not worth it at this team size.

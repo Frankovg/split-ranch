@@ -4,8 +4,6 @@ The API runs as a single process (docs/00), so an in-memory limiter is enough: n
 With several processes each one would enforce the limit on its own share of traffic.
 """
 
-from __future__ import annotations
-
 import math
 import threading
 import time

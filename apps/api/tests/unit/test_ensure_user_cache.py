@@ -1,7 +1,5 @@
 """The process-local ensure_user cache stays bounded."""
 
-from __future__ import annotations
-
 import uuid
 
 import pytest

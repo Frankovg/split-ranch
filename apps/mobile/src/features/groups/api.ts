@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryKey,
   queryOptions,
   useInfiniteQuery,
@@ -17,6 +18,7 @@ import type {
   Expense,
   ExpenseCreateInput,
   ExpenseUpdateInput,
+  Group,
   Payment,
   PaymentCreateInput,
   PaymentStatus,
@@ -119,16 +121,23 @@ export function useExpensesInfinite(groupId: string | undefined, filters: Expens
   });
 }
 
-/** Total spent and totals per category / payer for the filters (insights). */
-export function useSummary(groupId: string | undefined, filters: SummaryFilters) {
-  return useGroupQuery(
-    groupId,
-    (id) => queryKeys.summary(id, { ...filters }),
-    (id) =>
+/**
+ * Total spent and totals per category / payer for the filters (insights). With
+ * `keepPrevious`, a change of filters keeps showing the last result (`isPlaceholderData`)
+ * until the new one arrives, instead of going back to the loading state.
+ */
+export function useSummary(
+  groupId: string | undefined,
+  filters: SummaryFilters,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.summary(groupId ?? '', { ...filters }),
+    queryFn: () =>
       unwrap(
         api.GET('/v1/groups/{group_id}/summary', {
           params: {
-            path: { group_id: id },
+            path: { group_id: groupId ?? '' },
             query: {
               from: filters.from,
               to: filters.to,
@@ -139,7 +148,9 @@ export function useSummary(groupId: string | undefined, filters: SummaryFilters)
           },
         }),
       ),
-  );
+    enabled: !!groupId,
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
+  });
 }
 
 /** One expense; shared by `useExpense` and `queryClient.fetchQuery` (e.g. QA-1 recovery). */
@@ -159,6 +170,20 @@ export function useExpense(groupId: string | undefined, expenseId: string | unde
   return useQuery({
     ...expenseQuery(groupId ?? '', expenseId ?? ''),
     enabled: !!groupId && !!expenseId,
+  });
+}
+
+/** Every recorded change of an expense, oldest first; idle until `enabled` (lazy card). */
+export function useExpenseRevisions(groupId: string, expenseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.expenseRevisions(groupId, expenseId),
+    queryFn: () =>
+      unwrap(
+        api.GET('/v1/groups/{group_id}/expenses/{expense_id}/revisions', {
+          params: { path: { group_id: groupId, expense_id: expenseId } },
+        }),
+      ),
+    enabled,
   });
 }
 
@@ -269,6 +294,24 @@ export function useRenameGroup(groupId: string) {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: queryKeys.group(groupId) });
       await invalidate();
+    },
+  });
+}
+
+/** The group options set by switches: one changes per request. */
+export type GroupOptions = { require_payment_confirmation?: boolean; locked?: boolean };
+
+/** Group options (any member): payments need the receiver's confirmation, group locked. */
+export function useUpdateGroupOptions(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (options: GroupOptions) =>
+      unwrap(api.PATCH('/v1/groups/{group_id}', { params: { path: { group_id: groupId } }, body: options })),
+    // The response is the updated group: shown at once, no refetch needed. The groups list
+    // holds the same group (its card shows the lock), so it gets the new copy too.
+    onSuccess: (group) => {
+      qc.setQueryData(queryKeys.group(groupId), group);
+      qc.setQueryData<Group[]>(queryKeys.groups(), (list) => list?.map((g) => (g.id === group.id ? group : g)));
     },
   });
 }

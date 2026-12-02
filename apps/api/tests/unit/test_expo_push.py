@@ -1,7 +1,5 @@
 """Expo Push client (over httpx.MockTransport) and notification texts."""
 
-from __future__ import annotations
-
 import json
 
 import httpx

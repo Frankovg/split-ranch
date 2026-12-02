@@ -3,18 +3,18 @@
     sent -> confirmed | disputed | cancelled      disputed -> confirmed | cancelled
 
 The debtor (`from`) records a payment as `sent`; the creditor (`to`) confirms or disputes
-it. A creditor recording a payment directly creates it `confirmed` (cash received). Only
-confirmed payments count in the balance. A confirmed payment is never changed: a mistake
-is fixed with a payment in the opposite direction.
+it. A creditor recording a payment directly creates it `confirmed` (cash received). A group
+with `require_payment_confirmation` off creates the debtor's payments `confirmed` too, so
+nobody has to confirm them. Only confirmed payments count in the balance. A confirmed
+payment is never changed: a mistake is fixed with a payment in the opposite direction.
+A locked group refuses every payment write (`409 group_locked`).
 """
-
-from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from split_ranch.core import clock
@@ -27,7 +27,9 @@ from split_ranch.schemas.payments import PaymentCreate, PaymentDispute, PaymentN
 from split_ranch.use_cases.common import (
     audit,
     check_version,
+    current_group,
     lock_group_for_balance_write,
+    require_unlocked,
 )
 from split_ranch.use_cases.notifications import (
     EventKind,
@@ -103,46 +105,51 @@ def record_payment(
     notifier: Notifier = _NO_NOTIFIER,
 ) -> tuple[int, PaymentRead]:
     """Returns (201, created) or (200, stored) for an identical retry of the same id."""
-    lock_group_for_balance_write(session, actor.group_id)
+    group = lock_group_for_balance_write(session, actor.group_id)
     if (replay := _replay_create(session, actor, data)) is not None:
         return replay
+    require_unlocked(group)
     if data.from_member_id == data.to_member_id:
         raise Unprocessable("A payment needs two different members", code="invalid_payment")
     if actor.member_id == data.from_member_id:
-        status = "sent"
+        # Groups that skip the receiver's confirmation take the payer's word for it.
+        status = "sent" if group.require_payment_confirmation else "confirmed"
     elif actor.member_id == data.to_member_id:
         status = "confirmed"
     else:
         raise Forbidden("Only the payer or the receiver can record a payment")
-    for member_id in (data.from_member_id, data.to_member_id):
-        member = grepo.get_member(session, actor.group_id, member_id)
-        if member is None or member.status != "active":
-            raise Unprocessable("Both members must be active in this group", code="invalid_payment")
+    # One query for both members (refreshed after the group lock).
+    active = {m.id for m in grepo.list_members(session, actor.group_id) if m.status == "active"}
+    if not {data.from_member_id, data.to_member_id} <= active:
+        raise Unprocessable("Both members must be active in this group", code="invalid_payment")
     now = clock.now()
-    payment = Payment(
-        id=data.id,
-        group_id=actor.group_id,
-        from_member_id=data.from_member_id,
-        to_member_id=data.to_member_id,
-        amount_cents=data.amount_cents,
-        status=status,
-        method=data.method,
-        note=data.note,
-        created_by_user_id=actor.user_id,
-        confirmed_at=now if status == "confirmed" else None,
-        confirmed_by_user_id=actor.user_id if status == "confirmed" else None,
-        version=1,
-    )
-    try:
-        with session.begin_nested():
-            session.add(payment)
-            session.flush()
-    except IntegrityError as exc:
+    # ON CONFLICT DO NOTHING instead of a SAVEPOINT around the INSERT: same outcome when a
+    # concurrent retry won (or the id is taken in another group), two round trips fewer.
+    payment = session.scalars(
+        insert(Payment)
+        .values(
+            id=data.id,
+            group_id=actor.group_id,
+            from_member_id=data.from_member_id,
+            to_member_id=data.to_member_id,
+            amount_cents=data.amount_cents,
+            status=status,
+            method=data.method,
+            note=data.note,
+            created_by_user_id=actor.user_id,
+            confirmed_at=now if status == "confirmed" else None,
+            confirmed_by_user_id=actor.user_id if status == "confirmed" else None,
+            version=1,
+        )
+        .on_conflict_do_nothing(index_elements=[Payment.id])
+        .returning(Payment)
+    ).first()
+    if payment is None:
         # A concurrent retry with the same id committed first: answer as a retry does.
         if (replay := _replay_create(session, actor, data)) is not None:
             return replay
         # The id exists in another group: same answer, without saying where.
-        raise Conflict("A payment with this id already exists", code="id_conflict") from exc
+        raise Conflict("A payment with this id already exists", code="id_conflict")
     audit(
         session,
         group_id=actor.group_id,
@@ -153,9 +160,12 @@ def record_payment(
         diff=_snapshot(payment),
     )
     session.commit()
-    # Sent: the receiver should confirm it. Recorded as received (cash): tell the payer.
+    # Sent: the receiver should confirm it. Paid with no confirmation needed: tell the
+    # receiver. Recorded as received (cash): tell the payer.
     if status == "sent":
         notifier.notify(_event("payment_sent", actor, payment, "to"))
+    elif actor.member_id == payment.from_member_id:
+        notifier.notify(_event("payment_received", actor, payment, "to"))
     else:
         notifier.notify(_event("payment_recorded", actor, payment, "from"))
     return 201, PaymentRead.model_validate(payment)
@@ -172,6 +182,8 @@ def transition_payment(
     notifier: Notifier = _NO_NOTIFIER,
 ) -> PaymentRead:
     who, allowed_from, target = _TRANSITIONS[action]
+    # The group was loaded with the membership check: no extra query.
+    require_unlocked(current_group(session, actor))
     payment = prepo.get_payment(session, actor.group_id, payment_id, for_update=True)
     if payment is None:
         raise NotFound("Payment not found")

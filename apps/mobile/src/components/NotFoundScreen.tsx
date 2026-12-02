@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { SearchX } from 'lucide-react-native';
+import SearchX from 'lucide-react-native/icons/search-x';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/EmptyState';
 import { Screen } from '@/components/Screen';

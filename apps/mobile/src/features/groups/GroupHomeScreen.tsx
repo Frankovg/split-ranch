@@ -1,5 +1,6 @@
 import { router, Stack } from 'expo-router';
-import { ArrowLeftRight, ReceiptText } from 'lucide-react-native';
+import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
@@ -7,20 +8,29 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { Collapsible, CollapsibleChevron } from '@/components/Collapsible';
 import { EmptyState } from '@/components/EmptyState';
-import { Fab, FAB_CLEARANCE } from '@/components/Fab';
+import { Fab, FAB_CLEARANCE, FabSkeleton } from '@/components/Fab';
 import { MoneyText } from '@/components/MoneyText';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { useBalance, useCategories, useExpensesInfinite, useGroup, useSummary } from './api';
 import { categoriesById } from './categories';
-import { activeMembers, ErrorScreen, ExpenseRow, LoadingScreen, memberName } from './components';
+import {
+  activeMembers,
+  ErrorScreen,
+  ExpenseRow,
+  ExpenseRowSkeleton,
+  memberName,
+  LockedNotice,
+} from './components';
 import { dayHeader, groupByDay } from './dates';
 import { GroupHeaderActions } from './GroupHeaderActions';
 import { useGroupId } from './route';
@@ -50,7 +60,8 @@ export function GroupHomeScreen() {
     summary.refetch,
   );
 
-  if (group.isPending || balance.isPending || expenses.isPending) return <LoadingScreen />;
+  if (group.isPending || balance.isPending || expenses.isPending)
+    return <GroupHomeSkeleton groupId={groupId} />;
   if (group.isLoadingError || balance.isLoadingError || expenses.isLoadingError) {
     return (
       <ErrorScreen
@@ -76,7 +87,12 @@ export function GroupHomeScreen() {
   return (
     <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
       <Stack.Screen
-        options={{ title: g.name, headerRight: () => <GroupHeaderActions groupId={g.id} /> }}
+        // headerTitle too: the loading state set it to a placeholder and options are merged.
+        options={{
+          title: g.name,
+          headerTitle: g.name,
+          headerRight: () => <GroupHeaderActions groupId={g.id} />,
+        }}
       />
       <ScreenBackground />
       {/* Unpadded wrapper: the absolute FAB ignores the SafeAreaView's bottom padding,
@@ -99,6 +115,7 @@ export function GroupHomeScreen() {
           ListHeaderComponent={
             <View className='gap-4 pb-2'>
               <OfflineNotice />
+              {g.locked ? <LockedNotice t={t} /> : null}
               <BalanceCard group={g} balance={balance.data} />
               <ExpenseTotals
                 mine={
@@ -141,12 +158,69 @@ export function GroupHomeScreen() {
             />
           )}
         />
-        <Fab
-          label={t('expenses.add')}
-          onPress={() =>
-            router.navigate({ pathname: '/group/[groupId]/expense/new', params: { groupId: g.id } })
-          }
-        />
+        {/* A locked group takes no new expenses. */}
+        {g.locked ? null : (
+          <Fab
+            label={t('expenses.add')}
+            onPress={() =>
+              router.navigate({ pathname: '/group/[groupId]/expense/new', params: { groupId: g.id } })
+            }
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** Expense rows shown while the group loads. */
+const SKELETON_EXPENSES = 4;
+
+/**
+ * Loading state with the loaded screen's layout: header with a pulsing title and the
+ * actions disabled, the folded balance card, the totals, a day of expenses and the "+".
+ */
+function GroupHomeSkeleton({ groupId }: { groupId: string }) {
+  return (
+    <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <Stack.Screen
+        options={{
+          headerTitle: () => <Skeleton className='h-6 w-40' />,
+          headerRight: () => <GroupHeaderActions groupId={groupId} disabled />,
+        }}
+      />
+      <ScreenBackground />
+      <View className='flex-1'>
+        <View className='px-4 pt-4'>
+          <View className='gap-4 pb-2'>
+            <OfflineNotice />
+            <Card className='flex-row items-start gap-3 px-4 pt-4 pb-3'>
+              <View className='flex-1 gap-2'>
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-9 w-40' />
+                <Skeleton className='h-4 w-32' />
+              </View>
+              <CollapsibleChevron expanded={false} />
+            </Card>
+            <View className='flex-row items-end justify-between gap-3'>
+              <View className='flex-1 gap-1.5'>
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-6 w-20' />
+              </View>
+              <View className='flex-1 items-end gap-1.5'>
+                <Skeleton className='h-4 w-24' />
+                <Skeleton className='h-6 w-20' />
+              </View>
+            </View>
+          </View>
+          <Skeleton className='mt-4 mb-1 h-4 w-28' />
+          {Array.from({ length: SKELETON_EXPENSES }, (_, i) => (
+            <View key={i}>
+              {i > 0 ? <Separator /> : null}
+              <ExpenseRowSkeleton />
+            </View>
+          ))}
+        </View>
+        <FabSkeleton />
       </View>
     </SafeAreaView>
   );
@@ -215,7 +289,15 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
             size='3xl'
             tone={myNet > 0 ? 'positive' : myNet < 0 ? 'negative' : 'default'}
           />
-          <Text className='text-muted-foreground'>
+          <Text
+            className='text-muted-foreground'
+            accessibilityLabel={
+              myNet > 0
+                ? t('money.youAreOwed', { amount: spokenMoney(myNet, t) })
+                : myNet < 0
+                  ? t('money.youOwe', { amount: spokenMoney(-myNet, t) })
+                  : t('money.settled')
+            }>
             {myNet > 0
               ? t('money.youAreOwed', { amount: displayMoney(myNet, locale) })
               : myNet < 0
@@ -225,7 +307,9 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
           {/* Visible folded too: the balance counts only confirmed payments while Settle up
               already discounts sent ones, so without this line the two seem to disagree. */}
           {pending > 0 ? (
-            <Text className='text-sm text-muted-foreground'>
+            <Text
+              className='text-sm text-muted-foreground'
+              accessibilityLabel={t('home.pendingFolded', { amount: spokenMoney(pending, t) })}>
               {t('home.pendingFolded', { amount: displayMoney(pending, locale) })}
             </Text>
           ) : null}
@@ -235,7 +319,14 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
       <Collapsible expanded={expanded}>
         <CardContent className='gap-1 px-4 pb-3'>
           {mySuggestions.map((s) => (
-            <Text key={`${s.from_member_id}-${s.to_member_id}`} className='text-sm'>
+            <Text
+              key={`${s.from_member_id}-${s.to_member_id}`}
+              className='text-sm'
+              accessibilityLabel={t('settle.suggestionSpoken', {
+                from: memberName(group, s.from_member_id, t),
+                to: memberName(group, s.to_member_id, t),
+                amount: spokenMoney(s.amount_cents, t),
+              })}>
               {t('settle.suggestion', {
                 from: memberName(group, s.from_member_id, t),
                 to: memberName(group, s.to_member_id, t),

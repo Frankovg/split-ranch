@@ -57,6 +57,10 @@ class GroupCreate(StrictModel):
 class GroupUpdate(StrictModel):
     name: NonBlank | None = Field(default=None, max_length=80)
     timezone: str | None = Field(default=None, max_length=64)
+    # False: payments the debtor records count at once, without the receiver confirming.
+    require_payment_confirmation: bool | None = None
+    # True: nobody can add, edit or delete expenses or record or answer payments.
+    locked: bool | None = None
 
 
 class MemberRead(ReadModel):
@@ -76,6 +80,8 @@ class GroupRead(ReadModel):
     id: Id
     name: str
     timezone: str
+    require_payment_confirmation: bool
+    locked: bool
     created_at: datetime
     members: list[MemberRead]
     my_member_id: Id

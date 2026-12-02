@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Calculator, LogIn, Palette, ShieldCheck } from 'lucide-react-native';
+import Calculator from 'lucide-react-native/icons/calculator';
+import LogIn from 'lucide-react-native/icons/log-in';
+import Palette from 'lucide-react-native/icons/palette';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

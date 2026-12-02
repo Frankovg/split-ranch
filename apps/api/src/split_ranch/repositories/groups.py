@@ -1,4 +1,9 @@
-"""Group-scoped queries: every function takes `group_id`."""
+"""Group-scoped queries: every function takes `group_id`.
+
+Locking reads use `populate_existing`: a row already in the session (the group and the
+caller's membership are loaded by the auth dependency) would otherwise keep the values it
+had before the lock was granted.
+"""
 
 from collections.abc import Sequence
 from uuid import UUID
@@ -8,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from split_ranch.models import Category, CategoryPreset, Group, GroupMember, User
 
+REFRESH = {"populate_existing": True}
+
 
 def get_group(
     session: Session, group_id: UUID, *, for_update: bool = False, for_share: bool = False
@@ -16,9 +23,9 @@ def get_group(
     `for_share` locks it shared (balance writes), so the two serialise with each other."""
     stmt = select(Group).where(Group.id == group_id, Group.deleted_at.is_(None))
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(**REFRESH)
     elif for_share:
-        stmt = stmt.with_for_update(read=True)
+        stmt = stmt.with_for_update(read=True).execution_options(**REFRESH)
     return session.scalars(stmt).first()
 
 
@@ -34,12 +41,33 @@ def get_membership(session: Session, group_id: UUID, user_id: UUID) -> GroupMemb
     ).first()
 
 
+def get_membership_with_group(
+    session: Session, group_id: UUID, user_id: UUID
+) -> tuple[GroupMember, Group] | None:
+    """`get_membership` plus the live group, in the same query."""
+    row = session.execute(
+        select(GroupMember, Group)
+        .join(Group, Group.id == GroupMember.group_id)
+        .where(
+            GroupMember.group_id == group_id,
+            GroupMember.user_id == user_id,
+            Group.deleted_at.is_(None),
+        )
+    ).first()
+    return (row[0], row[1]) if row is not None else None
+
+
 def list_members(session: Session, group_id: UUID) -> Sequence[GroupMember]:
-    """All members (any status) in canonical order: sort_key ASC, id ASC."""
+    """All members (any status) in canonical order: sort_key ASC, id ASC.
+
+    Refreshed: callers derive who is active from `status`, which must not be the value
+    loaded earlier in the request (before a lock was waited for).
+    """
     return session.scalars(
         select(GroupMember)
         .where(GroupMember.group_id == group_id)
         .order_by(GroupMember.sort_key, GroupMember.id)
+        .execution_options(**REFRESH)
     ).all()
 
 
@@ -76,7 +104,7 @@ def get_member(
 ) -> GroupMember | None:
     stmt = select(GroupMember).where(GroupMember.group_id == group_id, GroupMember.id == member_id)
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(**REFRESH)
     return session.scalars(stmt).first()
 
 
@@ -140,7 +168,7 @@ def get_group_by_invite_code(
 ) -> Group | None:
     stmt = select(Group).where(Group.invite_code == code, Group.deleted_at.is_(None))
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(**REFRESH)
     return session.scalars(stmt).first()
 
 

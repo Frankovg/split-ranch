@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, ChartPie, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
+import ChartPie from 'lucide-react-native/icons/chart-pie';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
@@ -10,11 +13,13 @@ import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
+import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
@@ -22,7 +27,7 @@ import { useAppColorScheme } from '@/theme/ThemeSync';
 import { type ColorScheme, tokenColor } from '@/theme/tokens';
 import { useCategories, useGroup, useSummary } from './api';
 import { categoryLabels } from './categories';
-import { ErrorScreen, LoadingScreen } from './components';
+import { ErrorScreen } from './components';
 import { monthLabel, monthRange, yearRange } from './dates';
 import { buildPie, percentOf, type PieModel, type Slice } from './insights';
 import { useGroupId } from './route';
@@ -67,14 +72,20 @@ export function InsightsScreen() {
       : period === 'year'
         ? yearRange(timeZone, yearOffset)
         : {};
-  const summary = useSummary(group.data ? groupId : undefined, { ...range, mine: scope === 'me' });
+  // Changing the period or scope keeps the last chart (dimmed) until the new one arrives,
+  // instead of flashing the skeleton.
+  const summary = useSummary(
+    group.data ? groupId : undefined,
+    { ...range, mine: scope === 'me' },
+    { keepPrevious: true },
+  );
   useRefreshOnFocus(groupId);
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(
     summary.refetch,
     categories.refetch,
   );
 
-  if (group.isPending) return <LoadingScreen />;
+  if (group.isPending) return <InsightsSkeleton />;
   if (group.isLoadingError) return <ErrorScreen t={t} onRetry={() => void group.refetch()} />;
 
   const locale = currentMoneyLocale();
@@ -139,31 +150,117 @@ export function InsightsScreen() {
           ) : null}
         </View>
 
-        {summary.isPending ? (
-          <Card className='h-48 opacity-60' />
-        ) : summary.isLoadingError ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title={t('common.error')}
-            action={{ label: t('common.retry'), onPress: () => void summary.refetch() }}
-          />
-        ) : summary.data.total_cents <= 0 ? (
-          <EmptyState
-            icon={ChartPie}
-            title={t(scope === 'me' ? 'insights.emptyMine' : 'insights.empty')}
-          />
-        ) : (
-          <CategoryBreakdown
-            // A new period or scope starts with no slice selected.
-            key={`${period}|${range.from ?? ''}|${scope}`}
-            summary={summary.data}
-            categoryNames={categoryLabels(categories.data, t)}
-            stableOrder={[...(categories.data ?? []).map((c) => c.id), 'none']}
-            locale={locale}
-          />
-        )}
+        <View
+          className={cn('gap-4', summary.isPlaceholderData && 'opacity-50')}
+          aria-busy={summary.isPlaceholderData}
+        >
+          {summary.isPending ? (
+            <BreakdownSkeleton />
+          ) : summary.isLoadingError ? (
+            <EmptyState
+              icon={AlertTriangle}
+              title={t('common.error')}
+              action={{ label: t('common.retry'), onPress: () => void summary.refetch() }}
+            />
+          ) : summary.data.total_cents <= 0 ? (
+            <EmptyState
+              icon={ChartPie}
+              title={t(scope === 'me' ? 'insights.emptyMine' : 'insights.empty')}
+            />
+          ) : (
+            <CategoryBreakdown
+              // A new period or scope starts with no slice selected.
+              key={`${period}|${range.from ?? ''}|${scope}`}
+              summary={summary.data}
+              categoryNames={categoryLabels(categories.data, t)}
+              stableOrder={[...(categories.data ?? []).map((c) => c.id), 'none']}
+              locale={locale}
+            />
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Legend and list rows shown while the summary loads. */
+const SKELETON_ROWS = 4;
+
+/** Whole screen while the group loads: the filters (month view by default) and the result. */
+function InsightsSkeleton() {
+  return (
+    <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <ScreenBackground />
+      <ScrollView contentContainerClassName='gap-4 px-4 py-4'>
+        <OfflineNotice />
+        <View className='gap-3'>
+          <Skeleton className='h-11 w-full' />
+          <Skeleton className='h-12 w-full' />
+          <View className='h-12 flex-row items-center justify-between'>
+            <Skeleton className='size-8 rounded-full' />
+            <Skeleton className='h-5 w-36' />
+            <Skeleton className='size-8 rounded-full' />
+          </View>
+        </View>
+        <BreakdownSkeleton />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/**
+ * CategoryBreakdown while the summary loads: the chart card (donut ring and legend) and the
+ * ranked list card with its real heading.
+ */
+function BreakdownSkeleton() {
+  const { t } = useTranslation();
+  const ring = PIE_RADIUS * 2;
+  const hole = PIE_INNER_RADIUS * 2;
+  return (
+    <>
+      <Card className='py-4'>
+        <CardContent className='flex-row items-center gap-4 px-4'>
+          <Skeleton
+            className='items-center justify-center rounded-full'
+            style={{ width: ring, height: ring }}
+          >
+            <View className='rounded-full bg-card' style={{ width: hole, height: hole }} />
+          </Skeleton>
+          <View className='flex-1'>
+            {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+              <View
+                key={i}
+                className='flex-row items-center gap-2 px-1'
+                style={{ height: LEGEND_ROW_HEIGHT }}
+              >
+                <Skeleton className='h-3 w-3 rounded-sm' />
+                <Skeleton className='h-3 flex-1' />
+                <Skeleton className='h-3 w-6' />
+              </View>
+            ))}
+          </View>
+        </CardContent>
+      </Card>
+      <Card className='py-4'>
+        <CardContent className='gap-3 px-4'>
+          <View className='flex-row items-baseline justify-between gap-3'>
+            <Text className='font-semibold' role='heading'>
+              {t('insights.byCategory')}
+            </Text>
+            <Skeleton className='h-4 w-16' />
+          </View>
+          <View className='gap-1'>
+            {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+              <View key={i} className='min-h-10 flex-row items-center gap-3'>
+                <Skeleton className='h-3 w-3 rounded-sm' />
+                <Skeleton className='h-4 flex-1' />
+                <Skeleton className='h-4 w-16' />
+              </View>
+            ))}
+          </View>
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
@@ -264,7 +361,7 @@ function CategoryBreakdown({
                 <View
                   key={row.key}
                   accessible
-                  accessibilityLabel={`${row.label}: ${value}`}
+                  accessibilityLabel={`${row.label}: ${spokenMoney(row.cents, t)}`}
                   className='min-h-10 flex-row items-center gap-3'
                 >
                   <Swatch color={tokenColor(scheme, row.color)} />
@@ -303,7 +400,7 @@ function Donut({
   return (
     <View
       accessible
-      accessibilityLabel={`${t('insights.total')}: ${displayMoney(pie.totalCents, locale)}`}
+      accessibilityLabel={`${t('insights.total')}: ${spokenMoney(pie.totalCents, t)}`}
       importantForAccessibility='yes'
     >
       <PieChart

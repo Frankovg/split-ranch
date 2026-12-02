@@ -47,12 +47,16 @@ export class OfflineError extends Error {
  *   so retrying later works and signing in again would not help.
  */
 export function errorMessage(
-  t: (key: 'common.needsConnection' | 'common.serviceUnavailable') => string,
+  t: (key: 'common.needsConnection' | 'common.serviceUnavailable' | 'common.groupLocked') => string,
   error: unknown,
   fallback: string,
 ): string {
   if (error instanceof OfflineError) return t('common.needsConnection');
-  return apiErrorCode(error) === 'auth_unavailable' ? t('common.serviceUnavailable') : fallback;
+  const code = apiErrorCode(error);
+  if (code === 'auth_unavailable') return t('common.serviceUnavailable');
+  // Another member locked the group after this screen loaded.
+  if (code === 'group_locked') return t('common.groupLocked');
+  return fallback;
 }
 
 export class ApiNotConfiguredError extends Error {

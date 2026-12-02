@@ -1,7 +1,5 @@
 """Database-level guarantees: share-sum trigger, composite tenant FKs, append-only history."""
 
-from __future__ import annotations
-
 from collections.abc import Callable
 from datetime import UTC, datetime
 

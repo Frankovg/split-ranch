@@ -6,18 +6,21 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./zod": "./src/zod/zod.gen.ts"
   },
   "scripts": {
-    "generate": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false",
-    "check": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false --check",
+    "generate": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false && openapi-ts",
+    "check": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false --check && openapi-ts && git diff --exit-code -- src/zod",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
   "dependencies": {
-    "openapi-fetch": "^0.17.0"
+    "openapi-fetch": "^0.17.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "openapi-typescript": "^7.13.0",
     "typescript": "~6.0.3"
   }

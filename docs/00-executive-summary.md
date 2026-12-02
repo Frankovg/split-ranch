@@ -22,10 +22,10 @@ A second, independent tool — **Quick splits** — solves the dinner/trip case:
 - **Quick splits** (modes 1 and 2), computed locally, shareable as text.
 
 ### Post-MVP (ordered in [10-roadmap.md](10-roadmap.md))
-Full offline sync. Push notifications and the multi-group UI, first planned here, are already built.
+Nothing pending: push notifications and the multi-group UI, first planned here, are already built.
 
 ### Out of scope
-Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), recurring expenses, hiding `personal` expenses from other members, category budgets with alerts, the Quick-split result as an image, comments/reactions and an approval flow on expenses, a home-screen widget or "Nuevo gasto" app shortcut, and CSV/PDF export or charts beyond the Insights screen (all dropped 2026-11-26; a later export goes through Google Sheets), multi-currency (only the `currency` column exists, always `EUR`), iOS (architecture keeps the door open), AI features (architecture only — see [07](07-future-ai.md)).
+Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), recurring expenses, hiding `personal` expenses from other members, category budgets with alerts, the Quick-split result as an image, comments/reactions and an approval flow on expenses (only payments keep an optional note and an optional confirmation), a home-screen widget or "Nuevo gasto" app shortcut, and CSV/PDF export or charts beyond the Insights screen (all dropped 2026-11-26; a later export goes through Google Sheets), multi-currency (only the `currency` column exists, always `EUR`), full offline sync (offline is read-only), iOS (Android only), AI features (architecture only — see [07](07-future-ai.md)).
 
 ## Key decisions
 
@@ -43,7 +43,7 @@ Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), r
 | Background jobs | **None**: everything happens inside the request | Nothing the app does needs work outside a request. A feature that does (Sheets sync, push) first uses a FastAPI background task |
 | Auth | **Supabase Auth**: native Google ID token (Credential Manager on Android) → `supabase.auth.signInWithIdToken` → Supabase session (access + refresh handled by `supabase-js`). FastAPI verifies the Supabase JWT locally against the project JWKS (asymmetric keys) | No token issuing/rotation code of our own; Apple sign-in later is configuration. Legacy Google Sign-In on Android is deprecated, so a Credential Manager library is still needed |
 | Sheets | Google Sheets API with a service account **editing a spreadsheet owned by the group admin**, who shares it with the service account; export design pending (it was built around closed periods; a monthly export replaces it) | Service accounts have no Drive storage of their own, but they can edit a file a person owns; free, no Workspace |
-| Push | Expo Push Service (FCM v1 credentials via EAS) | Simple, free, iOS-ready |
+| Push | Expo Push Service (FCM v1 credentials via EAS) | Simple, free |
 | Hosting | **Free tiers only (€0/month)**: **Supabase Free** (Postgres + Auth, Frankfurt) + one **Render Free** web service in Frankfurt running FastAPI (Supabase cannot run a Python service) | One group of two people; no staging environment. Trade-offs (cold starts, project pausing, no managed backups) are covered in `infra/README.md` |
 | CI/CD | GitHub Actions + EAS Build/Update; Render auto-deploy from `main` when CI passes, with Alembic migrations in the build; weekly encrypted DB dump in GitHub Actions | Low ops, no cost |
 | Observability | Sentry (mobile + API, EU data region), structured JSON logs (structlog) | Fast feedback with little setup |
