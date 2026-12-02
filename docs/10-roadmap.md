@@ -82,7 +82,7 @@ Depends only on P1 (+ P0 UI). Can ship before or in parallel with P3–P5.
 | T-4.6 Expense list (FlashList, filters, cursor pagination) + detail + history | 1 000 expenses scroll smoothly on a mid-range device |
 | T-4.7 Live balance endpoint + home card | Σ nets = 0; matches the group example |
 | T-4.8 Personal expenses (split type) | Excluded from balance and totals |
-| T-4.9 Offline create queue (MVP offline) | Airplane mode → create → reconnect → exactly one expense |
+| ~~T-4.9 Offline create queue~~ | **Dropped 2026-11-30**: the app is read-only offline and writes are refused, never queued ([05](05-mobile-app.md#offline)) |
 
 ## P5 — Groups without periods, balance and payments (replaces "Period close, settlement")
 
@@ -134,11 +134,11 @@ Decided 2026-11-16; design and review in [egm/design_draft.md](egm/design_draft.
 | 6 | ~~Budgets per category + alerts~~ | — | — | **Dropped 2026-11-26**: not going to be built |
 | 7 | ~~Charts, month-over-month, CSV/PDF export~~ | — | — | **Dropped 2026-11-26**: the Insights screen stays as it is; a later export goes through Google Sheets ([06](06-google-sheets.md)) |
 | 8 | ~~Quick-split result as image~~ | — | — | **Dropped 2026-11-26**: the result is shared as text only |
-| 9 | ~~Comments/reactions + optional approval flow~~ | — | — | **Dropped 2026-11-26**: not going to be built |
-| 10 | **Full offline sync** | Medium | L (3 w) | Outbox, change feed, conflict UI |
+| 9 | ~~Comments/reactions + optional approval flow~~ | — | — | **Dropped 2026-11-26**: no comments or reactions and no approval of expenses. What exists instead: the optional `note` when recording a payment and the group option "Confirm when receiving a payment" (`require_payment_confirmation`, 2026-12-01) |
+| 10 | ~~Full offline sync~~ | — | — | **Dropped**: offline stays read-only, nothing is queued |
 | 11 | ~~Home-screen widget / quick add~~ | — | — | **Dropped 2026-11-26**: no widget and no "Nuevo gasto" app shortcut |
 | 12 | **AI phase** | High (differentiator) | L | See [07](07-future-ai.md); after push |
-| — | iOS | — | M | Sign in with Apple, APNs via Expo, store review |
+| — | ~~iOS~~ | — | — | **Dropped**: Android only |
 
 ## Dependencies summary
 P1 → P2, P3 · P3 → P4 → P5 → P6 → P7 · Push (done) → reminders.

@@ -140,7 +140,7 @@ Entirely on device: the screen state is fed to `@split-ranch/domain` (`allocate`
 | Deployment unit | Modular monolith | Microservices (overkill), serverless functions (cold starts, harder transactions) |
 | Background jobs | None until a feature needs one; then a FastAPI background task first | A job queue (Postgres-backed or Celery + Redis): a second process to run for no current need |
 | API style | REST + OpenAPI; TS client generated from OpenAPI | GraphQL (no need), tRPC (backend is Python) |
-| Sync engine for offline | TanStack Query persistence + mutation queue (post-MVP: full offline) | PowerSync / WatermelonDB (powerful but heavy for the scope) |
+| Sync engine for offline | TanStack Query persistence, read-only offline, writes refused (no queue) | PowerSync / WatermelonDB / a mutation outbox (powerful but heavy for the scope) |
 | Auth | Supabase Auth (Google provider via native ID token); FastAPI verifies the JWT | Own JWT issuing + refresh rotation (more code and security surface); Firebase Auth (extra vendor, not where the data lives) |
 | Database | Supabase Postgres, private `app` schema, accessed only by FastAPI | Render Postgres (one more provider once Auth is on Supabase); Supabase Data API + RLS directly from the app (business rules would leak into SQL policies and bypass the use-case layer) |
 | Multi-tenancy | Application-level scoping (`group_id` in every query, enforced in repositories) | Postgres RLS (good later as defence in depth), DB per tenant |
@@ -163,9 +163,3 @@ Entirely on device: the screen state is fed to `@split-ranch/domain` (`allocate`
 - **Secrets**: Render environment group (DB URLs, Supabase project URL, Supabase secret/service-role key reserved for the future `delete_account`); EAS environment variables for build-time values; never in the repo. Only the Supabase **publishable (anon) key** and project URL ship in the app. Local: `.env` files ignored by git, `.env.example` committed.
 - **Observability**: structlog JSON logs with `request_id`, `user_id` (hashed), `group_id`; Sentry for API and mobile (EU region); Render metrics; Supabase dashboard (DB load, auth logs); health endpoints `/healthz` (liveness) and `/readyz` (DB check).
 - **Migrations**: Alembic owns the `app` schema only (`include_schemas` filter ignores `auth`, `storage`, etc.); `alembic upgrade head` runs at the end of the Render build command (pre-deploy is paid-only) using the session-mode URL. Supabase's own migration tool is not used.
-
-## Keeping the door open for iOS
-- No Android-only APIs in shared code; platform code isolated under `src/platform/`.
-- Auth abstraction `signInWithGoogle()` so Sign in with Apple can be added (App Store requires it when offering third-party login).
-- Expo Push already handles APNs.
-- Payment-button app list is per platform.

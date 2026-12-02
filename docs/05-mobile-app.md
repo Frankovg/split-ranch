@@ -93,7 +93,7 @@ Why RHF + Zod: uncontrolled inputs keep re-renders low on mid-range Android phon
 - **Library (decided 2026-11-12):** `react-native-nitro-google-signin` (MIT, Credential Manager on Android, built on Nitro Modules, which the app already uses for MMKV). The free API of `@react-native-google-signin/google-signin` still wraps the legacy SDK and cannot embed a nonce; its Credential Manager API (Universal Sign-In) is paid and remains the fallback. The library is wrapped in `src/features/auth/google.ts` (`signInWithGoogle(): Promise<void>`) so it can be swapped.
 - Flow inside that function: generate a random nonce → `GoogleOneTapSignIn.configure({ webClientId, nonce: sha256(rawNonce) })` on **every** attempt (the library only takes the nonce in `configure()` and otherwise uses an internal one it never returns) → `signIn` → `createAccount` → `presentExplicitSignIn` → check that the ID token's `nonce` claim equals the hash → `supabase.auth.signInWithIdToken({ provider: 'google', token: idToken, nonce: rawNonce })`. Supabase verifies the Google token and the nonce (its Google provider is configured with our **web client ID**; the Android client ID is registered in Google Cloud with the app's SHA-1 fingerprints for each EAS keystore).
 - The nonce is mandatory on the client: Supabase accepts a token without a nonce when the request has none, so the app never sends one. Sign-in attempts are serialized, because `configure()` is global native state.
-- No config plugin on Android (autolinking + runtime `webClientId`). The library's Expo plugin only adds the iOS URL scheme and requires `iosUrlScheme`; add it when iOS is built.
+- No config plugin on Android (autolinking + runtime `webClientId`).
 - Fallback without a native library: `supabase.auth.signInWithOAuth` + `expo-web-browser` + deep-link redirect (works, but shows a browser tab; kept only as a plan B).
 - Sign-out: `supabase.auth.signOut()` (+ the Google library's `signOut` so the account picker shows again).
 
@@ -116,12 +116,7 @@ Why RHF + Zod: uncontrolled inputs keep re-renders low on mid-range Android phon
 - **No deferred writes:** mutations run with `networkMode: 'always'` (they fail at once, never pause), and the persister saves queries only (`shouldDehydrateMutation: () => false`), so no write is ever kept to be sent on reconnect or after a restart (`src/lib/query/no-offline-writes.test.ts`). Sentry follows the same rule: its native SDK is off (`enableNative: false`), so reports go out through the JS fetch transport at once or are dropped, never stored to be sent later; the release keeps the native format (`<applicationId>@<version>+<build>`, from `expo-application`). Trade-off: native (Java/NDK) crashes are not reported, only JS errors. The only exception is the Supabase session refresh, which is not app data and keeps the user signed in.
 - Quick splits are fully offline by design and never leave the phone (no sync).
 
-**Post-MVP (full offline), strategy:**
-- Outbox of mutations (create/update/delete) with `base_version`.
-- On replay: server applies optimistic locking. `412` → the app fetches the current version and shows a merge sheet (field-level: theirs vs mine; amount/split conflicts must be chosen explicitly). Deletes win over edits from the other side only with confirmation.
-- State-dependent failures (`409 member_left`, `412`) → the app reloads the expense and shows the latest version.
-- Delta pull: `GET /groups/{gid}/changes?since=<cursor>` returning changed/deleted ids per entity (uses `updated_at` + monotonic `change_seq`).
-- Rejected alternatives: CRDTs / PowerSync / WatermelonDB — powerful but disproportionate for small groups where conflicts are rare and must be resolved by humans anyway (money).
+- Full offline sync (outbox, conflict sheet, change feed) is **not planned**; CRDTs / PowerSync / WatermelonDB were rejected as disproportionate for small groups.
 
 ## Deep links
 - Scheme `splitranch://` and Android App Links on `https://<domain>/join/{code}` and `/q/{token}` (assetlinks.json served by the API host).
