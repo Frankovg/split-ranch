@@ -863,6 +863,53 @@ export interface components {
             can_edit: boolean;
         };
         /**
+         * ExpenseSnapshotRead
+         * @description Expense state stored in a revision (`use_cases.expenses.snapshot_json`).
+         *
+         *     Unknown keys are ignored, so older snapshots with since-removed fields still validate.
+         */
+        ExpenseSnapshotRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Description */
+            description: string;
+            /** Notes */
+            notes: string | null;
+            /** Category Id */
+            category_id: string | null;
+            /**
+             * Payer Member Id
+             * Format: uuid
+             */
+            payer_member_id: string;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Split Type */
+            split_type: string;
+            /** Split Origin */
+            split_origin: string;
+            /** Participant Mode */
+            participant_mode: string;
+            /** Rule Fallback */
+            rule_fallback: boolean;
+            /** Source */
+            source: string;
+            /** Deleted At */
+            deleted_at: string | null;
+            /** Version */
+            version: number;
+            /** Shares */
+            shares: components["schemas"]["ShareRead"][];
+        };
+        /**
          * ExpenseUpdate
          * @description Only the fields sent change. Sending `split` or `participants` re-splits the expense
          *     with today's rules and members; any other edit keeps its participants and inputs.
@@ -1281,20 +1328,17 @@ export interface components {
             id: string;
             /** Version */
             version: number;
-            /** Action */
-            action: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "create" | "update" | "delete";
             /** Actor User Id */
             actor_user_id: string | null;
             /** Reason */
             reason: string | null;
-            /** Before */
-            before: {
-                [key: string]: unknown;
-            } | null;
-            /** After */
-            after: {
-                [key: string]: unknown;
-            } | null;
+            before: components["schemas"]["ExpenseSnapshotRead"] | null;
+            after: components["schemas"]["ExpenseSnapshotRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -1435,6 +1479,7 @@ export type ExpenseCreate = components['schemas']['ExpenseCreate'];
 export type ExpenseDeleteIn = components['schemas']['ExpenseDeleteIn'];
 export type ExpensePreviewIn = components['schemas']['ExpensePreviewIn'];
 export type ExpenseRead = components['schemas']['ExpenseRead'];
+export type ExpenseSnapshotRead = components['schemas']['ExpenseSnapshotRead'];
 export type ExpenseUpdate = components['schemas']['ExpenseUpdate'];
 export type GroupBalanceRead = components['schemas']['GroupBalanceRead'];
 export type GroupCreate = components['schemas']['GroupCreate'];

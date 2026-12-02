@@ -173,6 +173,20 @@ export function useExpense(groupId: string | undefined, expenseId: string | unde
   });
 }
 
+/** Every recorded change of an expense, oldest first; idle until `enabled` (lazy card). */
+export function useExpenseRevisions(groupId: string, expenseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.expenseRevisions(groupId, expenseId),
+    queryFn: () =>
+      unwrap(
+        api.GET('/v1/groups/{group_id}/expenses/{expense_id}/revisions', {
+          params: { path: { group_id: groupId, expense_id: expenseId } },
+        }),
+      ),
+    enabled,
+  });
+}
+
 /** Payments still waiting for the receiver: sent, or disputed and not yet resolved. */
 export const OPEN_PAYMENT_STATUSES = ['sent', 'disputed'] as const satisfies readonly PaymentStatus[];
 /** The history below the open payments; cancelled ones are not shown. */

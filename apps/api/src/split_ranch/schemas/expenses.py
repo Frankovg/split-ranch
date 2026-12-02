@@ -1,7 +1,7 @@
 """Expenses, revisions and the spending summary."""
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import Field
 
@@ -92,14 +92,41 @@ class SplitPreviewRead(ReadModel):
     shares: list[ShareRead]
 
 
+class ExpenseSnapshotRead(ReadModel):
+    """Expense state stored in a revision (`use_cases.expenses.snapshot_json`).
+
+    Unknown keys are ignored, so older snapshots with since-removed fields still validate.
+    """
+
+    id: Id
+    amount_cents: int
+    description: str
+    notes: str | None = None
+    category_id: Id | None = None
+    payer_member_id: Id
+    expense_date: date
+    split_type: str
+    split_origin: str
+    participant_mode: str
+    rule_fallback: bool
+    source: str
+    deleted_at: datetime | None = None
+    version: int
+    shares: list[ShareRead]
+
+
+RevisionAction = Literal["create", "update", "delete"]
+
+
 class RevisionRead(ReadModel):
     id: Id
     version: int
-    action: str
+    action: RevisionAction
     actor_user_id: Id | None
     reason: str | None
-    before: dict[str, Any] | None
-    after: dict[str, Any] | None
+    # None before the first version (create) and never after a change.
+    before: ExpenseSnapshotRead | None
+    after: ExpenseSnapshotRead | None
     created_at: datetime
 
 

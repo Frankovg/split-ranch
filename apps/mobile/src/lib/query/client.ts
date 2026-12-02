@@ -94,4 +94,7 @@ export const queryKeys = {
   /** Prefix of every single-expense query of the group. */
   expenseDetails: (groupId: string) => ['group', groupId, 'expense'] as const,
   expense: (groupId: string, expenseId: string) => ['group', groupId, 'expense', expenseId] as const,
+  /** Under `expenseDetails`, so every expense change refreshes it too. */
+  expenseRevisions: (groupId: string, expenseId: string) =>
+    ['group', groupId, 'expense', expenseId, 'revisions'] as const,
 };

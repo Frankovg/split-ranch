@@ -120,6 +120,9 @@ def test_update_with_if_match(client: TestClient, house: House) -> None:
     assert revs[1]["after"]["shares"][0]["amount_cents"] == 400
 
     assert revs[1]["actor_user_id"] == str(house.users["Ana"].id)
+    assert revs[0]["before"] is None and revs[0]["after"]["version"] == 1
+    assert revs[1]["before"]["description"] != "Fruta"
+    assert revs[1]["after"]["description"] == "Fruta"
 
     # Only `split`/`participants` re-split: a new category keeps the stored shares (Q1, Q2).
     moved = ok(

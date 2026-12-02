@@ -370,20 +370,6 @@ export const zPushTokenIn = z.object({
 });
 
 /**
- * RevisionRead
- */
-export const zRevisionRead = z.object({
-    id: z.uuid(),
-    version: z.int(),
-    action: z.string(),
-    actor_user_id: z.uuid().nullable(),
-    reason: z.string().nullable(),
-    before: z.record(z.string(), z.unknown()).nullable(),
-    after: z.record(z.string(), z.unknown()).nullable(),
-    created_at: z.iso.datetime()
-});
-
-/**
  * ShareRead
  */
 export const zShareRead = z.object({
@@ -422,11 +408,54 @@ export const zExpenseRead = z.object({
 });
 
 /**
+ * ExpenseSnapshotRead
+ *
+ * Expense state stored in a revision (`use_cases.expenses.snapshot_json`).
+ *
+ * Unknown keys are ignored, so older snapshots with since-removed fields still validate.
+ */
+export const zExpenseSnapshotRead = z.object({
+    id: z.uuid(),
+    amount_cents: z.int(),
+    description: z.string(),
+    notes: z.string().nullable(),
+    category_id: z.uuid().nullable(),
+    payer_member_id: z.uuid(),
+    expense_date: z.iso.date(),
+    split_type: z.string(),
+    split_origin: z.string(),
+    participant_mode: z.string(),
+    rule_fallback: z.boolean(),
+    source: z.string(),
+    deleted_at: z.iso.datetime().nullable(),
+    version: z.int(),
+    shares: z.array(zShareRead)
+});
+
+/**
  * Page[ExpenseRead]
  */
 export const zPageExpenseRead = z.object({
     items: z.array(zExpenseRead),
     next_cursor: z.string().nullable()
+});
+
+/**
+ * RevisionRead
+ */
+export const zRevisionRead = z.object({
+    id: z.uuid(),
+    version: z.int(),
+    action: z.enum([
+        'create',
+        'update',
+        'delete'
+    ]),
+    actor_user_id: z.uuid().nullable(),
+    reason: z.string().nullable(),
+    before: zExpenseSnapshotRead.nullable(),
+    after: zExpenseSnapshotRead.nullable(),
+    created_at: z.iso.datetime()
 });
 
 /**

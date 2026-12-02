@@ -12,6 +12,7 @@ import type {
   CategoryUpdate,
   ExpenseCreate,
   ExpenseRead,
+  ExpenseSnapshotRead,
   ExpenseUpdate,
   GroupBalanceRead,
   GroupRead,
@@ -23,6 +24,7 @@ import type {
   PagePaymentRead,
   PaymentCreate,
   PaymentRead,
+  RevisionRead,
   ShareRead,
   SplitRulesRead,
   SuggestionRead,
@@ -47,6 +49,10 @@ export type SplitRules = SplitRulesRead;
 /** A stored split rule: what new expenses use when nobody picks a split by hand. */
 export type SplitRule = SplitRulesRead['default'];
 export type Expense = ExpenseRead;
+/** One recorded change of an expense (create, update or delete) with its before/after state. */
+export type ExpenseRevision = RevisionRead;
+/** The expense as stored in a revision. */
+export type ExpenseSnapshot = ExpenseSnapshotRead;
 export type ExpensePage = PageExpenseRead;
 export type PaymentPage = PagePaymentRead;
 export type Summary = SummaryRead;

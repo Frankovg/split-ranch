@@ -49,6 +49,7 @@ import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LockedNotice, memberName, userName } from './components';
 import { todayIso } from './dates';
 import { expenseChanges } from './expense-changes';
+import { ExpenseHistoryCard } from './ExpenseHistoryCard';
 import { invalidateExpenseChange } from './invalidation';
 import { useGroupId } from './route';
 import {
@@ -623,6 +624,7 @@ function ExpenseForm({
           <Text>{t('common.delete')}</Text>
         </Button>
       ) : null}
+      {editing ? <ExpenseHistoryCard group={group} expense={expense} /> : null}
     </Screen>
   );
 }

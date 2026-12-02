@@ -4116,6 +4116,119 @@
         ],
         "title": "ExpenseRead"
       },
+      "ExpenseSnapshotRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "payer_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Payer Member Id"
+          },
+          "expense_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Expense Date"
+          },
+          "split_type": {
+            "type": "string",
+            "title": "Split Type"
+          },
+          "split_origin": {
+            "type": "string",
+            "title": "Split Origin"
+          },
+          "participant_mode": {
+            "type": "string",
+            "title": "Participant Mode"
+          },
+          "rule_fallback": {
+            "type": "boolean",
+            "title": "Rule Fallback"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/ShareRead"
+            },
+            "type": "array",
+            "title": "Shares"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "amount_cents",
+          "description",
+          "notes",
+          "category_id",
+          "payer_member_id",
+          "expense_date",
+          "split_type",
+          "split_origin",
+          "participant_mode",
+          "rule_fallback",
+          "source",
+          "deleted_at",
+          "version",
+          "shares"
+        ],
+        "title": "ExpenseSnapshotRead",
+        "description": "Expense state stored in a revision (`use_cases.expenses.snapshot_json`).\n\nUnknown keys are ignored, so older snapshots with since-removed fields still validate."
+      },
       "ExpenseUpdate": {
         "properties": {
           "amount_cents": {
@@ -5234,6 +5347,11 @@
           },
           "action": {
             "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ],
             "title": "Action"
           },
           "actor_user_id": {
@@ -5262,26 +5380,22 @@
           "before": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ExpenseSnapshotRead"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Before"
+            ]
           },
           "after": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ExpenseSnapshotRead"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "After"
+            ]
           },
           "created_at": {
             "type": "string",

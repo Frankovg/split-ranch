@@ -97,7 +97,7 @@ Pydantic models use a **discriminated union on `split_type`** (`EqualSplit`, `We
 | GET | `/groups/{gid}/expenses/{eid}` | includes shares, `split_origin`, `rule_fallback`, `created_by_user_id`, `updated_by_user_id`, `can_edit` |
 | PATCH | `/groups/{gid}/expenses/{eid}` | any member; `If-Match`; only `split`/`participants` re-split, an amount change re-allocates over the stored participants ([03 §4](03-business-rules.md#4-editing-expenses)); `409 member_left` if a former member is involved |
 | DELETE | `/groups/{gid}/expenses/{eid}` | any member; `If-Match`; soft delete; optional `{reason}` |
-| GET | `/groups/{gid}/expenses/{eid}/revisions` | history (the expense's rows in `history`) |
+| GET | `/groups/{gid}/expenses/{eid}/revisions` | history (the expense's rows in `history`, oldest first; `before`/`after` typed as `ExpenseSnapshotRead`); shown in the app as the folded "Historial de cambios" card at the bottom of the expense |
 | POST | `/groups/{gid}/expenses/preview` | resolves shares without saving |
 
 Create payload:
