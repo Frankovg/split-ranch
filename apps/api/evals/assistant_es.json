@@ -360,7 +360,8 @@
       "utterance": "Juli me pagó una birra de 4 euros",
       "expect": {
         "tool": [
-          "propose_expense"
+          "propose_expense",
+          null
         ],
         "args": {
           "amount_cents": 400,
@@ -375,7 +376,7 @@
           }
         }
       },
-      "note": "I owe all of it"
+      "note": "I owe all of it; asking is fine too: it may also be Juli paying me back, which the assistant cannot record"
     },
     {
       "id": "dia-del-mes",
@@ -587,12 +588,14 @@
       "utterance": "Gasté un montón ayer",
       "expect": {
         "tool": [
-          null
+          null,
+          "spending_summary"
         ],
         "forbid": [
           "propose_expense"
         ]
-      }
+      },
+      "note": "Asking, or reading it as a question about yesterday's spending; never a proposal"
     },
     {
       "id": "sin-concepto",
