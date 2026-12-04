@@ -97,4 +97,10 @@ describe('ExpenseProposalCard', () => {
     expect(screen.getByText('Guardado')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
   });
+
+  it('a replaced card can no longer be confirmed', async () => {
+    await renderCard('replaced');
+    expect(screen.getByText('«Luz»: reemplazado por la corrección.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
+  });
 });

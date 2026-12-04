@@ -6015,6 +6015,9 @@
               }
             ],
             "title": "Text"
+          },
+          "data": {
+            "title": "Data"
           }
         },
         "type": "object",

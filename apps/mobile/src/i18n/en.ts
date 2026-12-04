@@ -198,6 +198,7 @@ const en: typeof es = {
       confirm: 'Confirm',
       dismiss: 'Discard',
       saved: 'Saved',
+      replaced: '“{{description}}”: replaced by the correction.',
     },
     errors: {
       upstream: "I couldn't answer. Try again.",

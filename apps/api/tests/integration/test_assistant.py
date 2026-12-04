@@ -2,7 +2,7 @@
 
 import copy
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -44,7 +44,7 @@ class FakeModel:
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
-    ) -> AsyncIterator[RoundEvent]:
+    ) -> AsyncGenerator[RoundEvent, None]:
         self.calls.append({"system": system, "messages": copy.deepcopy(messages), "tools": tools})
         for event in self.rounds.pop(0):
             if isinstance(event, Exception):
@@ -391,8 +391,10 @@ def test_proposal_previews_the_split_and_confirming_saves_it_once(
     assert proposal["shares"] == [{"memberId": m, "cents": 2275} for m in both]
     assert proposal["source"] == "ai_voice"
     assert proposal["categoryId"] is None
+    assert proposal["replaces"] is None
     [result] = tool_results(model, 1)
     assert result["content"]["saved"] is False
+    assert result["content"]["proposal_id"] == proposal["id"]
     assert result["content"]["shares"] == [
         {"member": "Juli", "cents": 2275},
         {"member": "Franco", "cents": 2275},
@@ -437,6 +439,24 @@ def test_proposal_with_an_explicit_split(
     }
     assert proposal["shares"] == [{"memberId": house.members["Franco"], "cents": 3000}]
     assert proposal["source"] == "ai_text"
+
+
+def test_a_correction_names_the_proposal_it_replaces(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    old_id = "5b0f3f9e-7d1c-4a43-9a51-0c2f1e9d8a10"
+    args = {
+        "description": "Luz",
+        "amount_cents": 5000,
+        "expense_date": "2026-03-24",
+        "payer_member_id": house.members["Juli"],
+        "replaces_proposal_id": old_id,
+    }
+    use_model(FakeModel(calls_tools(tool_use("t1", "propose_expense", args)), answer("Ok.")))
+    parts = chunks(ask(client, house, "no, eran 50"))
+    proposal = next(p for p in parts if p["type"] == "data-expense-proposal")["data"]
+    assert proposal["replaces"] == old_id and proposal["id"] != old_id
+    assert proposal["amountCents"] == 5000
 
 
 def test_proposal_errors_go_back_to_the_model(

@@ -58,6 +58,12 @@ export const proposalPartSchema = z.object({
   shares: z.array(z.object({ memberId: z.uuid(), cents: z.number().int().nonnegative() })),
   /** How the user wrote the message (`POST /expenses` saves it as the expense's source). */
   source: z.enum(['ai_text', 'ai_voice']),
+  /**
+   * The earlier proposal this one corrects ("no, eran 50"), as the model named it: the app
+   * withdraws that card unless it was already saved, so the old amount cannot be confirmed
+   * as well.
+   */
+  replaces: z.uuid().nullable(),
 });
 
 /** `data-tool-status` (transient, only seen in `onData`): a tool is running. */
@@ -81,3 +87,17 @@ export const dataPartSchemas = {
   'expense-proposal': proposalPartSchema,
   'tool-status': toolStatusPartSchema,
 };
+
+/** Ids of the proposals a later proposal in the conversation corrects. */
+export function replacedProposalIds(messages: readonly AssistantMessage[]): Set<string> {
+  const ids = new Set<string>();
+  for (const message of messages) {
+    if (message.role !== 'assistant') continue;
+    for (const part of message.parts) {
+      if (part.type === 'data-expense-proposal' && part.data.replaces) {
+        ids.add(part.data.replaces);
+      }
+    }
+  }
+  return ids;
+}

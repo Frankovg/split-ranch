@@ -74,6 +74,46 @@ def test_only_text_parts_travel() -> None:
     ]
 
 
+PROPOSAL = {
+    "id": "5b0f3f9e-7d1c-4a43-9a51-0c2f1e9d8a10",
+    "description": "Luz",
+    "amountCents": 4550,
+    "expenseDate": "2026-03-24",
+    "payerMemberId": "0d6a1c2e-1111-4c3b-8a4e-6f1b2c3d4e01",
+    "categoryId": None,
+    "split": {"split_type": "equal", "shares": []},
+    "shares": [{"memberId": "0d6a1c2e-1111-4c3b-8a4e-6f1b2c3d4e01", "cents": 4550}],
+    "source": "ai_text",
+    "replaces": None,
+}
+
+
+def test_proposals_travel_as_a_note_in_the_assistant_turn() -> None:
+    body = _body(
+        _msg("user", _text("pagué 45,50 de luz")),
+        _msg(
+            "assistant",
+            {"type": "data-expense-proposal", "id": PROPOSAL["id"], "data": PROPOSAL},
+            # Not a valid proposal: dropped, like any other data part.
+            {"type": "data-expense-proposal", "data": {"id": "x", "amountCents": -1}},
+            _text("Listo para confirmar."),
+        ),
+        # A proposal on a user message is never turned into a note.
+        _msg("user", {"type": "data-expense-proposal", "data": PROPOSAL}, _text("no, eran 50")),
+    )
+    user1, assistant, user2 = to_model_messages(body.messages)
+    note = (
+        "[Expense proposal shown as a card: "
+        '{"proposal_id": "5b0f3f9e-7d1c-4a43-9a51-0c2f1e9d8a10", '
+        '"description": "Luz", "amount_cents": 4550, "expense_date": "2026-03-24", '
+        '"payer_member_id": "0d6a1c2e-1111-4c3b-8a4e-6f1b2c3d4e01", "category_id": null, '
+        '"shares": [{"member_id": "0d6a1c2e-1111-4c3b-8a4e-6f1b2c3d4e01", "cents": 4550}]}]'
+    )
+    assert assistant["content"][0]["text"] == note + "\nListo para confirmar."
+    assert user2["content"][0]["text"] == "no, eran 50"
+    assert user1["role"] == "user"
+
+
 def test_keeps_the_last_messages_starting_with_the_user() -> None:
     messages = []
     for i in range(15):

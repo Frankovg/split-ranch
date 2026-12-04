@@ -1,13 +1,18 @@
 """The `/assistant/messages` body (what `useChat` sends) and its conversion to model turns.
 
 Unlike the strict REST schemas, unknown fields are ignored: the AI SDK may add some
-between versions. Only text parts are kept; data and tool parts sent back by the app are
-dropped and never trusted.
+between versions. Only text parts are kept, plus a short note per expense proposal the
+assistant showed (so "no, eran 50" can correct it); every other data or tool part sent back
+by the app is dropped. Nothing here is trusted: a note is only context for the model, and a
+corrected proposal goes through `propose_expense` and its validation again.
 """
 
+import json
+from datetime import date
 from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from split_ranch.core.errors import Unprocessable
 
@@ -25,6 +30,7 @@ class _Lenient(BaseModel):
 class UIMessagePart(_Lenient):
     type: str = Field(max_length=64)
     text: str | None = Field(default=None, max_length=20_000)
+    data: Any = None
 
 
 class UIMessageIn(_Lenient):
@@ -42,8 +48,51 @@ class AssistantMessagesIn(_Lenient):
     locale: Literal["es", "en"] = "es"
 
 
+class _ProposalShare(_Lenient):
+    member_id: UUID = Field(alias="memberId")
+    cents: int = Field(ge=0, le=100_000_000)
+
+
+class _Proposal(_Lenient):
+    """The fields of a `data-expense-proposal` part the model needs to correct it."""
+
+    id: UUID
+    description: str = Field(max_length=140)
+    amount_cents: int = Field(alias="amountCents", ge=1, le=100_000_000)
+    expense_date: date = Field(alias="expenseDate")
+    payer_member_id: UUID = Field(alias="payerMemberId")
+    category_id: UUID | None = Field(default=None, alias="categoryId")
+    shares: list[_ProposalShare] = Field(default_factory=list, max_length=100)
+
+
+def _proposal_note(data: Any) -> str:
+    """One line for an expense proposal card, or "" when the part is not a valid one."""
+    try:
+        p = _Proposal.model_validate(data)
+    except ValidationError:
+        return ""
+    note = {
+        "proposal_id": str(p.id),
+        "description": p.description,
+        "amount_cents": p.amount_cents,
+        "expense_date": p.expense_date.isoformat(),
+        "payer_member_id": str(p.payer_member_id),
+        "category_id": str(p.category_id) if p.category_id else None,
+        "shares": [{"member_id": str(s.member_id), "cents": s.cents} for s in p.shares],
+    }
+    return "[Expense proposal shown as a card: " + json.dumps(note, ensure_ascii=False) + "]"
+
+
 def _text(message: UIMessageIn) -> str:
-    return "".join(p.text or "" for p in message.parts if p.type == "text").strip()
+    chunks: list[str] = []
+    for part in message.parts:
+        if part.type == "text":
+            chunks.append(part.text or "")
+        elif part.type == "data-expense-proposal" and message.role == "assistant":
+            note = _proposal_note(part.data)
+            if note:
+                chunks.append(f"\n{note}\n")
+    return "".join(chunks).strip()
 
 
 def to_model_messages(messages: list[UIMessageIn]) -> list[dict[str, Any]]:

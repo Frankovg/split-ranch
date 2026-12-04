@@ -1542,6 +1542,8 @@ export interface components {
             type: string;
             /** Text */
             text?: string | null;
+            /** Data */
+            data?: unknown;
         };
         /** ValidationError */
         ValidationError: {

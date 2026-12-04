@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Square from 'lucide-react-native/icons/square';
-import { type ComponentRef, useCallback, useRef, useState } from 'react';
+import { type ComponentRef, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -27,7 +27,7 @@ import { ChartPartView } from './ChartPart';
 import { assistantErrorKey } from './errors';
 import { ExpenseProposalCard, type ProposalState } from './ExpenseProposalCard';
 import { MicButton } from './MicButton';
-import { type AssistantMessage, dataPartSchemas } from './parts';
+import { type AssistantMessage, dataPartSchemas, replacedProposalIds } from './parts';
 import { type AssistantLocale, type AssistantSource, createAssistantTransport } from './transport';
 import { useVoiceInput } from './useVoiceInput';
 import { formatElapsed, type VoiceErrorKey } from './voice';
@@ -43,6 +43,11 @@ const TOOL_NAMES = [
 ] as const;
 type ToolName = (typeof TOOL_NAMES)[number];
 const SUGGESTIONS = ['month', 'balance', 'top'] as const;
+/**
+ * At most one re-render per this many ms while an answer streams: each text delta would
+ * otherwise re-render the list.
+ */
+const STREAM_THROTTLE_MS = 50;
 
 function isToolName(name: string): name is ToolName {
   return (TOOL_NAMES as readonly string[]).includes(name);
@@ -86,6 +91,7 @@ export function AssistantScreen() {
     useChat<AssistantMessage>({
       transport,
       dataPartSchemas,
+      throttle: STREAM_THROTTLE_MS,
       onData: (part) => {
         if (part.type === 'data-tool-status' && isToolName(part.data.name)) {
           setToolStatus(part.data.name);
@@ -104,6 +110,14 @@ export function AssistantScreen() {
     [t],
   );
   const voice = useVoiceInput({ groupId, locale, onText: onVoiceText, onError: onVoiceError });
+
+  // Proposals a later one corrects. Keyed by its contents so the memoized messages only
+  // re-render when it changes, not on every streamed delta.
+  const replacedKey = [...replacedProposalIds(messages)].sort().join(',');
+  const replaced = useMemo(
+    () => new Set(replacedKey ? replacedKey.split(',') : []),
+    [replacedKey],
+  );
 
   const busy = status === 'submitted' || status === 'streaming';
   const last = messages.at(-1);
@@ -152,6 +166,7 @@ export function AssistantScreen() {
                 message={item}
                 groupId={groupId}
                 proposals={proposals}
+                replaced={replaced}
                 onProposal={setProposal}
               />
             )}
@@ -300,15 +315,18 @@ function Intro({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function MessageView({
+/** Memoized: while an answer streams only the last message changes. */
+const MessageView = memo(function MessageView({
   message,
   groupId,
   proposals,
+  replaced,
   onProposal,
 }: {
   message: AssistantMessage;
   groupId: string;
   proposals: Record<string, ProposalState>;
+  replaced: ReadonlySet<string>;
   onProposal: (id: string, state: ProposalState) => void;
 }) {
   const { t } = useTranslation();
@@ -346,7 +364,9 @@ function MessageView({
               key={id}
               groupId={groupId}
               proposal={part.data}
-              state={proposals[id] ?? 'open'}
+              // A saved or dismissed card keeps its state; an open one is withdrawn once
+              // a later proposal corrects it.
+              state={proposals[id] ?? (replaced.has(id) ? 'replaced' : 'open')}
               onSaved={() => onProposal(id, 'saved')}
               onDismiss={() => onProposal(id, 'dismissed')}
             />
@@ -356,4 +376,4 @@ function MessageView({
       })}
     </View>
   );
-}
+});

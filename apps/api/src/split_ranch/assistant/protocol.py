@@ -3,7 +3,7 @@
 The app reads it with `useChat` + `DefaultChatTransport`; the response must carry the
 `x-vercel-ai-ui-message-stream: v1` header. Only the chunk types used here are written:
 `start`, `text-start` / `text-delta` / `text-end`, `data-*`, `error`, `finish`, then the
-`[DONE]` terminator.
+`[DONE]` terminator, with `KEEPALIVE` comments in long silences.
 """
 
 import json
@@ -17,6 +17,9 @@ STREAM_HEADERS = {
 }
 MEDIA_TYPE = "text/event-stream"
 DONE = "data: [DONE]\n\n"
+# An SSE comment: parsers (the app's included) skip it, but proxies see traffic while the
+# model thinks or a tool runs and no text arrives for a while.
+KEEPALIVE = ": keep-alive\n\n"
 
 Chunk = dict[str, Any]
 

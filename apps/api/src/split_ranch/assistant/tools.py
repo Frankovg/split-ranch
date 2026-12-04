@@ -94,6 +94,11 @@ class ProposeExpenseIn(StrictModel):
         "or the group's rule. Examples: half each = equal with both members; one member "
         "owes all of it = single; an expense of the payer alone = personal.",
     )
+    replaces_proposal_id: Id | None = Field(
+        default=None,
+        description="When this corrects an earlier proposal, its proposal_id: the app "
+        "withdraws that card so only the corrected one can be confirmed.",
+    )
 
 
 def _expense(ctx: GroupContext, e: ExpenseRead, *, notes: bool = False) -> dict[str, Any]:
@@ -241,10 +246,13 @@ def propose_expense(session: Session, ctx: GroupContext, args: ProposeExpenseIn)
         "split": spec_to_json(spec),
         "shares": [{"memberId": str(s.member_id), "cents": s.amount_cents} for s in preview.shares],
         "source": ctx.source,
+        # The card this one corrects: the app withdraws it (if it was not saved yet).
+        "replaces": str(args.replaces_proposal_id) if args.replaces_proposal_id else None,
     }
     return ToolOutcome(
         {
             "proposal_shown": True,
+            "proposal_id": proposal_id,
             "saved": False,
             "split_type": preview.split_type,
             "split_origin": preview.split_origin,

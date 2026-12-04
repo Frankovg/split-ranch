@@ -15,13 +15,15 @@ import { currentMoneyLocale } from '@/i18n';
 import { errorMessage } from '@/lib/api';
 import type { ProposalPart } from './parts';
 
-export type ProposalState = 'open' | 'saved' | 'dismissed';
+/** `replaced`: a later proposal corrects this one, so it can no longer be confirmed. */
+export type ProposalState = 'open' | 'saved' | 'dismissed' | 'replaced';
 
 /**
  * A `data-expense-proposal` part: the expense the assistant prepared and how it is split.
  * "Confirmar" posts it to `POST /expenses` exactly as shown (the server's id makes a
- * second tap or a retry save it once); "Descartar" only hides it. The state lives in the
- * screen, so it survives the list unmounting the card.
+ * second tap or a retry save it once); "Descartar" only hides it. A proposal corrected by a
+ * later one shows one muted line instead. The state lives in the screen, so it survives the
+ * list unmounting the card.
  */
 export function ExpenseProposalCard({
   groupId,
@@ -42,6 +44,13 @@ export function ExpenseProposalCard({
   const create = useCreateExpense(groupId);
   const locale = currentMoneyLocale();
   if (state === 'dismissed') return null;
+  if (state === 'replaced') {
+    return (
+      <Text className='text-sm text-muted-foreground'>
+        {t('assistant.proposal.replaced', { description: proposal.description })}
+      </Text>
+    );
+  }
 
   const name = (memberId: string) => (group ? memberName(group, memberId, t) : '…');
   const category = proposal.categoryId

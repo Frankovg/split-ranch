@@ -4,12 +4,17 @@ Yields UI message stream chunks (`protocol`). The `start` chunk is only yielded 
 first model round has answered, so a failure to reach Anthropic surfaces as an exception
 from the first `__anext__` (the route turns it into a 502 before the stream starts);
 later failures become an `error` part with a code.
+
+The caller closes the turn (`aclose`) when the client goes away: the open Anthropic
+stream is closed with it and the turn is logged as `aborted`.
 """
 
+import asyncio
 import json
 import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from typing import Any
 
 import structlog
@@ -49,7 +54,7 @@ async def run_turn(
     *,
     max_rounds: int,
     source: str,
-) -> AsyncIterator[protocol.Chunk]:
+) -> AsyncGenerator[protocol.Chunk, None]:
     started = time.perf_counter()
     system = system_prompt(ctx)
     history = list(messages)
@@ -65,21 +70,23 @@ async def run_turn(
             text_id = ""
             end: RoundEnd | None = None
             try:
-                async for event in model.stream_round(
-                    system=system, messages=history, tools=TOOL_DEFINITIONS
-                ):
-                    if not is_started:
-                        is_started = True
-                        yield protocol.start(uuid.uuid4().hex)
-                    if isinstance(event, TextDelta):
-                        if event.block != text_key:
-                            if text_key is not None:
-                                yield protocol.text_end(text_id)
-                            text_key, text_id = event.block, uuid.uuid4().hex
-                            yield protocol.text_start(text_id)
-                        yield protocol.text_delta(text_id, event.text)
-                    else:
-                        end = event
+                # Closed at once if the turn is: the HTTP stream to Anthropic goes with it.
+                async with aclosing(
+                    model.stream_round(system=system, messages=history, tools=TOOL_DEFINITIONS)
+                ) as events:
+                    async for event in events:
+                        if not is_started:
+                            is_started = True
+                            yield protocol.start(uuid.uuid4().hex)
+                        if isinstance(event, TextDelta):
+                            if event.block != text_key:
+                                if text_key is not None:
+                                    yield protocol.text_end(text_id)
+                                text_key, text_id = event.block, uuid.uuid4().hex
+                                yield protocol.text_start(text_id)
+                            yield protocol.text_delta(text_id, event.text)
+                        else:
+                            end = event
             except UpstreamError:
                 if not is_started:
                     outcome = "upstream_error"
@@ -135,6 +142,10 @@ async def run_turn(
             # Every result of the round in one user message.
             history.append({"role": "user", "content": results})
         yield protocol.error(INCOMPLETE)
+    except (GeneratorExit, asyncio.CancelledError):
+        # The client went away mid-answer.
+        outcome = "aborted"
+        raise
     finally:
         # Model, tokens, tools and latency; never the conversation text.
         log.info(

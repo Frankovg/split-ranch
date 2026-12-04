@@ -11,7 +11,7 @@ vi.mock('@/lib/api', () => {
   return { authFetch, OfflineError };
 });
 
-const { chartPartSchema, proposalPartSchema } = await import('./parts');
+const { chartPartSchema, proposalPartSchema, replacedProposalIds } = await import('./parts');
 const { chartPie } = await import('./chart');
 const { assistantErrorKey } = await import('./errors');
 const { createAssistantTransport } = await import('./transport');
@@ -67,6 +67,20 @@ describe('data-expense-proposal part', () => {
     expect(proposalPartSchema.safeParse({ ...proposalFixture, source: 'manual' }).success).toBe(
       false,
     );
+  });
+});
+
+describe('replacedProposalIds', () => {
+  it('collects the proposals a later assistant proposal corrects', () => {
+    const first = proposalPartSchema.parse({ ...proposalFixture, replaces: null });
+    const fix = { ...first, id: '6c1a4f0e-8e2d-4b54-8b62-1d3f2a0e9b21', replaces: first.id };
+    const ids = replacedProposalIds([
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'luz 45,50' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'data-expense-proposal', id: first.id, data: first }] },
+      { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'no, eran 50' }] },
+      { id: 'a2', role: 'assistant', parts: [{ type: 'data-expense-proposal', id: fix.id, data: fix }] },
+    ]);
+    expect([...ids]).toEqual([first.id]);
   });
 });
 

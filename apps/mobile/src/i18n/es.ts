@@ -197,6 +197,7 @@ const es = {
       confirm: 'Confirmar',
       dismiss: 'Descartar',
       saved: 'Guardado',
+      replaced: '«{{description}}»: reemplazado por la corrección.',
     },
     errors: {
       upstream: 'No pude responder. Prueba de nuevo.',

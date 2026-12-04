@@ -5,7 +5,7 @@ arrives, then the whole response: its content goes back unchanged in the next ro
 (thinking blocks included), as the API requires within one tool-use turn.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -45,8 +45,11 @@ class ModelClient(Protocol):
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
-    ) -> AsyncIterator[RoundEvent]:
-        """Text deltas as they arrive, then exactly one `RoundEnd`."""
+    ) -> AsyncGenerator[RoundEvent, None]:
+        """Text deltas as they arrive, then exactly one `RoundEnd`.
+
+        A generator, so the caller can close it (and the HTTP stream under it) early.
+        """
         ...
 
 
@@ -77,7 +80,7 @@ class AnthropicModel:
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
-    ) -> AsyncIterator[RoundEvent]:
+    ) -> AsyncGenerator[RoundEvent, None]:
         try:
             # Thinking stays at the model default (adaptive); depth comes from effort.
             async with self._client.messages.stream(

@@ -556,7 +556,8 @@ export const zTranscriptRead = z.object({
  */
 export const zUiMessagePart = z.object({
     type: z.string().max(64),
-    text: z.string().max(20000).nullish()
+    text: z.string().max(20000).nullish(),
+    data: z.unknown().optional()
 });
 
 /**
