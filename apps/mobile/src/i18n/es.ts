@@ -151,13 +151,8 @@ const es = {
     title: 'Asistente',
     open: 'Asistente',
     openHint: 'Pregunta por los gastos del grupo',
-    intro:
-      'Pregúntame por los gastos del grupo o cuéntame uno nuevo ("ayer pagué 45 € de luz, a medias"): te lo preparo y lo guardas tú con un toque.',
-    suggestions: {
-      month: '¿Cuánto gastamos este mes?',
-      balance: '¿Quién le debe a quién?',
-      top: '¿En qué gasté más el mes pasado?',
-    },
+    introTitle: '¿En qué te ayudo?',
+    intro: 'Pregunta por los gastos del grupo o cuéntame uno nuevo.',
     placeholder: 'Pregunta o cuéntame un gasto…',
     send: 'Enviar',
     stop: 'Detener',

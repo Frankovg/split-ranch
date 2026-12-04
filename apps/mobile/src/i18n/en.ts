@@ -152,13 +152,8 @@ const en: typeof es = {
     title: 'Assistant',
     open: 'Assistant',
     openHint: "Ask about the group's expenses",
-    intro:
-      "Ask me about the group's expenses or tell me about a new one (\"I paid €45 for electricity yesterday, half each\"): I prepare it and you save it with one tap.",
-    suggestions: {
-      month: 'How much did we spend this month?',
-      balance: 'Who owes whom?',
-      top: 'What did I spend the most on last month?',
-    },
+    introTitle: 'How can I help?',
+    intro: "Ask about the group's expenses or tell me about a new one.",
     placeholder: 'Ask or tell me about an expense…',
     send: 'Send',
     stop: 'Stop',

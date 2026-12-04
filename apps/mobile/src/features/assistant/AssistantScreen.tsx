@@ -1,10 +1,18 @@
 import { useChat } from '@ai-sdk/react';
 import { Stack } from 'expo-router';
-import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import MessageSquarePlus from 'lucide-react-native/icons/message-square-plus';
+import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Square from 'lucide-react-native/icons/square';
-import { type ComponentRef, memo, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  memo,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -12,9 +20,11 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Pressable,
+  StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import Animated, { ReduceMotion, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 import { OfflineNotice } from '@/components/OfflineNotice';
@@ -45,7 +55,6 @@ const TOOL_NAMES = [
   'propose_expense',
 ] as const;
 type ToolName = (typeof TOOL_NAMES)[number];
-const SUGGESTIONS = ['month', 'balance', 'top'] as const;
 /**
  * At most one re-render per this many ms while an answer streams: each text delta would
  * otherwise re-render the list.
@@ -117,10 +126,7 @@ export function AssistantScreen() {
   // Proposals a later one corrects. Keyed by its contents so the memoized messages only
   // re-render when it changes, not on every streamed delta.
   const replacedKey = [...replacedProposalIds(messages)].sort().join(',');
-  const replaced = useMemo(
-    () => new Set(replacedKey ? replacedKey.split(',') : []),
-    [replacedKey],
-  );
+  const replaced = useMemo(() => new Set(replacedKey ? replacedKey.split(',') : []), [replacedKey]);
 
   const busy = status === 'submitted' || status === 'streaming';
   const last = messages.at(-1);
@@ -199,7 +205,7 @@ export function AssistantScreen() {
             keyboardShouldPersistTaps='handled'
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             ListHeaderComponent={<OfflineNotice />}
-            ListEmptyComponent={<Intro onPick={send} />}
+            ListEmptyComponent={<Intro />}
             renderItem={({ item }) => (
               <MessageView
                 message={item}
@@ -259,21 +265,13 @@ export function AssistantScreen() {
               <View className='h-2 w-2 rounded-full bg-destructive' />
               <Text className='text-sm tabular-nums'>{formatElapsed(voice.elapsedMs)}</Text>
               <Text className='flex-1 text-sm text-muted-foreground' numberOfLines={1}>
-                {cancelArmed ? t('assistant.voice.releaseToCancel') : t('assistant.voice.recordingHint')}
+                {cancelArmed
+                  ? t('assistant.voice.releaseToCancel')
+                  : t('assistant.voice.recordingHint')}
               </Text>
             </View>
           ) : null}
-          <View className='flex-row items-end gap-2 border-t border-border bg-background px-4 py-3'>
-            {voiceEnabled ? (
-              <MicButton
-                status={voice.status}
-                disabled={busy}
-                onStart={() => void voice.start()}
-                onFinish={() => void voice.finish()}
-                onCancel={() => void voice.cancel()}
-                onCancelArmed={setCancelArmed}
-              />
-            ) : null}
+          <View className='flex-row items-end gap-2 border-t border-border bg-background px-3 py-2'>
             <TextInput
               value={input}
               onChangeText={(value) => {
@@ -285,23 +283,57 @@ export function AssistantScreen() {
               accessibilityLabel={t('assistant.placeholder')}
               multiline
               maxLength={MAX_MESSAGE_LENGTH}
-              className='max-h-32 min-h-11 flex-1 rounded-2xl border border-input px-4 py-2.5 font-sans text-base text-foreground focus:border-primary'
+              className='max-h-32 min-h-11 flex-1 rounded-3xl border border-input px-4 py-2.5 font-sans text-base text-foreground focus:border-primary'
               placeholderClassName='text-muted-foreground'
             />
-            {busy ? (
-              <RoundButton icon={Square} label={t('assistant.stop')} onPress={() => void stop()} />
-            ) : (
-              <RoundButton
-                icon={ArrowUp}
-                label={t('assistant.send')}
-                disabled={!text}
-                onPress={() => send(text)}
-              />
-            )}
+            {/* One slot that swaps, WhatsApp style: stop while answering, send once there is
+                text, the mic otherwise (send, disabled, when voice is off). */}
+            <View className='h-11 w-11'>
+              {busy ? (
+                <Swap key='stop'>
+                  <RoundButton
+                    icon={Square}
+                    label={t('assistant.stop')}
+                    onPress={() => void stop()}
+                  />
+                </Swap>
+              ) : text || !voiceEnabled ? (
+                <Swap key='send'>
+                  <RoundButton
+                    icon={SendHorizontal}
+                    label={t('assistant.send')}
+                    disabled={!text}
+                    onPress={() => send(text)}
+                  />
+                </Swap>
+              ) : (
+                <Swap key='mic'>
+                  <MicButton
+                    status={voice.status}
+                    onStart={() => void voice.start()}
+                    onFinish={() => void voice.finish()}
+                    onCancel={() => void voice.cancel()}
+                    onCancelArmed={setCancelArmed}
+                  />
+                </Swap>
+              )}
+            </View>
           </View>
         </KeyboardAvoidingView>
       </View>
     </SafeAreaView>
+  );
+}
+
+const SWAP_IN = ZoomIn.duration(160).reduceMotion(ReduceMotion.System);
+const SWAP_OUT = ZoomOut.duration(120).reduceMotion(ReduceMotion.System);
+
+/** One state of the composer's button: stacked in the same slot, scaled in and out. */
+function Swap({ children }: { children: ReactNode }) {
+  return (
+    <Animated.View entering={SWAP_IN} exiting={SWAP_OUT} style={StyleSheet.absoluteFill}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -311,7 +343,7 @@ function RoundButton({
   disabled = false,
   onPress,
 }: {
-  icon: typeof ArrowUp;
+  icon: typeof Square;
   label: string;
   disabled?: boolean;
   onPress: () => void;
@@ -333,22 +365,17 @@ function RoundButton({
   );
 }
 
-/** First screen: what the assistant does and three questions to start with. */
-function Intro({ onPick }: { onPick: (text: string) => void }) {
+/** First screen: the assistant's mark and a short invitation. */
+function Intro() {
   const { t } = useTranslation();
   return (
-    <View className='flex-1 items-center justify-center gap-4 px-2 py-8'>
-      <Icon as={Sparkles} size={32} className='text-primary' />
-      <Text className='text-center text-muted-foreground'>{t('assistant.intro')}</Text>
-      <View className='w-full gap-2'>
-        {SUGGESTIONS.map((key) => {
-          const question = t(`assistant.suggestions.${key}`);
-          return (
-            <Button key={key} variant='outline' onPress={() => onPick(question)}>
-              <Text>{question}</Text>
-            </Button>
-          );
-        })}
+    <View className='flex-1 items-center justify-center gap-5 px-6 py-8'>
+      <View className='h-24 w-24 items-center justify-center rounded-full bg-primary/10'>
+        <Icon as={Sparkles} size={48} className='text-primary' />
+      </View>
+      <View className='items-center gap-1.5'>
+        <Text className='text-center text-xl font-semibold'>{t('assistant.introTitle')}</Text>
+        <Text className='text-center text-muted-foreground'>{t('assistant.intro')}</Text>
       </View>
     </View>
   );

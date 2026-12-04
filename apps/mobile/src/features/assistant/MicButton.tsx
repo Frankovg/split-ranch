@@ -34,7 +34,7 @@ function useScreenReader(): boolean {
 }
 
 /**
- * The mic of the assistant input. Hold to talk, release to transcribe, slide away to
+ * The mic next to the assistant input, on its right. Hold to talk, release to transcribe, slide away to
  * cancel. TalkBack cannot hold a button, so with a screen reader it becomes tap to start /
  * tap to stop.
  */
@@ -60,7 +60,7 @@ export function MicButton({
   const armed = useRef(false);
   const recording = status === 'recording';
   const transcribing = status === 'transcribing';
-  const className = cn(BUTTON, recording ? 'bg-destructive' : 'bg-secondary');
+  const className = cn(BUTTON, recording ? 'bg-destructive' : 'bg-primary');
 
   if (transcribing) {
     return (
@@ -88,7 +88,7 @@ export function MicButton({
         onPress={recording ? onFinish : onStart}
         className={cn(className, disabled && 'opacity-40')}
       >
-        <Icon as={Mic} size={20} className='text-foreground' />
+        <Icon as={Mic} size={20} className='text-primary-foreground' />
       </Pressable>
     );
   }
@@ -131,7 +131,7 @@ export function MicButton({
         onCancel();
       }}
     >
-      <Icon as={Mic} size={20} className={recording ? 'text-destructive-foreground' : 'text-foreground'} />
+      <Icon as={Mic} size={20} className={recording ? 'text-destructive-foreground' : 'text-primary-foreground'} />
     </View>
   );
 }
