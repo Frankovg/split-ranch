@@ -165,6 +165,10 @@ const en: typeof es = {
     retry: 'Retry',
     you: 'You',
     thinking: 'Thinking…',
+    newChat: 'New chat',
+    newChatTitle: 'Start a new chat?',
+    newChatBody: 'This conversation is cleared. Expenses you already saved stay as they are.',
+    newChatConfirm: 'Clear and start over',
     tool: {
       search_expenses: 'Searching expenses…',
       get_expense: 'Looking at the expense…',

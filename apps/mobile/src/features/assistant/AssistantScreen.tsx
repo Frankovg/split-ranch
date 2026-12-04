@@ -1,11 +1,14 @@
 import { useChat } from '@ai-sdk/react';
+import { Stack } from 'expo-router';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import MessageSquarePlus from 'lucide-react-native/icons/message-square-plus';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Square from 'lucide-react-native/icons/square';
 import { type ComponentRef, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -61,7 +64,7 @@ function appLocale(): AssistantLocale {
  * The group's assistant (docs/07): a chat that answers questions about the group's
  * expenses with text and charts, and prepares new expenses as cards the user confirms. The
  * conversation lives in this component only: leaving the screen clears it, and nothing is
- * stored on the server either.
+ * stored on the server either. "New chat" in the header clears it in place.
  */
 export function AssistantScreen() {
   const { t } = useTranslation();
@@ -87,7 +90,7 @@ export function AssistantScreen() {
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const listRef = useRef<FlatList<AssistantMessage>>(null);
 
-  const { messages, sendMessage, status, error, stop, regenerate, clearError } =
+  const { messages, setMessages, sendMessage, status, error, stop, regenerate, clearError } =
     useChat<AssistantMessage>({
       transport,
       dataPartSchemas,
@@ -137,8 +140,44 @@ export function AssistantScreen() {
     setInput('');
   };
 
+  // Starts over: the server keeps nothing, so clearing the local state is the whole reset.
+  // Proposals already saved stay saved as expenses; open ones simply disappear.
+  const reset = async () => {
+    if (busy) await stop();
+    setMessages([]);
+    clearError();
+    setToolStatus(undefined);
+    setProposals({});
+    setInput('');
+    draftFromVoice.current = false;
+    lastSource.current = 'ai_text';
+  };
+
+  const confirmReset = () =>
+    Alert.alert(t('assistant.newChatTitle'), t('assistant.newChatBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('assistant.newChatConfirm'), style: 'destructive', onPress: () => void reset() },
+    ]);
+
+  const canReset = messages.length > 0 && voice.status !== 'recording';
+
   return (
     <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Button
+              variant='ghost'
+              size='icon'
+              disabled={!canReset}
+              onPress={confirmReset}
+              accessibilityLabel={t('assistant.newChat')}
+            >
+              <Icon as={MessageSquarePlus} size={20} />
+            </Button>
+          ),
+        }}
+      />
       <ScreenBackground />
       <View
         ref={rootRef}

@@ -164,6 +164,10 @@ const es = {
     retry: 'Reintentar',
     you: 'Tú',
     thinking: 'Pensando…',
+    newChat: 'Nuevo chat',
+    newChatTitle: '¿Empezar un chat nuevo?',
+    newChatBody: 'Se borra esta conversación. Los gastos que ya guardaste no cambian.',
+    newChatConfirm: 'Borrar y empezar',
     tool: {
       search_expenses: 'Buscando gastos…',
       get_expense: 'Mirando el gasto…',
