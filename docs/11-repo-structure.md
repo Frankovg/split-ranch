@@ -79,6 +79,8 @@ GOOGLE_SERVICE_ACCOUNT_JSON_B64=
 GOOGLE_SHEETS_SPREADSHEET_ID=   # user-owned spreadsheet shared with the service account
 SENTRY_DSN=
 EXPO_ACCESS_TOKEN=              # server only: Expo push security token (optional)
+ANTHROPIC_API_KEY=              # server only: AI assistant (docs/07); empty = assistant off
+GROQ_API_KEY=                   # server only: assistant voice input (docs/07); empty = voice off
 APP_ENV=dev
 # supabase/config.toml reads these for the local Google provider
 SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=

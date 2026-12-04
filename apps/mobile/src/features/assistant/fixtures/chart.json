@@ -1,0 +1,11 @@
+{
+  "kind": "pie",
+  "title": "Nafta por mes",
+  "from": "2025-11-25",
+  "to": "2026-03-25",
+  "totalCents": 2275,
+  "slices": [
+    { "key": "2026-01", "label": "2026-01", "cents": 1500 },
+    { "key": "2026-03", "label": "2026-03", "cents": 775 }
+  ]
+}

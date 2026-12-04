@@ -51,11 +51,13 @@ def test_strict_input(client: TestClient, house: House) -> None:
         assert r.status_code == 422, bad
 
 
-def test_source_restricted_to_manual(client: TestClient, house: House) -> None:
-    r = client.post(
-        house.url("/expenses"), json=_body(house, source="ai_text"), headers=house.h("Juli")
-    )
-    assert r.status_code == 422 and r.json()["code"] == "invalid_source"
+def test_source_is_a_declared_label(client: TestClient, house: House) -> None:
+    """The app sends `ai_text` / `ai_voice` when the user confirms an assistant proposal."""
+    for source in ("ai_text", "ai_voice"):
+        r = client.post(
+            house.url("/expenses"), json=_body(house, source=source), headers=house.h("Juli")
+        )
+        assert r.status_code == 201 and r.json()["source"] == source
     r = client.post(
         house.url("/expenses"), json=_body(house, source="adjustment"), headers=house.h("Juli")
     )
@@ -349,6 +351,11 @@ def test_summary_uses_the_list_filters(client: TestClient, house: House) -> None
         )
     )
     assert franco["total_cents"] == 1000
+    everything = ok(client.get(house.url("/summary"), headers=house.h("Ana")))
+    assert everything["by_month"] == [
+        {"month": "2026-03", "total_cents": 4000},
+        {"month": "2026-04", "total_cents": 700},
+    ]
 
 
 def test_summary_mine_sums_only_my_shares(client: TestClient, house: House) -> None:
@@ -390,6 +397,7 @@ def test_summary_mine_sums_only_my_shares(client: TestClient, house: House) -> N
         {"category_id": None, "total_cents": 500},
     ]
     assert mine["by_payer"] == [{"member_id": juli, "total_cents": 2000}]
+    assert mine["by_month"] == [{"month": "2026-03", "total_cents": 2000}]
     # Other filters still apply.
     narrowed = ok(
         client.get(

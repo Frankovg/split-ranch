@@ -23,6 +23,14 @@ export const zBasisPointsShare = z.object({
 });
 
 /**
+ * Body_transcribe_v1_groups__group_id__assistant_transcribe_post
+ */
+export const zBodyTranscribeV1GroupsGroupIdAssistantTranscribePost = z.object({
+    file: z.string(),
+    locale: z.enum(['es', 'en'])
+});
+
+/**
  * CategoryCreate
  */
 export const zCategoryCreate = z.object({
@@ -104,6 +112,24 @@ export const zExactSplit = z.object({
  */
 export const zExpenseDeleteIn = z.object({
     reason: z.string().min(5).max(280).nullish()
+});
+
+/**
+ * FeaturesRead
+ */
+export const zFeaturesRead = z.object({
+    sheets: z.boolean(),
+    push: z.boolean(),
+    assistant: z.boolean(),
+    voice: z.boolean()
+});
+
+/**
+ * ConfigRead
+ */
+export const zConfigRead = z.object({
+    min_app_version: z.string(),
+    features: zFeaturesRead
 });
 
 /**
@@ -211,6 +237,14 @@ export const zMembershipRead = z.object({
     member_id: z.uuid(),
     role: z.string(),
     status: z.string()
+});
+
+/**
+ * MonthTotalRead
+ */
+export const zMonthTotalRead = z.object({
+    month: z.string(),
+    total_cents: z.int()
 });
 
 /**
@@ -506,7 +540,49 @@ export const zSummaryRead = z.object({
     count: z.int(),
     total_cents: z.int(),
     by_category: z.array(zCategoryTotalRead),
-    by_payer: z.array(zPayerTotalRead)
+    by_payer: z.array(zPayerTotalRead),
+    by_month: z.array(zMonthTotalRead)
+});
+
+/**
+ * TranscriptRead
+ */
+export const zTranscriptRead = z.object({
+    text: z.string()
+});
+
+/**
+ * UIMessagePart
+ */
+export const zUiMessagePart = z.object({
+    type: z.string().max(64),
+    text: z.string().max(20000).nullish(),
+    data: z.unknown().optional()
+});
+
+/**
+ * UIMessageIn
+ */
+export const zUiMessageIn = z.object({
+    id: z.string().max(128).nullish(),
+    role: z.enum([
+        'system',
+        'user',
+        'assistant'
+    ]),
+    parts: z.array(zUiMessagePart).max(100).optional()
+});
+
+/**
+ * AssistantMessagesIn
+ */
+export const zAssistantMessagesIn = z.object({
+    id: z.string().max(128).nullish(),
+    messages: z.array(zUiMessageIn).min(1).max(200),
+    trigger: z.string().max(64).nullish(),
+    messageId: z.string().max(128).nullish(),
+    source: z.enum(['ai_text', 'ai_voice']).optional().default('ai_text'),
+    locale: z.enum(['es', 'en']).optional().default('es')
 });
 
 /**

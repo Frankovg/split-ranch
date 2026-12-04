@@ -39,6 +39,10 @@ Read from the environment or `apps/api/.env` (names match the root `.env.example
 | `SENTRY_DSN` | API | Sentry is initialised only when set (`send_default_pii=False`) |
 | `EXPO_ACCESS_TOKEN` | API | optional bearer token for the Expo Push Service; required once "enhanced security for push notifications" is on for the Expo account. Secret |
 | `PUSH_ENABLED` | API | `false` stops all push notifications (default `true`; tests turn it off) |
+| `ANTHROPIC_API_KEY` | API | Anthropic Console key for the AI assistant (docs/07); without it the assistant is off (`/config` says so, its route answers 503). Secret; tests ignore it |
+| `AI_MODEL` / `AI_EFFORT` / `AI_MAX_TOKENS` / `AI_MAX_TOOL_ROUNDS` / `AI_TIMEOUT_SECONDS` | API | assistant tuning: `claude-haiku-5-5`, `low`, `4000`, `6`, `60` by default |
+| `GROQ_API_KEY` | API | Groq key for the assistant's voice input (docs/07); needs `ANTHROPIC_API_KEY` too. Without it voice is off (`/config` says so, `/transcribe` answers 503). Secret; tests ignore it |
+| `STT_MODEL` / `STT_TIMEOUT_SECONDS` | API | speech to text: `whisper-large-v3`, `30` by default |
 | `APP_ENV` | all | `dev` / `test` / `staging` / `prod` (`/v1/docs` is disabled in prod) |
 | `TEST_DATABASE_URL` | tests | optional, see below |
 

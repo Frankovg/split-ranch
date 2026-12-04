@@ -141,6 +141,12 @@ class PayerTotalRead(ReadModel):
     total_cents: int
 
 
+class MonthTotalRead(ReadModel):
+    # "YYYY-MM" of the expense dates (the group's calendar days, no time zone involved).
+    month: str
+    total_cents: int
+
+
 class SummaryRead(ReadModel):
     """Totals of the live expenses matching the list filters.
 
@@ -152,3 +158,5 @@ class SummaryRead(ReadModel):
     total_cents: int
     by_category: list[CategoryTotalRead]
     by_payer: list[PayerTotalRead]
+    # Months with expenses only, oldest first.
+    by_month: list[MonthTotalRead]

@@ -103,7 +103,7 @@ The app generates each expense and payment `id` (a random UUID) before sending i
 | Feature | Likely tables |
 |---|---|
 | Google Sheets | spreadsheet id on `groups`, a sync hash per exported month |
-| AI | `expenses.status` ('draft','confirmed'), `expenses.source_transcript`, usage counters |
+| AI assistant | none: no draft status, no stored transcript or conversation, no usage table ([07](07-future-ai.md)); expenses keep `source` (`ai_text`, `ai_voice`) |
 
 ## Integrity guarantees in the database
 - `amount_cents > 0` on expenses and payments; share sums checked by a deferred trigger.

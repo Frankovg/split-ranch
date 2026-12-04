@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPie, percentOf, REST_COLOR, REST_KEY } from './insights';
+import { buildPie, percentOf, REST_COLOR, REST_KEY } from './pie';
 
 const total = (key: string, cents: number) => ({ key, label: key.toUpperCase(), cents });
 

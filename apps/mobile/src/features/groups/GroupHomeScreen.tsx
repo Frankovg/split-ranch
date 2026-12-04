@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
+import Sparkles from 'lucide-react-native/icons/sparkles';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
@@ -8,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { Collapsible, CollapsibleChevron } from '@/components/Collapsible';
 import { EmptyState } from '@/components/EmptyState';
-import { Fab, FAB_CLEARANCE, FabSkeleton } from '@/components/Fab';
+import { FabButton, FAB_CLEARANCE, FabRow, FabSkeleton, SmallFab } from '@/components/Fab';
 import { MoneyText } from '@/components/MoneyText';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,14 @@ import { currentMoneyLocale } from '@/i18n';
 import { displayMoney } from '@/lib/money';
 import { spokenMoney } from '@/lib/money/spoken';
 import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
-import { useBalance, useCategories, useExpensesInfinite, useGroup, useSummary } from './api';
+import {
+  useAppConfig,
+  useBalance,
+  useCategories,
+  useExpensesInfinite,
+  useGroup,
+  useSummary,
+} from './api';
 import { categoriesById } from './categories';
 import {
   activeMembers,
@@ -51,6 +59,7 @@ export function GroupHomeScreen() {
   const expenses = useExpensesInfinite(groupId, ALL_EXPENSES);
   const categories = useCategories(groupId);
   const summary = useSummary(groupId, ALL_EXPENSES);
+  const assistantEnabled = useAppConfig().data?.features.assistant ?? false;
   useRefreshOnFocus(groupId);
   const { isRefetchingByUser, refetchByUser } = useRefreshByUser(
     group.refetch,
@@ -158,15 +167,38 @@ export function GroupHomeScreen() {
             />
           )}
         />
-        {/* A locked group takes no new expenses. */}
-        {g.locked ? null : (
-          <Fab
-            label={t('expenses.add')}
-            onPress={() =>
-              router.navigate({ pathname: '/group/[groupId]/expense/new', params: { groupId: g.id } })
-            }
-          />
-        )}
+        <FabRow
+          // Only when the server has the assistant configured (docs/07).
+          secondary={
+            assistantEnabled ? (
+              <SmallFab
+                icon={Sparkles}
+                label={t('assistant.open')}
+                hint={t('assistant.openHint')}
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/group/[groupId]/assistant',
+                    params: { groupId: g.id },
+                  })
+                }
+              />
+            ) : undefined
+          }
+          // A locked group takes no new expenses.
+          primary={
+            g.locked ? undefined : (
+              <FabButton
+                label={t('expenses.add')}
+                onPress={() =>
+                  router.navigate({
+                    pathname: '/group/[groupId]/expense/new',
+                    params: { groupId: g.id },
+                  })
+                }
+              />
+            )
+          }
+        />
       </View>
     </SafeAreaView>
   );
@@ -297,7 +329,8 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
                 : myNet < 0
                   ? t('money.youOwe', { amount: spokenMoney(-myNet, t) })
                   : t('money.settled')
-            }>
+            }
+          >
             {myNet > 0
               ? t('money.youAreOwed', { amount: displayMoney(myNet, locale) })
               : myNet < 0
@@ -309,7 +342,8 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
           {pending > 0 ? (
             <Text
               className='text-sm text-muted-foreground'
-              accessibilityLabel={t('home.pendingFolded', { amount: spokenMoney(pending, t) })}>
+              accessibilityLabel={t('home.pendingFolded', { amount: spokenMoney(pending, t) })}
+            >
               {t('home.pendingFolded', { amount: displayMoney(pending, locale) })}
             </Text>
           ) : null}
@@ -326,7 +360,8 @@ function BalanceCard({ group, balance }: { group: Group; balance: GroupBalance }
                 from: memberName(group, s.from_member_id, t),
                 to: memberName(group, s.to_member_id, t),
                 amount: spokenMoney(s.amount_cents, t),
-              })}>
+              })}
+            >
               {t('settle.suggestion', {
                 from: memberName(group, s.from_member_id, t),
                 to: memberName(group, s.to_member_id, t),

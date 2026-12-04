@@ -38,6 +38,7 @@ from split_ranch.schemas.expenses import (
     ExpensePreviewIn,
     ExpenseRead,
     ExpenseUpdate,
+    MonthTotalRead,
     PayerTotalRead,
     RevisionRead,
     SplitPreviewRead,
@@ -355,16 +356,14 @@ def create_expense(
     actor: GroupActor,
     data: ExpenseCreate,
     *,
-    trusted_source: bool = False,
     notifier: Notifier = _NO_NOTIFIER,
 ) -> CreateResult:
-    """Create an expense. Public clients may only use `source='manual'`.
+    """Create an expense. `source` is a label the client declares (`ai_text` / `ai_voice`
+    when the user confirms an assistant proposal, docs/07).
 
     Idempotent through the client-generated `id`: retrying the same expense returns the
     stored one (200); the same id with a different payload is `409 id_conflict`.
     """
-    if data.source != "manual" and not trusted_source:
-        raise Unprocessable("Only manual expenses can be created by clients", code="invalid_source")
     group = lock_group_for_balance_write(session, actor.group_id)
 
     if (replay := _replay_create(session, actor, group, data)) is not None:
@@ -492,6 +491,9 @@ def get_summary(
         total_cents=rows.total_cents,
         by_category=[CategoryTotalRead(category_id=c, total_cents=t) for c, t in rows.by_category],
         by_payer=[PayerTotalRead(member_id=m, total_cents=t) for m, t in rows.by_payer],
+        by_month=[
+            MonthTotalRead(month=m.strftime("%Y-%m"), total_cents=t) for m, t in rows.by_month
+        ],
     )
 
 

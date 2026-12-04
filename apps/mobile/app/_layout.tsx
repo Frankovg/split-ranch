@@ -1,3 +1,4 @@
+import '@/lib/polyfills';
 import '../global.css';
 import '@/i18n';
 

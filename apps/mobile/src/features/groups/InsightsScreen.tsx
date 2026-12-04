@@ -4,9 +4,17 @@ import ChartPie from 'lucide-react-native/icons/chart-pie';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { PieChart } from 'react-native-gifted-charts';
+import { RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Donut,
+  Legend,
+  LEGEND_ROW_HEIGHT,
+  PIE_INNER_RADIUS,
+  PIE_RADIUS,
+  Swatch,
+} from '@/components/charts/Donut';
+import { buildPie } from '@/components/charts/pie';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenBackground } from '@/components/ScreenBackground';
@@ -24,12 +32,11 @@ import { useRefreshByUser, useRefreshOnFocus } from '@/lib/query/refresh';
 import { cn } from '@/lib/utils';
 import { isOneOf } from '@/lib/one-of';
 import { useAppColorScheme } from '@/theme/ThemeSync';
-import { type ColorScheme, tokenColor } from '@/theme/tokens';
+import { tokenColor } from '@/theme/tokens';
 import { useCategories, useGroup, useSummary } from './api';
 import { categoryLabels } from './categories';
 import { ErrorScreen } from './components';
 import { monthLabel, monthRange, yearRange } from './dates';
-import { buildPie, percentOf, type PieModel, type Slice } from './insights';
 import { useGroupId } from './route';
 import type { DateRange, Summary } from './types';
 
@@ -38,13 +45,6 @@ type Scope = 'group' | 'me';
 
 const PERIODS = ['month', 'year', 'all'] as const satisfies readonly Period[];
 const SCOPES = ['group', 'me'] as const satisfies readonly Scope[];
-/** Legend rows shown before the legend scrolls. */
-const LEGEND_VISIBLE_ROWS = 5;
-const LEGEND_ROW_HEIGHT = 28;
-const PIE_RADIUS = 76;
-const PIE_INNER_RADIUS = 54;
-/** Alpha of the slices that are not selected, so the selected one stands out. */
-const DIMMED_SLICE_ALPHA = 0.35;
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
@@ -377,120 +377,4 @@ function CategoryBreakdown({
       </Card>
     </>
   );
-}
-
-function Donut({
-  pie,
-  scheme,
-  selectedKey,
-  onToggle,
-  locale,
-}: {
-  pie: PieModel;
-  scheme: ColorScheme;
-  selectedKey: string | undefined;
-  onToggle: (key: string) => void;
-  locale: string;
-}) {
-  const { t } = useTranslation();
-  const surface = tokenColor(scheme, 'card');
-  const selected = pie.slices.find((s) => s.key === selectedKey);
-  // A single slice needs no gap stroke: it would draw a seam at 12 o'clock.
-  const stroke = pie.slices.length > 1 ? 2 : 0;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${t('insights.total')}: ${spokenMoney(pie.totalCents, t)}`}
-      importantForAccessibility='yes'
-    >
-      <PieChart
-        donut
-        radius={PIE_RADIUS}
-        innerRadius={PIE_INNER_RADIUS}
-        innerCircleColor={surface}
-        strokeColor={surface}
-        strokeWidth={stroke}
-        extraRadius={6}
-        data={pie.slices.map((s) => ({
-          value: s.cents,
-          color: tokenColor(
-            scheme,
-            s.color,
-            selected && s.key !== selected.key ? DIMMED_SLICE_ALPHA : undefined,
-          ),
-          focused: s.key === selectedKey,
-          onPress: () => onToggle(s.key),
-        }))}
-        centerLabelComponent={() => (
-          <View className='items-center px-1' style={{ maxWidth: PIE_INNER_RADIUS * 2 - 8 }}>
-            <Text className='text-xs text-muted-foreground' numberOfLines={1}>
-              {selected
-                ? `${selected.label} · ${percentOf(selected.cents, pie.totalCents)}%`
-                : t('insights.total')}
-            </Text>
-            <Text
-              className='text-sm font-semibold tabular-nums'
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {displayMoney(selected ? selected.cents : pie.totalCents, locale)}
-            </Text>
-          </View>
-        )}
-      />
-    </View>
-  );
-}
-
-/** Category names with their slice colour; scrolls once it has more than five rows. */
-function Legend({
-  pie,
-  scheme,
-  selectedKey,
-  onToggle,
-}: {
-  pie: PieModel;
-  scheme: ColorScheme;
-  selectedKey: string | undefined;
-  onToggle: (key: string) => void;
-}) {
-  const scrolls = pie.slices.length > LEGEND_VISIBLE_ROWS;
-  return (
-    <ScrollView
-      className='flex-1'
-      style={{ maxHeight: LEGEND_VISIBLE_ROWS * LEGEND_ROW_HEIGHT }}
-      scrollEnabled={scrolls}
-      nestedScrollEnabled
-      showsVerticalScrollIndicator={false}
-    >
-      {pie.slices.map((slice: Slice) => {
-        const selected = slice.key === selectedKey;
-        return (
-          <Pressable
-            key={slice.key}
-            accessibilityRole='button'
-            accessibilityState={{ selected }}
-            onPress={() => onToggle(slice.key)}
-            style={{ height: LEGEND_ROW_HEIGHT }}
-            className={cn(
-              'flex-row items-center gap-2 rounded-sm px-1 active:bg-accent',
-              selectedKey !== undefined && !selected && 'opacity-50',
-            )}
-          >
-            <Swatch color={tokenColor(scheme, slice.color)} />
-            <Text className={cn('flex-1 text-sm', selected && 'font-semibold')} numberOfLines={1}>
-              {slice.label}
-            </Text>
-            <Text className='text-xs tabular-nums text-muted-foreground'>
-              {percentOf(slice.cents, pie.totalCents)}%
-            </Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
-function Swatch({ color }: { color: string }) {
-  return <View className='h-3 w-3 rounded-sm' style={{ backgroundColor: color }} />;
 }

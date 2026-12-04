@@ -44,7 +44,8 @@ const es = {
     failed: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
     signOut: 'Cerrar sesión',
     signingOut: 'Cerrando sesión…',
-    signedOutThisDeviceOnly: 'Se cerró la sesión en este móvil, pero no se pudo cerrar en tus otros dispositivos.',
+    signedOutThisDeviceOnly:
+      'Se cerró la sesión en este móvil, pero no se pudo cerrar en tus otros dispositivos.',
     signOutFailed: 'No se pudo cerrar la sesión. Inténtalo de nuevo.',
     signIn: 'Iniciar sesión',
     signedOut: 'No has iniciado sesión. Las Cuentas rápidas funcionan igualmente.',
@@ -71,7 +72,8 @@ const es = {
     memberCount_one: '{{count}} miembro',
     memberCount_other: '{{count}} miembros',
     createTitle: 'Crea un grupo',
-    createBody: 'Un grupo reúne a las personas con las que compartes gastos: un piso, un viaje, una pareja…',
+    createBody:
+      'Un grupo reúne a las personas con las que compartes gastos: un piso, un viaje, una pareja…',
     name: 'Nombre del grupo',
     namePlaceholder: 'Piso de Gràcia',
     create: 'Crear grupo',
@@ -90,10 +92,12 @@ const es = {
     presetsHint: 'Elige una categoría según la descripción del gasto.',
     options: 'Opciones',
     confirmPayments: 'Confirmar al recibir un pago',
-    confirmPaymentsHint: 'Quien recibe el dinero confirma que le llegó. Si lo apagas, los pagos cuentan en el balance en cuanto se registran.',
+    confirmPaymentsHint:
+      'Quien recibe el dinero confirma que le llegó. Si lo apagas, los pagos cuentan en el balance en cuanto se registran.',
     optionsFailed: 'No se pudo guardar la opción.',
     lockGroup: 'Bloquear grupo',
-    lockGroupHint: 'Congela el grupo: se puede ver, pero nadie puede añadir, editar ni borrar gastos ni registrar pagos hasta que se desbloquee.',
+    lockGroupHint:
+      'Congela el grupo: se puede ver, pero nadie puede añadir, editar ni borrar gastos ni registrar pagos hasta que se desbloquee.',
     lockedTitle: 'Grupo bloqueado',
     lockedNotice: 'Solo lectura. Desbloquéalo en los ajustes del grupo para hacer cambios.',
     menu: 'Más opciones',
@@ -108,13 +112,16 @@ const es = {
     inviteFailed: 'No se pudo crear la invitación.',
     leave: 'Salir del grupo',
     leaveTitle: '¿Salir de «{{name}}»?',
-    leaveBody: 'Solo puedes salir con tu balance a cero. Si eres el administrador, el rol pasa a otra persona.',
+    leaveBody:
+      'Solo puedes salir con tu balance a cero. Si eres el administrador, el rol pasa a otra persona.',
     remove: 'Quitar',
     removeTitle: 'Quitar a {{name}}',
     removeBody: 'Solo se puede quitar a alguien con su balance a cero.',
-    settleFirst: 'Primero hay que quedar en paz: el balance debe ser cero, sin pagos pendientes ni en disputa.',
+    settleFirst:
+      'Primero hay que quedar en paz: el balance debe ser cero, sin pagos pendientes ni en disputa.',
     deleteTitle: 'Eliminar el grupo',
-    deleteBody: 'Solo el administrador puede eliminar «{{name}}», y solo cuando todos estén en paz.',
+    deleteBody:
+      'Solo el administrador puede eliminar «{{name}}», y solo cuando todos estén en paz.',
     deleteConfirm: 'Escribe el nombre del grupo para confirmar',
     delete: 'Eliminar el grupo',
   },
@@ -139,6 +146,68 @@ const es = {
     emptyMine: 'No tienes gastos en este periodo',
     count_one: '{{count}} gasto',
     count_other: '{{count}} gastos',
+  },
+  assistant: {
+    title: 'Asistente',
+    open: 'Asistente',
+    openHint: 'Pregunta por los gastos del grupo',
+    introTitle: '¿En qué te ayudo?',
+    intro: 'Pregunta por los gastos del grupo o cuéntame uno nuevo.',
+    placeholder: 'Pregunta o cuéntame un gasto…',
+    send: 'Enviar',
+    stop: 'Detener',
+    retry: 'Reintentar',
+    you: 'Tú',
+    thinking: 'Pensando…',
+    newChat: 'Nuevo chat',
+    newChatTitle: '¿Empezar un chat nuevo?',
+    newChatBody: 'Se borra esta conversación. Los gastos que ya guardaste no cambian.',
+    newChatConfirm: 'Borrar y empezar',
+    tool: {
+      search_expenses: 'Buscando gastos…',
+      get_expense: 'Mirando el gasto…',
+      spending_summary: 'Sumando gastos…',
+      get_balance: 'Calculando el balance…',
+      propose_expense: 'Preparando el gasto…',
+    },
+    chartPeriod: '{{from}} – {{to}}',
+    voice: {
+      record: 'Grabar un mensaje de voz',
+      stopRecording: 'Terminar y transcribir',
+      holdHint: 'Mantén pulsado para hablar',
+      tapHint: 'Toca para empezar a grabar y otra vez para terminar',
+      transcribing: 'Transcribiendo…',
+      recordingHint: 'Suelta para transcribir · desliza para cancelar',
+      releaseToCancel: 'Suelta para cancelar',
+      errors: {
+        permission: 'Sin permiso para el micrófono: actívalo en los ajustes del teléfono.',
+        unavailable: 'El dictado no está disponible ahora.',
+        upstream: 'No pude transcribir el audio. Prueba de nuevo.',
+        tooLong: 'La grabación es demasiado larga.',
+        tooShort: 'No se oyó nada. Mantén pulsado mientras hablas.',
+        offline: 'Necesitas conexión para dictar.',
+        generic: 'No se pudo grabar el audio.',
+      },
+    },
+    proposal: {
+      title: 'Nuevo gasto',
+      paidBy: 'Pagó {{name}}',
+      shares: 'Cómo se divide',
+      confirm: 'Confirmar',
+      dismiss: 'Descartar',
+      saved: 'Guardado',
+      replaced: '«{{description}}»: reemplazado por la corrección.',
+    },
+    errors: {
+      upstream: 'No pude responder. Prueba de nuevo.',
+      refused: 'No puedo ayudar con eso.',
+      incomplete: 'Me quedé a medias. Reformula la pregunta.',
+      unavailable: 'El asistente no está disponible ahora.',
+      rateLimited: 'Demasiadas preguntas seguidas. Espera un momento.',
+      tooLong: 'La pregunta es demasiado larga.',
+      offline: 'Necesitas conexión para usar el asistente.',
+      generic: 'Algo salió mal. Prueba de nuevo.',
+    },
   },
   settle: {
     title: 'Saldar cuentas',
@@ -226,7 +295,8 @@ const es = {
     deleteBody: '«{{description}}» dejará de contar en el balance. Queda en el historial.',
     memberLeft: 'Este gasto incluye a alguien que ya salió del grupo y no se puede cambiar.',
     conflictTitle: 'Este gasto cambió',
-    conflictBody: 'Alguien lo modificó mientras lo editabas. Recarga para ver la última versión; perderás los cambios que no guardaste.',
+    conflictBody:
+      'Alguien lo modificó mientras lo editabas. Recarga para ver la última versión; perderás los cambios que no guardaste.',
     conflictReload: 'Recargar',
     spentIn: 'Gastado en {{month}}',
     spentAll: 'Gastado en total',
@@ -276,7 +346,8 @@ const es = {
     updateFailed: 'No se pudo guardar la categoría.',
     notFound: 'Esta categoría ya no existe.',
     deleteTitle: '¿Eliminar «{{name}}»?',
-    deleteBody: 'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
+    deleteBody:
+      'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
     deleteFailed: 'No se pudo eliminar la categoría.',
     default: {
       ticket: 'Ocio',
@@ -303,8 +374,10 @@ const es = {
     },
     summaryEqual: 'Partes iguales entre todos.',
     summaryCustom: 'Personalizado: {{parts}}',
-    membersChanged: 'Los miembros han cambiado desde que se guardó esta división: revisa los porcentajes.',
-    onlyNew: 'Los cambios solo se aplican a los gastos que se añadan a partir de ahora; los existentes mantienen su división.',
+    membersChanged:
+      'Los miembros han cambiado desde que se guardó esta división: revisa los porcentajes.',
+    onlyNew:
+      'Los cambios solo se aplican a los gastos que se añadan a partir de ahora; los existentes mantienen su división.',
     saveFailed: 'No se pudo guardar la división.',
   },
   presets: {
@@ -368,7 +441,8 @@ const es = {
     blockedTitle: 'Las notificaciones están bloqueadas',
     blockedBody: 'Actívalas para Splitranch en los ajustes del sistema para recibir avisos.',
     openSettings: 'Abrir ajustes',
-    footer: 'Nunca te avisamos de lo que haces tú. Puedes silenciar cada tipo también desde los ajustes de Android.',
+    footer:
+      'Nunca te avisamos de lo que haces tú. Puedes silenciar cada tipo también desde los ajustes de Android.',
     saveError: 'No se pudo guardar. Inténtalo de nuevo.',
     channels: {
       expenses: 'Gastos',
@@ -499,7 +573,7 @@ const es = {
     title: 'Privacidad',
     heroTitle: 'Tu privacidad, en claro',
     heroBody: 'Lo esencial en un minuto. El detalle legal, justo debajo.',
-    updated: 'Actualizada el 27 de noviembre de 2026',
+    updated: 'Actualizada el 4 de diciembre de 2026',
     summary: 'En corto',
     dataTitle: 'Qué guardamos',
     dataBody: 'Tu nombre, email y foto de Google, y lo que registras en tus grupos.',
@@ -508,26 +582,29 @@ const es = {
     purposeTitle: 'Para qué',
     purposeBody: 'Solo para que la app funcione. Sin anuncios, sin rastreo y sin vender nada.',
     whereTitle: 'Dónde',
-    whereBody: 'En servidores de la Unión Europea (Fráncfort).',
+    whereBody:
+      'En servidores de la Unión Europea (Fráncfort). Si usas el asistente, lo que le escribes o dictas se procesa en EE. UU.',
     rightsTitle: 'Tú decides',
     rightsBody: 'Puedes ver, corregir, llevarte o borrar tus datos cuando quieras.',
     detail: 'El detalle',
     controllerTitle: 'Responsable',
-    controllerBody: 'Franco Gabriel Amoroso es el responsable del tratamiento de tus datos. Contacto: {{email}}.',
+    controllerBody:
+      'Franco Gabriel Amoroso es el responsable del tratamiento de tus datos. Contacto: {{email}}.',
     processingTitle: 'Datos, fines y base legal',
     processingBody:
       '• Cuenta (nombre, email y foto que da Google al iniciar sesión): para identificarte. Base: ejecución del contrato (art. 6.1.b RGPD).\n' +
       '• Grupos, gastos, pagos e historial: para calcular quién debe a quién. Los ven los miembros de cada grupo. Base: contrato.\n' +
       '• Token de notificaciones e idioma del móvil: para avisarte, solo si lo permites. Se desactiva en Ajustes. Base: consentimiento.\n' +
-      '• Registros técnicos (IP, dispositivo, errores): para mantener el servicio seguro y corregir fallos. Base: interés legítimo.\n\n' +
-      'No tomamos decisiones automatizadas ni creamos perfiles.',
+      '• Registros técnicos (IP, dispositivo, errores): para mantener el servicio seguro y corregir fallos. Base: interés legítimo.\n' +
+      '• Asistente, solo si lo usas: lo que le escribes y los datos del grupo que necesita para responder (nombres de los miembros, categorías, descripciones e importes de gastos) se envían a Anthropic para generar la respuesta. Si dictas, el audio se envía a Groq para pasarlo a texto. No guardamos la conversación ni el audio. Base: ejecución del contrato.\n\n' +
+      'No tomamos decisiones automatizadas ni creamos perfiles. El asistente solo propone gastos: no se guarda nada hasta que tú lo confirmas.',
     sharingTitle: 'Con quién y dónde',
     sharingBody:
-      'Solo con los proveedores que hacen funcionar la app, como encargados del tratamiento: Supabase (base de datos e inicio de sesión, UE), Render (servidor, UE), GitHub (copias de seguridad cifradas), Google (inicio de sesión), Expo (notificaciones) y Sentry (informes de errores).\n\n' +
+      'Solo con los proveedores que hacen funcionar la app, como encargados del tratamiento: Supabase (base de datos e inicio de sesión, UE), Render (servidor, UE), GitHub (copias de seguridad cifradas), Google (inicio de sesión), Expo (notificaciones), Sentry (informes de errores), Anthropic (respuestas del asistente, EE. UU.) y Groq (transcripción de voz, EE. UU.).\n\n' +
       'Si alguno trata datos fuera del Espacio Económico Europeo, lo hace con las cláusulas contractuales tipo de la Comisión Europea o el Marco de Privacidad de Datos UE-EE. UU. Nunca vendemos ni cedemos tus datos.',
     retentionTitle: 'Cuánto tiempo',
     retentionBody:
-      'Tu cuenta, mientras la tengas. Los gastos de un grupo, mientras el grupo exista: forman parte de las cuentas de los demás miembros. Los registros técnicos, como máximo 90 días, y las copias de seguridad cifradas, 60 días.',
+      'Tu cuenta, mientras la tengas. Los gastos de un grupo, mientras el grupo exista: forman parte de las cuentas de los demás miembros. Los registros técnicos, como máximo 90 días, y las copias de seguridad cifradas, 60 días. Las conversaciones con el asistente y las grabaciones no las guardamos: se borran al salir del chat o al terminar la transcripción.',
     deletionTitle: 'Borrar tu cuenta',
     deletionBody:
       'Desde Ajustes → Cuenta, con tus saldos a cero. Sales de tus grupos, borramos tu nombre, email, foto y avisos, y eliminamos tu acceso. Los gastos y pagos que ya están en un grupo se quedan a nombre de «Exmiembro», para que las cuentas de los demás sigan cuadrando.',

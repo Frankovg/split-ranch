@@ -62,9 +62,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Config V1 Config Get"
+                  "$ref": "#/components/schemas/ConfigRead"
                 }
               }
             }
@@ -3248,10 +3246,220 @@
           }
         }
       }
+    },
+    "/v1/groups/{group_id}/assistant/messages": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Post Message",
+        "operationId": "post_message_v1_groups__group_id__assistant_messages_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantMessagesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "AI SDK UI message stream (Server-Sent Events)",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{group_id}/assistant/transcribe": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Transcribe",
+        "operationId": "transcribe_v1_groups__group_id__assistant_transcribe_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_v1_groups__group_id__assistant_transcribe_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AssistantMessagesIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/UIMessageIn"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Messages"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          },
+          "messageId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messageid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ai_text",
+              "ai_voice"
+            ],
+            "title": "Source",
+            "default": "ai_text"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale",
+            "default": "es"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "title": "AssistantMessagesIn"
+      },
       "BalanceRead": {
         "properties": {
           "member_id": {
@@ -3314,6 +3522,30 @@
           "basis_points"
         ],
         "title": "BasisPointsShare"
+      },
+      "Body_transcribe_v1_groups__group_id__assistant_transcribe_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Recorded speech (m4a, at most 2 MB)"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "locale"
+        ],
+        "title": "Body_transcribe_v1_groups__group_id__assistant_transcribe_post"
       },
       "CategoryCreate": {
         "properties": {
@@ -3619,6 +3851,23 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CategoryUpdate"
+      },
+      "ConfigRead": {
+        "properties": {
+          "min_app_version": {
+            "type": "string",
+            "title": "Min App Version"
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeaturesRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_app_version",
+          "features"
+        ],
+        "title": "ConfigRead"
       },
       "EqualSplit": {
         "properties": {
@@ -4369,6 +4618,34 @@
         "title": "ExpenseUpdate",
         "description": "Only the fields sent change. Sending `split` or `participants` re-splits the expense\nwith today's rules and members; any other edit keeps its participants and inputs."
       },
+      "FeaturesRead": {
+        "properties": {
+          "sheets": {
+            "type": "boolean",
+            "title": "Sheets"
+          },
+          "push": {
+            "type": "boolean",
+            "title": "Push"
+          },
+          "assistant": {
+            "type": "boolean",
+            "title": "Assistant"
+          },
+          "voice": {
+            "type": "boolean",
+            "title": "Voice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sheets",
+          "push",
+          "assistant",
+          "voice"
+        ],
+        "title": "FeaturesRead"
+      },
       "GroupBalanceRead": {
         "properties": {
           "balances": {
@@ -4845,6 +5122,24 @@
           "status"
         ],
         "title": "MembershipRead"
+      },
+      "MonthTotalRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "total_cents": {
+            "type": "integer",
+            "title": "Total Cents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "total_cents"
+        ],
+        "title": "MonthTotalRead"
       },
       "NotificationPrefs": {
         "properties": {
@@ -5631,6 +5926,13 @@
             },
             "type": "array",
             "title": "By Payer"
+          },
+          "by_month": {
+            "items": {
+              "$ref": "#/components/schemas/MonthTotalRead"
+            },
+            "type": "array",
+            "title": "By Month"
           }
         },
         "type": "object",
@@ -5638,10 +5940,91 @@
           "count",
           "total_cents",
           "by_category",
-          "by_payer"
+          "by_payer",
+          "by_month"
         ],
         "title": "SummaryRead",
         "description": "Totals of the live expenses matching the list filters.\n\nBy default full amounts of shared (non-personal) expenses; with `mine=true` only the\ncaller's share of each expense they take part in, personal expenses included."
+      },
+      "TranscriptRead": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptRead"
+      },
+      "UIMessageIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/UIMessagePart"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "UIMessageIn"
+      },
+      "UIMessagePart": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Type"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "data": {
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "UIMessagePart"
       },
       "ValidationError": {
         "properties": {

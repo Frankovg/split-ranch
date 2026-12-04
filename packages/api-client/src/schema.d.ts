@@ -577,10 +577,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{group_id}/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Message */
+        post: operations["post_message_v1_groups__group_id__assistant_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/assistant/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribe_v1_groups__group_id__assistant_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssistantMessagesIn */
+        AssistantMessagesIn: {
+            /** Id */
+            id?: string | null;
+            /** Messages */
+            messages: components["schemas"]["UIMessageIn"][];
+            /** Trigger */
+            trigger?: string | null;
+            /** Messageid */
+            messageId?: string | null;
+            /**
+             * Source
+             * @default ai_text
+             * @enum {string}
+             */
+            source?: "ai_text" | "ai_voice";
+            /**
+             * Locale
+             * @default es
+             * @enum {string}
+             */
+            locale?: "es" | "en";
+        };
         /** BalanceRead */
         BalanceRead: {
             /**
@@ -614,6 +671,19 @@ export interface components {
             member_id: string;
             /** Basis Points */
             basis_points: number;
+        };
+        /** Body_transcribe_v1_groups__group_id__assistant_transcribe_post */
+        Body_transcribe_v1_groups__group_id__assistant_transcribe_post: {
+            /**
+             * File
+             * @description Recorded speech (m4a, at most 2 MB)
+             */
+            file: string;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
         };
         /** CategoryCreate */
         CategoryCreate: {
@@ -706,6 +776,12 @@ export interface components {
             color?: string | null;
             /** Sort Key */
             sort_key?: number | null;
+        };
+        /** ConfigRead */
+        ConfigRead: {
+            /** Min App Version */
+            min_app_version: string;
+            features: components["schemas"]["FeaturesRead"];
         };
         /** EqualSplit */
         EqualSplit: {
@@ -932,6 +1008,17 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** FeaturesRead */
+        FeaturesRead: {
+            /** Sheets */
+            sheets: boolean;
+            /** Push */
+            push: boolean;
+            /** Assistant */
+            assistant: boolean;
+            /** Voice */
+            voice: boolean;
+        };
         /** GroupBalanceRead */
         GroupBalanceRead: {
             /** Balances */
@@ -1116,6 +1203,13 @@ export interface components {
             role: string;
             /** Status */
             status: string;
+        };
+        /** MonthTotalRead */
+        MonthTotalRead: {
+            /** Month */
+            month: string;
+            /** Total Cents */
+            total_cents: number;
         };
         /**
          * NotificationPrefs
@@ -1422,6 +1516,34 @@ export interface components {
             by_category: components["schemas"]["CategoryTotalRead"][];
             /** By Payer */
             by_payer: components["schemas"]["PayerTotalRead"][];
+            /** By Month */
+            by_month: components["schemas"]["MonthTotalRead"][];
+        };
+        /** TranscriptRead */
+        TranscriptRead: {
+            /** Text */
+            text: string;
+        };
+        /** UIMessageIn */
+        UIMessageIn: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "system" | "user" | "assistant";
+            /** Parts */
+            parts?: components["schemas"]["UIMessagePart"][];
+        };
+        /** UIMessagePart */
+        UIMessagePart: {
+            /** Type */
+            type: string;
+            /** Text */
+            text?: string | null;
+            /** Data */
+            data?: unknown;
         };
         /** ValidationError */
         ValidationError: {
@@ -1463,8 +1585,10 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AssistantMessagesIn = components['schemas']['AssistantMessagesIn'];
 export type BalanceRead = components['schemas']['BalanceRead'];
 export type BasisPointsShare = components['schemas']['BasisPointsShare'];
+export type BodyTranscribeV1GroupsGroupIdAssistantTranscribePost = components['schemas']['Body_transcribe_v1_groups__group_id__assistant_transcribe_post'];
 export type CategoryCreate = components['schemas']['CategoryCreate'];
 export type CategoryPresetCreate = components['schemas']['CategoryPresetCreate'];
 export type CategoryPresetRead = components['schemas']['CategoryPresetRead'];
@@ -1472,6 +1596,7 @@ export type CategoryRead = components['schemas']['CategoryRead'];
 export type CategoryRuleRead = components['schemas']['CategoryRuleRead'];
 export type CategoryTotalRead = components['schemas']['CategoryTotalRead'];
 export type CategoryUpdate = components['schemas']['CategoryUpdate'];
+export type ConfigRead = components['schemas']['ConfigRead'];
 export type EqualSplit = components['schemas']['EqualSplit'];
 export type ExactShare = components['schemas']['ExactShare'];
 export type ExactSplit = components['schemas']['ExactSplit'];
@@ -1481,6 +1606,7 @@ export type ExpensePreviewIn = components['schemas']['ExpensePreviewIn'];
 export type ExpenseRead = components['schemas']['ExpenseRead'];
 export type ExpenseSnapshotRead = components['schemas']['ExpenseSnapshotRead'];
 export type ExpenseUpdate = components['schemas']['ExpenseUpdate'];
+export type FeaturesRead = components['schemas']['FeaturesRead'];
 export type GroupBalanceRead = components['schemas']['GroupBalanceRead'];
 export type GroupCreate = components['schemas']['GroupCreate'];
 export type GroupDeleteIn = components['schemas']['GroupDeleteIn'];
@@ -1495,6 +1621,7 @@ export type MeUpdate = components['schemas']['MeUpdate'];
 export type MemberRead = components['schemas']['MemberRead'];
 export type MemberRef = components['schemas']['MemberRef'];
 export type MembershipRead = components['schemas']['MembershipRead'];
+export type MonthTotalRead = components['schemas']['MonthTotalRead'];
 export type NotificationPrefs = components['schemas']['NotificationPrefs'];
 export type NotificationPrefsUpdate = components['schemas']['NotificationPrefsUpdate'];
 export type PageExpenseRead = components['schemas']['Page_ExpenseRead_'];
@@ -1515,6 +1642,9 @@ export type SplitPreviewRead = components['schemas']['SplitPreviewRead'];
 export type SplitRulesRead = components['schemas']['SplitRulesRead'];
 export type SuggestionRead = components['schemas']['SuggestionRead'];
 export type SummaryRead = components['schemas']['SummaryRead'];
+export type TranscriptRead = components['schemas']['TranscriptRead'];
+export type UiMessageIn = components['schemas']['UIMessageIn'];
+export type UiMessagePart = components['schemas']['UIMessagePart'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type WeightShare = components['schemas']['WeightShare'];
 export type WeightsSplit = components['schemas']['WeightsSplit'];
@@ -1577,9 +1707,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ConfigRead"];
                 };
             };
         };
@@ -3045,6 +3173,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_message_v1_groups__group_id__assistant_messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMessagesIn"];
+            };
+        };
+        responses: {
+            /** @description AI SDK UI message stream (Server-Sent Events) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_v1_groups__group_id__assistant_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_v1_groups__group_id__assistant_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptRead"];
                 };
             };
             /** @description Validation Error */
