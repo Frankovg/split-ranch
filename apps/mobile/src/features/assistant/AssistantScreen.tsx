@@ -1,0 +1,263 @@
+import { useChat } from '@ai-sdk/react';
+import ArrowUp from 'lucide-react-native/icons/arrow-up';
+import Sparkles from 'lucide-react-native/icons/sparkles';
+import Square from 'lucide-react-native/icons/square';
+import { type ComponentRef, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { OfflineNotice } from '@/components/OfflineNotice';
+import { ScreenBackground } from '@/components/ScreenBackground';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import { useGroupId } from '@/features/groups/route';
+import i18n from '@/i18n';
+import { cn } from '@/lib/utils';
+import { ChartPartView } from './ChartPart';
+import { assistantErrorKey } from './errors';
+import { type AssistantMessage, dataPartSchemas } from './parts';
+import { type AssistantLocale, createAssistantTransport } from './transport';
+
+/** The API refuses longer user messages (docs/07). */
+const MAX_MESSAGE_LENGTH = 2000;
+const TOOL_NAMES = ['search_expenses', 'get_expense', 'spending_summary', 'get_balance'] as const;
+type ToolName = (typeof TOOL_NAMES)[number];
+const SUGGESTIONS = ['month', 'balance', 'top'] as const;
+
+function isToolName(name: string): name is ToolName {
+  return (TOOL_NAMES as readonly string[]).includes(name);
+}
+
+function appLocale(): AssistantLocale {
+  return i18n.language.startsWith('en') ? 'en' : 'es';
+}
+
+/**
+ * The group's assistant (docs/07): a chat that answers questions about the group's
+ * expenses with text and charts. The conversation lives in this component only: leaving
+ * the screen clears it, and nothing is stored on the server either.
+ */
+export function AssistantScreen() {
+  const { t } = useTranslation();
+  const groupId = useGroupId();
+  const [transport] = useState(() => createAssistantTransport(groupId, appLocale()));
+  const [toolStatus, setToolStatus] = useState<ToolName | undefined>();
+  const [input, setInput] = useState('');
+  // Distance from the window top to this screen (status bar + header), for the keyboard.
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
+  const listRef = useRef<FlatList<AssistantMessage>>(null);
+
+  const { messages, sendMessage, status, error, stop, regenerate, clearError } =
+    useChat<AssistantMessage>({
+      transport,
+      dataPartSchemas,
+      onData: (part) => {
+        if (part.type === 'data-tool-status' && isToolName(part.data.name)) {
+          setToolStatus(part.data.name);
+        }
+      },
+      onFinish: () => setToolStatus(undefined),
+      onError: () => setToolStatus(undefined),
+    });
+
+  const busy = status === 'submitted' || status === 'streaming';
+  const last = messages.at(-1);
+  // Waiting for words: nothing streamed yet, or a tool is running between two rounds.
+  const waiting =
+    status === 'submitted' ||
+    (status === 'streaming' && (toolStatus !== undefined || last?.role !== 'assistant'));
+  const text = input.trim();
+
+  const send = (value: string) => {
+    if (!value || busy) return;
+    clearError();
+    setToolStatus(undefined);
+    void sendMessage({ text: value });
+    setInput('');
+  };
+
+  return (
+    <SafeAreaView edges={['bottom']} className='flex-1 bg-background'>
+      <ScreenBackground />
+      <View
+        ref={rootRef}
+        className='flex-1'
+        onLayout={() =>
+          rootRef.current?.measureInWindow((_x, y) => setKeyboardOffset(Math.max(0, y)))
+        }
+      >
+        <KeyboardAvoidingView
+          behavior='padding'
+          keyboardVerticalOffset={keyboardOffset}
+          className='flex-1'
+        >
+          <FlatList
+            ref={listRef}
+            data={messages}
+            keyExtractor={(m) => m.id}
+            contentContainerClassName='grow gap-3 px-4 py-4'
+            keyboardShouldPersistTaps='handled'
+            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+            ListHeaderComponent={<OfflineNotice />}
+            ListEmptyComponent={<Intro onPick={send} />}
+            renderItem={({ item }) => <MessageView message={item} />}
+            ListFooterComponent={
+              <View className='gap-3'>
+                {waiting ? (
+                  <View
+                    className='flex-row items-center gap-2 px-1'
+                    accessible
+                    accessibilityLiveRegion='polite'
+                  >
+                    <ActivityIndicator size='small' />
+                    <Text className='text-sm text-muted-foreground'>
+                      {toolStatus ? t(`assistant.tool.${toolStatus}`) : t('assistant.thinking')}
+                    </Text>
+                  </View>
+                ) : null}
+                {error && !busy ? (
+                  <View
+                    className='gap-2 rounded-lg border border-destructive/50 px-3 py-2'
+                    accessible
+                    accessibilityRole='alert'
+                    accessibilityLiveRegion='polite'
+                  >
+                    <Text className='text-sm'>
+                      {t(`assistant.errors.${assistantErrorKey(error)}`)}
+                    </Text>
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      className='self-start'
+                      onPress={() => {
+                        clearError();
+                        void regenerate();
+                      }}
+                    >
+                      <Text>{t('assistant.retry')}</Text>
+                    </Button>
+                  </View>
+                ) : null}
+              </View>
+            }
+          />
+          <View className='flex-row items-end gap-2 border-t border-border bg-background px-4 py-3'>
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder={t('assistant.placeholder')}
+              accessibilityLabel={t('assistant.placeholder')}
+              multiline
+              maxLength={MAX_MESSAGE_LENGTH}
+              className='max-h-32 min-h-11 flex-1 rounded-2xl border border-input px-4 py-2.5 font-sans text-base text-foreground focus:border-primary'
+              placeholderClassName='text-muted-foreground'
+            />
+            {busy ? (
+              <RoundButton icon={Square} label={t('assistant.stop')} onPress={() => void stop()} />
+            ) : (
+              <RoundButton
+                icon={ArrowUp}
+                label={t('assistant.send')}
+                disabled={!text}
+                onPress={() => send(text)}
+              />
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function RoundButton({
+  icon,
+  label,
+  disabled = false,
+  onPress,
+}: {
+  icon: typeof ArrowUp;
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole='button'
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      className={cn(
+        'h-11 w-11 items-center justify-center rounded-full bg-primary active:bg-primary/85',
+        disabled && 'opacity-40',
+      )}
+    >
+      <Icon as={icon} size={20} className='text-primary-foreground' />
+    </Pressable>
+  );
+}
+
+/** First screen: what the assistant does and three questions to start with. */
+function Intro({ onPick }: { onPick: (text: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <View className='flex-1 items-center justify-center gap-4 px-2 py-8'>
+      <Icon as={Sparkles} size={32} className='text-primary' />
+      <Text className='text-center text-muted-foreground'>{t('assistant.intro')}</Text>
+      <View className='w-full gap-2'>
+        {SUGGESTIONS.map((key) => {
+          const question = t(`assistant.suggestions.${key}`);
+          return (
+            <Button key={key} variant='outline' onPress={() => onPick(question)}>
+              <Text>{question}</Text>
+            </Button>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function MessageView({ message }: { message: AssistantMessage }) {
+  const { t } = useTranslation();
+  if (message.role === 'user') {
+    const text = message.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    return (
+      <View
+        className='max-w-[85%] self-end rounded-2xl rounded-br-sm bg-primary px-4 py-2.5'
+        accessible
+        accessibilityLabel={`${t('assistant.you')}: ${text}`}
+      >
+        <Text className='text-primary-foreground' selectable>
+          {text}
+        </Text>
+      </View>
+    );
+  }
+  if (message.role !== 'assistant') return null;
+  return (
+    <View className='gap-3 self-stretch'>
+      {message.parts.map((part, i) => {
+        if (part.type === 'text') {
+          return part.text ? (
+            <Text key={i} className='max-w-[95%] leading-6' selectable>
+              {part.text}
+            </Text>
+          ) : null;
+        }
+        if (part.type === 'data-chart')
+          return <ChartPartView key={part.id ?? i} chart={part.data} />;
+        return null;
+      })}
+    </View>
+  );
+}

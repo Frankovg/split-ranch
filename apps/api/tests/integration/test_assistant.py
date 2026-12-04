@@ -4,6 +4,7 @@ import copy
 import json
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,6 +15,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from split_ranch.assistant.model import RoundEnd, RoundEvent, TextDelta, UpstreamError
 from tests.conftest import FrozenClock, TestUser
 from tests.integration.helpers import House, add_expense, make_house, ok
+
+# tests/integration/test_assistant.py -> parents[4] is the repository root.
+CHART_FIXTURE = (
+    Path(__file__).resolve().parents[4]
+    / "apps"
+    / "mobile"
+    / "src"
+    / "features"
+    / "assistant"
+    / "fixtures"
+    / "chart.json"
+)
 
 
 class FakeModel:
@@ -190,18 +203,8 @@ def test_summary_tool_sends_exact_totals_and_a_chart(
     ]
     assert parts[4]["transient"] is True and parts[4]["data"] == {"name": "spending_summary"}
     chart = parts[5]["data"]
-    # Juli's half of each Transport expense, per month.
-    assert chart == {
-        "kind": "pie",
-        "title": "Nafta por mes",
-        "from": "2025-11-25",
-        "to": "2026-03-25",
-        "totalCents": 2275,
-        "slices": [
-            {"key": "2026-01", "label": "2026-01", "cents": 1500},
-            {"key": "2026-03", "label": "2026-03", "cents": 775},
-        ],
-    }
+    # Juli's half of each Transport expense, per month. The mobile tests parse the same file.
+    assert chart == json.loads(CHART_FIXTURE.read_text(encoding="utf-8"))
     # Two different text parts (one per round).
     assert parts[1]["id"] != parts[6]["id"]
     # Round 2 got the assistant content unchanged (thinking included) and the result.

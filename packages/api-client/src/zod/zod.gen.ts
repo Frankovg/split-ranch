@@ -107,6 +107,24 @@ export const zExpenseDeleteIn = z.object({
 });
 
 /**
+ * FeaturesRead
+ */
+export const zFeaturesRead = z.object({
+    sheets: z.boolean(),
+    push: z.boolean(),
+    assistant: z.boolean(),
+    voice: z.boolean()
+});
+
+/**
+ * ConfigRead
+ */
+export const zConfigRead = z.object({
+    min_app_version: z.string(),
+    features: zFeaturesRead
+});
+
+/**
  * GroupCreate
  */
 export const zGroupCreate = z.object({

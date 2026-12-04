@@ -72,6 +72,8 @@ export const PERSIST_DEHYDRATE_OPTIONS = {
 
 /** Query key factory (docs/05). Everything of a group lives under ['group', id]. */
 export const queryKeys = {
+  /** Public server config (`GET /v1/config`): feature flags. */
+  config: () => ['config'] as const,
   me: () => ['me'] as const,
   groups: () => ['groups'] as const,
   group: (groupId: string) => ['group', groupId] as const,

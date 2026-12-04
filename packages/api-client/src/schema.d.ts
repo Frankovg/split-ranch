@@ -747,6 +747,12 @@ export interface components {
             /** Sort Key */
             sort_key?: number | null;
         };
+        /** ConfigRead */
+        ConfigRead: {
+            /** Min App Version */
+            min_app_version: string;
+            features: components["schemas"]["FeaturesRead"];
+        };
         /** EqualSplit */
         EqualSplit: {
             /**
@@ -971,6 +977,17 @@ export interface components {
             participants?: string[] | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** FeaturesRead */
+        FeaturesRead: {
+            /** Sheets */
+            sheets: boolean;
+            /** Push */
+            push: boolean;
+            /** Assistant */
+            assistant: boolean;
+            /** Voice */
+            voice: boolean;
         };
         /** GroupBalanceRead */
         GroupBalanceRead: {
@@ -1541,6 +1558,7 @@ export type CategoryRead = components['schemas']['CategoryRead'];
 export type CategoryRuleRead = components['schemas']['CategoryRuleRead'];
 export type CategoryTotalRead = components['schemas']['CategoryTotalRead'];
 export type CategoryUpdate = components['schemas']['CategoryUpdate'];
+export type ConfigRead = components['schemas']['ConfigRead'];
 export type EqualSplit = components['schemas']['EqualSplit'];
 export type ExactShare = components['schemas']['ExactShare'];
 export type ExactSplit = components['schemas']['ExactSplit'];
@@ -1550,6 +1568,7 @@ export type ExpensePreviewIn = components['schemas']['ExpensePreviewIn'];
 export type ExpenseRead = components['schemas']['ExpenseRead'];
 export type ExpenseSnapshotRead = components['schemas']['ExpenseSnapshotRead'];
 export type ExpenseUpdate = components['schemas']['ExpenseUpdate'];
+export type FeaturesRead = components['schemas']['FeaturesRead'];
 export type GroupBalanceRead = components['schemas']['GroupBalanceRead'];
 export type GroupCreate = components['schemas']['GroupCreate'];
 export type GroupDeleteIn = components['schemas']['GroupDeleteIn'];
@@ -1649,9 +1668,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ConfigRead"];
                 };
             };
         };

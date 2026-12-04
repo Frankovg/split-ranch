@@ -11,6 +11,7 @@ import { api, unwrap } from '@/lib/api';
 import { queryKeys } from '@/lib/query/client';
 import { invalidateExpenseChange, invalidatePaymentChange } from './invalidation';
 import type {
+  AppConfig,
   CategoryCreateInput,
   CategoryUpdateInput,
   CategoryPresetCreateInput,
@@ -33,6 +34,18 @@ const fetchMe = () => unwrap(api.GET('/v1/me'));
 
 export function useMe() {
   return useQuery({ queryKey: queryKeys.me(), queryFn: fetchMe });
+}
+
+/**
+ * Feature flags from the server (`GET /v1/config`). They change only with a deploy, so the
+ * cached value is kept for an hour; while unknown, features default to off.
+ */
+export function useAppConfig() {
+  return useQuery({
+    queryKey: queryKeys.config(),
+    queryFn: (): Promise<AppConfig> => unwrap(api.GET('/v1/config')),
+    staleTime: 60 * 60 * 1000,
+  });
 }
 
 export function useGroups() {

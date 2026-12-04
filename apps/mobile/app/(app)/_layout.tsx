@@ -13,17 +13,48 @@ export default function AppLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name='(tabs)' />
-      <Stack.Screen name='groups/new' options={{ headerShown: true, title: t('groups.createTitle') }} />
-      <Stack.Screen name='groups/join' options={{ headerShown: true, title: t('groups.joinTitle') }} />
-      <Stack.Screen name='notifications' options={{ headerShown: true, title: t('notifications.title') }} />
+      <Stack.Screen
+        name='groups/new'
+        options={{ headerShown: true, title: t('groups.createTitle') }}
+      />
+      <Stack.Screen
+        name='groups/join'
+        options={{ headerShown: true, title: t('groups.joinTitle') }}
+      />
+      <Stack.Screen
+        name='notifications'
+        options={{ headerShown: true, title: t('notifications.title') }}
+      />
       {/* The group home sets its own title (the group's name) and header actions. */}
       <Stack.Screen name='group/[groupId]' options={{ headerShown: true, title: '' }} />
-      <Stack.Screen name='group/[groupId]/search' options={{ headerShown: true, title: t('search.title') }} />
-      <Stack.Screen name='group/[groupId]/insights' options={{ headerShown: true, title: t('insights.title') }} />
-      <Stack.Screen name='group/[groupId]/settle' options={{ headerShown: true, title: t('settle.title') }} />
-      <Stack.Screen name='group/[groupId]/settings' options={{ headerShown: true, title: t('group.settings') }} />
-      <Stack.Screen name='group/[groupId]/split-rule' options={{ headerShown: true, title: t('rule.title') }} />
-      <Stack.Screen name='group/[groupId]/categories' options={{ headerShown: true, title: t('categories.title') }} />
+      <Stack.Screen
+        name='group/[groupId]/search'
+        options={{ headerShown: true, title: t('search.title') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/insights'
+        options={{ headerShown: true, title: t('insights.title') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/assistant'
+        options={{ headerShown: true, title: t('assistant.title') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/settle'
+        options={{ headerShown: true, title: t('settle.title') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/settings'
+        options={{ headerShown: true, title: t('group.settings') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/split-rule'
+        options={{ headerShown: true, title: t('rule.title') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/categories'
+        options={{ headerShown: true, title: t('categories.title') }}
+      />
       <Stack.Screen
         name='group/[groupId]/category/[categoryId]'
         options={{ headerShown: true, title: t('categories.editTitle') }}
@@ -36,7 +67,10 @@ export default function AppLayout() {
         name='group/[groupId]/expense/new'
         options={{ headerShown: true, title: t('expenses.add'), presentation: 'modal' }}
       />
-      <Stack.Screen name='group/[groupId]/expense/[id]' options={{ headerShown: true, title: t('expenses.edit') }} />
+      <Stack.Screen
+        name='group/[groupId]/expense/[id]'
+        options={{ headerShown: true, title: t('expenses.edit') }}
+      />
       <Stack.Screen
         name='group/[groupId]/category/new'
         options={{ headerShown: true, title: t('categories.newTitle'), presentation: 'modal' }}

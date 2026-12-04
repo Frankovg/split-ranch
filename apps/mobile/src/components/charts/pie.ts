@@ -1,4 +1,4 @@
-/** Pure helpers for the insights pie chart: slices, colour assignment and the ranked list. */
+/** Pure helpers for pie charts (Insights and the assistant): slices, colour assignment and the ranked list. */
 
 import type { TokenName } from '@/theme/tokens';
 

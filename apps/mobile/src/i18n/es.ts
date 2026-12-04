@@ -44,7 +44,8 @@ const es = {
     failed: 'No se pudo iniciar sesión. Inténtalo de nuevo.',
     signOut: 'Cerrar sesión',
     signingOut: 'Cerrando sesión…',
-    signedOutThisDeviceOnly: 'Se cerró la sesión en este móvil, pero no se pudo cerrar en tus otros dispositivos.',
+    signedOutThisDeviceOnly:
+      'Se cerró la sesión en este móvil, pero no se pudo cerrar en tus otros dispositivos.',
     signOutFailed: 'No se pudo cerrar la sesión. Inténtalo de nuevo.',
     signIn: 'Iniciar sesión',
     signedOut: 'No has iniciado sesión. Las Cuentas rápidas funcionan igualmente.',
@@ -71,7 +72,8 @@ const es = {
     memberCount_one: '{{count}} miembro',
     memberCount_other: '{{count}} miembros',
     createTitle: 'Crea un grupo',
-    createBody: 'Un grupo reúne a las personas con las que compartes gastos: un piso, un viaje, una pareja…',
+    createBody:
+      'Un grupo reúne a las personas con las que compartes gastos: un piso, un viaje, una pareja…',
     name: 'Nombre del grupo',
     namePlaceholder: 'Piso de Gràcia',
     create: 'Crear grupo',
@@ -90,10 +92,12 @@ const es = {
     presetsHint: 'Elige una categoría según la descripción del gasto.',
     options: 'Opciones',
     confirmPayments: 'Confirmar al recibir un pago',
-    confirmPaymentsHint: 'Quien recibe el dinero confirma que le llegó. Si lo apagas, los pagos cuentan en el balance en cuanto se registran.',
+    confirmPaymentsHint:
+      'Quien recibe el dinero confirma que le llegó. Si lo apagas, los pagos cuentan en el balance en cuanto se registran.',
     optionsFailed: 'No se pudo guardar la opción.',
     lockGroup: 'Bloquear grupo',
-    lockGroupHint: 'Congela el grupo: se puede ver, pero nadie puede añadir, editar ni borrar gastos ni registrar pagos hasta que se desbloquee.',
+    lockGroupHint:
+      'Congela el grupo: se puede ver, pero nadie puede añadir, editar ni borrar gastos ni registrar pagos hasta que se desbloquee.',
     lockedTitle: 'Grupo bloqueado',
     lockedNotice: 'Solo lectura. Desbloquéalo en los ajustes del grupo para hacer cambios.',
     menu: 'Más opciones',
@@ -108,13 +112,16 @@ const es = {
     inviteFailed: 'No se pudo crear la invitación.',
     leave: 'Salir del grupo',
     leaveTitle: '¿Salir de «{{name}}»?',
-    leaveBody: 'Solo puedes salir con tu balance a cero. Si eres el administrador, el rol pasa a otra persona.',
+    leaveBody:
+      'Solo puedes salir con tu balance a cero. Si eres el administrador, el rol pasa a otra persona.',
     remove: 'Quitar',
     removeTitle: 'Quitar a {{name}}',
     removeBody: 'Solo se puede quitar a alguien con su balance a cero.',
-    settleFirst: 'Primero hay que quedar en paz: el balance debe ser cero, sin pagos pendientes ni en disputa.',
+    settleFirst:
+      'Primero hay que quedar en paz: el balance debe ser cero, sin pagos pendientes ni en disputa.',
     deleteTitle: 'Eliminar el grupo',
-    deleteBody: 'Solo el administrador puede eliminar «{{name}}», y solo cuando todos estén en paz.',
+    deleteBody:
+      'Solo el administrador puede eliminar «{{name}}», y solo cuando todos estén en paz.',
     deleteConfirm: 'Escribe el nombre del grupo para confirmar',
     delete: 'Eliminar el grupo',
   },
@@ -139,6 +146,40 @@ const es = {
     emptyMine: 'No tienes gastos en este periodo',
     count_one: '{{count}} gasto',
     count_other: '{{count}} gastos',
+  },
+  assistant: {
+    title: 'Asistente',
+    open: 'Asistente',
+    openHint: 'Pregunta por los gastos del grupo',
+    intro: 'Pregúntame por los gastos del grupo. Respondo con lo que hay guardado; no cambio nada.',
+    suggestions: {
+      month: '¿Cuánto gastamos este mes?',
+      balance: '¿Quién le debe a quién?',
+      top: '¿En qué gasté más el mes pasado?',
+    },
+    placeholder: 'Escribe una pregunta…',
+    send: 'Enviar',
+    stop: 'Detener',
+    retry: 'Reintentar',
+    you: 'Tú',
+    thinking: 'Pensando…',
+    tool: {
+      search_expenses: 'Buscando gastos…',
+      get_expense: 'Mirando el gasto…',
+      spending_summary: 'Sumando gastos…',
+      get_balance: 'Calculando el balance…',
+    },
+    chartPeriod: '{{from}} – {{to}}',
+    errors: {
+      upstream: 'No pude responder. Prueba de nuevo.',
+      refused: 'No puedo ayudar con eso.',
+      incomplete: 'Me quedé a medias. Reformula la pregunta.',
+      unavailable: 'El asistente no está disponible ahora.',
+      rateLimited: 'Demasiadas preguntas seguidas. Espera un momento.',
+      tooLong: 'La pregunta es demasiado larga.',
+      offline: 'Necesitas conexión para usar el asistente.',
+      generic: 'Algo salió mal. Prueba de nuevo.',
+    },
   },
   settle: {
     title: 'Saldar cuentas',
@@ -226,7 +267,8 @@ const es = {
     deleteBody: '«{{description}}» dejará de contar en el balance. Queda en el historial.',
     memberLeft: 'Este gasto incluye a alguien que ya salió del grupo y no se puede cambiar.',
     conflictTitle: 'Este gasto cambió',
-    conflictBody: 'Alguien lo modificó mientras lo editabas. Recarga para ver la última versión; perderás los cambios que no guardaste.',
+    conflictBody:
+      'Alguien lo modificó mientras lo editabas. Recarga para ver la última versión; perderás los cambios que no guardaste.',
     conflictReload: 'Recargar',
     spentIn: 'Gastado en {{month}}',
     spentAll: 'Gastado en total',
@@ -276,7 +318,8 @@ const es = {
     updateFailed: 'No se pudo guardar la categoría.',
     notFound: 'Esta categoría ya no existe.',
     deleteTitle: '¿Eliminar «{{name}}»?',
-    deleteBody: 'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
+    deleteBody:
+      'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
     deleteFailed: 'No se pudo eliminar la categoría.',
     default: {
       ticket: 'Ocio',
@@ -303,8 +346,10 @@ const es = {
     },
     summaryEqual: 'Partes iguales entre todos.',
     summaryCustom: 'Personalizado: {{parts}}',
-    membersChanged: 'Los miembros han cambiado desde que se guardó esta división: revisa los porcentajes.',
-    onlyNew: 'Los cambios solo se aplican a los gastos que se añadan a partir de ahora; los existentes mantienen su división.',
+    membersChanged:
+      'Los miembros han cambiado desde que se guardó esta división: revisa los porcentajes.',
+    onlyNew:
+      'Los cambios solo se aplican a los gastos que se añadan a partir de ahora; los existentes mantienen su división.',
     saveFailed: 'No se pudo guardar la división.',
   },
   presets: {
@@ -368,7 +413,8 @@ const es = {
     blockedTitle: 'Las notificaciones están bloqueadas',
     blockedBody: 'Actívalas para Splitranch en los ajustes del sistema para recibir avisos.',
     openSettings: 'Abrir ajustes',
-    footer: 'Nunca te avisamos de lo que haces tú. Puedes silenciar cada tipo también desde los ajustes de Android.',
+    footer:
+      'Nunca te avisamos de lo que haces tú. Puedes silenciar cada tipo también desde los ajustes de Android.',
     saveError: 'No se pudo guardar. Inténtalo de nuevo.',
     channels: {
       expenses: 'Gastos',
@@ -513,7 +559,8 @@ const es = {
     rightsBody: 'Puedes ver, corregir, llevarte o borrar tus datos cuando quieras.',
     detail: 'El detalle',
     controllerTitle: 'Responsable',
-    controllerBody: 'Franco Gabriel Amoroso es el responsable del tratamiento de tus datos. Contacto: {{email}}.',
+    controllerBody:
+      'Franco Gabriel Amoroso es el responsable del tratamiento de tus datos. Contacto: {{email}}.',
     processingTitle: 'Datos, fines y base legal',
     processingBody:
       '• Cuenta (nombre, email y foto que da Google al iniciar sesión): para identificarte. Base: ejecución del contrato (art. 6.1.b RGPD).\n' +

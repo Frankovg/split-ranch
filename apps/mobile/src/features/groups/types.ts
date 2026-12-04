@@ -10,6 +10,7 @@ import type {
   CategoryPresetRead,
   CategoryRead,
   CategoryUpdate,
+  ConfigRead,
   ExpenseCreate,
   ExpenseRead,
   ExpenseSnapshotRead,
@@ -56,6 +57,8 @@ export type ExpenseSnapshot = ExpenseSnapshotRead;
 export type ExpensePage = PageExpenseRead;
 export type PaymentPage = PagePaymentRead;
 export type Summary = SummaryRead;
+/** Public server config: minimum app version and feature flags. */
+export type AppConfig = ConfigRead;
 export type Balance = BalanceRead;
 export type Suggestion = SuggestionRead;
 /** Suggestions are computed after counting payments already sent, so nobody pays twice. */

@@ -46,7 +46,8 @@ const en: typeof es = {
     failed: 'Could not sign in. Please try again.',
     signOut: 'Sign out',
     signingOut: 'Signing out…',
-    signedOutThisDeviceOnly: 'Signed out on this phone, but your other devices could not be signed out.',
+    signedOutThisDeviceOnly:
+      'Signed out on this phone, but your other devices could not be signed out.',
     signOutFailed: 'Could not sign out. Please try again.',
     signIn: 'Sign in',
     signedOut: 'You are not signed in. Quick splits still work.',
@@ -59,7 +60,8 @@ const en: typeof es = {
   },
   home: {
     yourBalance: 'Your balance in the group',
-    pendingFolded: '{{amount}} in payments waiting for confirmation: the balance changes once they are confirmed.',
+    pendingFolded:
+      '{{amount}} in payments waiting for confirmation: the balance changes once they are confirmed.',
     members: 'Members',
     you: 'You',
     collapseBalance: 'Hides the balance details',
@@ -73,7 +75,8 @@ const en: typeof es = {
     memberCount_one: '{{count}} member',
     memberCount_other: '{{count}} members',
     createTitle: 'Create a group',
-    createBody: 'A group brings together the people you share expenses with: a flat, a trip, a couple…',
+    createBody:
+      'A group brings together the people you share expenses with: a flat, a trip, a couple…',
     name: 'Group name',
     namePlaceholder: 'Gràcia flat',
     create: 'Create group',
@@ -92,10 +95,12 @@ const en: typeof es = {
     presetsHint: 'Pick a category from the expense description.',
     options: 'Options',
     confirmPayments: 'Confirm when receiving a payment',
-    confirmPaymentsHint: 'Whoever gets the money confirms it arrived. Turn it off and payments count in the balance as soon as they are recorded.',
+    confirmPaymentsHint:
+      'Whoever gets the money confirms it arrived. Turn it off and payments count in the balance as soon as they are recorded.',
     optionsFailed: 'Could not save the option.',
     lockGroup: 'Lock group',
-    lockGroupHint: 'Freezes the group: it can be viewed, but nobody can add, edit or delete expenses or record payments until it is unlocked.',
+    lockGroupHint:
+      'Freezes the group: it can be viewed, but nobody can add, edit or delete expenses or record payments until it is unlocked.',
     lockedTitle: 'Group locked',
     lockedNotice: 'Read only. Unlock it in the group settings to make changes.',
     menu: 'More options',
@@ -110,7 +115,8 @@ const en: typeof es = {
     inviteFailed: 'Could not create the invitation.',
     leave: 'Leave the group',
     leaveTitle: 'Leave "{{name}}"?',
-    leaveBody: 'You can only leave with a zero balance. If you are the admin, the role passes to someone else.',
+    leaveBody:
+      'You can only leave with a zero balance. If you are the admin, the role passes to someone else.',
     remove: 'Remove',
     removeTitle: 'Remove {{name}}',
     removeBody: 'Someone can only be removed with a zero balance.',
@@ -141,6 +147,41 @@ const en: typeof es = {
     emptyMine: 'You have no expenses in this period',
     count_one: '{{count}} expense',
     count_other: '{{count}} expenses',
+  },
+  assistant: {
+    title: 'Assistant',
+    open: 'Assistant',
+    openHint: "Ask about the group's expenses",
+    intro:
+      "Ask me about the group's expenses. I answer from what is saved; I don't change anything.",
+    suggestions: {
+      month: 'How much did we spend this month?',
+      balance: 'Who owes whom?',
+      top: 'What did I spend the most on last month?',
+    },
+    placeholder: 'Type a question…',
+    send: 'Send',
+    stop: 'Stop',
+    retry: 'Retry',
+    you: 'You',
+    thinking: 'Thinking…',
+    tool: {
+      search_expenses: 'Searching expenses…',
+      get_expense: 'Looking at the expense…',
+      spending_summary: 'Adding up expenses…',
+      get_balance: 'Working out the balance…',
+    },
+    chartPeriod: '{{from}} – {{to}}',
+    errors: {
+      upstream: "I couldn't answer. Try again.",
+      refused: "I can't help with that.",
+      incomplete: 'I got cut off. Try rephrasing the question.',
+      unavailable: 'The assistant is not available right now.',
+      rateLimited: 'Too many questions in a row. Wait a moment.',
+      tooLong: 'The question is too long.',
+      offline: 'You need a connection to use the assistant.',
+      generic: 'Something went wrong. Try again.',
+    },
   },
   settle: {
     title: 'Settle up',
@@ -228,7 +269,8 @@ const en: typeof es = {
     deleteBody: '"{{description}}" will no longer count in the balance. It stays in the history.',
     memberLeft: 'This expense includes someone who left the group and cannot be changed.',
     conflictTitle: 'This expense changed',
-    conflictBody: 'Someone changed it while you were editing. Reload to see the latest version; your unsaved changes will be lost.',
+    conflictBody:
+      'Someone changed it while you were editing. Reload to see the latest version; your unsaved changes will be lost.',
     conflictReload: 'Reload',
     spentIn: 'Spent in {{month}}',
     spentAll: 'Spent in total',
@@ -278,7 +320,8 @@ const en: typeof es = {
     updateFailed: 'Could not save the category.',
     notFound: 'This category no longer exists.',
     deleteTitle: 'Delete "{{name}}"?',
-    deleteBody: 'Expenses that already use it keep it, but it can no longer be picked for new expenses. Its automatic categories are deleted too.',
+    deleteBody:
+      'Expenses that already use it keep it, but it can no longer be picked for new expenses. Its automatic categories are deleted too.',
     deleteFailed: 'Could not delete the category.',
     default: {
       ticket: 'Entertainment',
@@ -300,7 +343,8 @@ const en: typeof es = {
     mode: { equal: 'Equal parts', custom: 'Custom' },
     hint: {
       equal: 'Everyone pays the same, including people who join later.',
-      custom: 'The percentage each member pays. They must add up to 100 %; new members pay 0 % until you update it.',
+      custom:
+        'The percentage each member pays. They must add up to 100 %; new members pay 0 % until you update it.',
     },
     summaryEqual: 'Equal parts between everyone.',
     summaryCustom: 'Custom: {{parts}}',
@@ -369,7 +413,8 @@ const en: typeof es = {
     blockedTitle: 'Notifications are blocked',
     blockedBody: 'Allow them for Splitranch in the system settings to get alerts.',
     openSettings: 'Open settings',
-    footer: 'We never notify you about what you do yourself. You can also mute each type in the Android settings.',
+    footer:
+      'We never notify you about what you do yourself. You can also mute each type in the Android settings.',
     saveError: 'Could not save. Please try again.',
     channels: {
       expenses: 'Expenses',

@@ -1,4 +1,4 @@
-# 07 — AI assistant (design agreed 2026-12-02; step 1 built 2026-12-04)
+# 07 — AI assistant (design agreed 2026-12-02; steps 1–2 built 2026-12-04)
 
 Goal: a chat inside each group, by text or voice, that records expenses for the user ("Ayer pagué 45 euros de luz, a medias con Juli"), finds and explains expenses ("¿cuánto gasté de nafta en los últimos 4 meses?") and answers with pie charts like the Insights screen.
 
@@ -180,7 +180,7 @@ Hard rules: the assistant never saves, edits or deletes expenses, never records 
 Every step that changes routes or schemas runs `pnpm api:openapi` in the same change, so the API-contract CI job stays green.
 
 1. **Done 2026-12-04.** API, text only: settings, `/config` features, `by_month`, `source` guard removed, read-only tools, model loop + SSE encoder + `/messages`, tests. Code in `apps/api/src/split_ranch/assistant/` (`protocol`, `messages`, `context`, `tools`, `model`, `agent`) and `api/routers/assistant.py`; `features.voice` stays `false` until step 4.
-2. Mobile, text only: shared Donut, bottom action row, assistant screen with text and charts.
+2. **Done 2026-12-04.** Mobile, text only: shared Donut (`src/components/charts/Donut.tsx`, pie helpers in `pie.ts`), bottom action row (`FabRow`, `FabButton`, `SmallFab` in `src/components/Fab.tsx`), assistant screen with text, charts, tool status and error codes (`src/features/assistant/`: `AssistantScreen`, `transport`, `parts`, `chart`, `errors`, `ChartPart`). `/config` is typed (`ConfigRead`) and read with `useAppConfig()`. Polyfills for the AI SDK on Hermes (`structuredClone`, `TextEncoderStream`/`TextDecoderStream`) in `src/lib/polyfills.ts`, imported first by `app/_layout.tsx`. The chart example in `src/features/assistant/fixtures/chart.json` is asserted by the API test and parsed by the mobile tests.
 3. Proposals: `propose_expense` + the proposal card.
 4. Voice: `/transcribe` with Groq; `expo-audio` + config plugin, push to talk, dev-client and preview APK rebuild.
 5. Privacy policy text, docs 05/08 final pass, evaluation set.

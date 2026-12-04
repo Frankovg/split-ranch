@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from 'vitest';
+import chartFixture from './fixtures/chart.json';
+
+const authFetch = vi.fn<(request: Request, fetchImpl?: typeof fetch) => Promise<Response>>();
+
+vi.mock('expo/fetch', () => ({ fetch: vi.fn() }));
+vi.mock('@/lib/env', () => ({ env: { apiUrl: 'https://api.test' }, isApiConfigured: true }));
+vi.mock('@/lib/api', () => {
+  class OfflineError extends Error {}
+  return { authFetch, OfflineError };
+});
+
+const { chartPartSchema } = await import('./parts');
+const { chartPie } = await import('./chart');
+const { assistantErrorKey } = await import('./errors');
+const { createAssistantTransport } = await import('./transport');
+const { OfflineError } = await import('@/lib/api');
+
+const labels = {
+  uncategorized: 'Otros',
+  rest: 'Resto',
+  month: (isoDate: string) => `mes ${isoDate}`,
+};
+
+describe('data-chart part', () => {
+  it('parses the example the API tests produce too', () => {
+    expect(chartPartSchema.parse(chartFixture)).toEqual(chartFixture);
+  });
+
+  it('refuses a chart without its totals', () => {
+    expect(chartPartSchema.safeParse({ ...chartFixture, totalCents: undefined }).success).toBe(
+      false,
+    );
+  });
+
+  it('names months and the uncategorized slice, and keeps the server order for colours', () => {
+    const pie = chartPie(
+      {
+        kind: 'pie',
+        title: 'x',
+        totalCents: 600,
+        slices: [
+          { key: 'uncategorized', label: '', cents: 100 },
+          { key: 'c1', label: 'Super', cents: 500 },
+        ],
+      },
+      labels,
+    );
+    expect(pie.slices.map((s) => [s.label, s.cents, s.color])).toEqual([
+      ['Super', 500, 'chart-2'],
+      ['Otros', 100, 'chart-1'],
+    ]);
+    const months = chartPie(chartPartSchema.parse(chartFixture), labels);
+    expect(months.slices.map((s) => s.label)).toEqual(['mes 2026-01-01', 'mes 2026-03-01']);
+    expect(months.totalCents).toBe(2275);
+  });
+});
+
+describe('assistantErrorKey', () => {
+  const apiError = (status: number, body: object) =>
+    Object.assign(new Error(JSON.stringify(body)), { statusCode: status });
+
+  it('maps problem+json codes from before the stream', () => {
+    expect(assistantErrorKey(apiError(502, { code: 'assistant_upstream_error' }))).toBe('upstream');
+    expect(assistantErrorKey(apiError(503, { code: 'assistant_unavailable' }))).toBe(
+      'unavailable',
+    );
+    expect(assistantErrorKey(apiError(422, { code: 'invalid_request' }))).toBe('tooLong');
+    expect(assistantErrorKey(apiError(429, { code: 'something_else' }))).toBe('rateLimited');
+  });
+
+  it('maps the code of an error part', () => {
+    expect(assistantErrorKey(new Error('assistant_refused'))).toBe('refused');
+    expect(assistantErrorKey(new Error('assistant_incomplete'))).toBe('incomplete');
+  });
+
+  it('falls back to a generic message', () => {
+    expect(assistantErrorKey(new Error('Network request failed'))).toBe('generic');
+    expect(assistantErrorKey('nope')).toBe('generic');
+    expect(assistantErrorKey(new OfflineError())).toBe('offline');
+  });
+});
+
+describe('createAssistantTransport', () => {
+  it('posts to the group route through authFetch with source and locale', async () => {
+    authFetch.mockResolvedValue(
+      new Response('data: {"type":"start"}\n\ndata: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    );
+    let source: 'ai_text' | 'ai_voice' = 'ai_voice';
+    const transport = createAssistantTransport('g1', 'en', () => source);
+    const stream = await transport.sendMessages({
+      chatId: 'chat',
+      trigger: 'submit-message',
+      messageId: undefined,
+      abortSignal: undefined,
+      messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hola' }] }],
+    });
+    // Drain it so the request completes.
+    const reader = stream.getReader();
+    while (!(await reader.read()).done);
+
+    const [request] = authFetch.mock.calls[0]!;
+    expect(request.url).toBe('https://api.test/v1/groups/g1/assistant/messages');
+    expect(request.method).toBe('POST');
+    const body = (await request.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ id: 'chat', source: 'ai_voice', locale: 'en' });
+    expect(body.messages).toEqual([
+      { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hola' }] },
+    ]);
+    source = 'ai_text';
+  });
+});

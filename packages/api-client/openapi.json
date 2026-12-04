@@ -62,9 +62,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Config V1 Config Get"
+                  "$ref": "#/components/schemas/ConfigRead"
                 }
               }
             }
@@ -3761,6 +3759,23 @@
         "type": "object",
         "title": "CategoryUpdate"
       },
+      "ConfigRead": {
+        "properties": {
+          "min_app_version": {
+            "type": "string",
+            "title": "Min App Version"
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeaturesRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_app_version",
+          "features"
+        ],
+        "title": "ConfigRead"
+      },
       "EqualSplit": {
         "properties": {
           "split_type": {
@@ -4509,6 +4524,34 @@
         "type": "object",
         "title": "ExpenseUpdate",
         "description": "Only the fields sent change. Sending `split` or `participants` re-splits the expense\nwith today's rules and members; any other edit keeps its participants and inputs."
+      },
+      "FeaturesRead": {
+        "properties": {
+          "sheets": {
+            "type": "boolean",
+            "title": "Sheets"
+          },
+          "push": {
+            "type": "boolean",
+            "title": "Push"
+          },
+          "assistant": {
+            "type": "boolean",
+            "title": "Assistant"
+          },
+          "voice": {
+            "type": "boolean",
+            "title": "Voice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sheets",
+          "push",
+          "assistant",
+          "voice"
+        ],
+        "title": "FeaturesRead"
       },
       "GroupBalanceRead": {
         "properties": {

@@ -1,12 +1,11 @@
 """Health, readiness and public client config."""
 
-from typing import Any
-
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from split_ranch.api.deps import SessionDep, SettingsDep
+from split_ranch.schemas.system import ConfigRead, FeaturesRead
 
 router = APIRouter(tags=["system"])
 
@@ -28,15 +27,13 @@ def readyz(session: SessionDep) -> JSONResponse:
 
 
 @router.get("/config")
-def config(settings: SettingsDep) -> dict[str, Any]:
-    return {
-        "min_app_version": settings.min_app_version,
-        # Google Sheets export is not built yet; push follows the server setting. The
-        # assistant needs ANTHROPIC_API_KEY; voice input is not built yet (docs/07).
-        "features": {
-            "sheets": False,
-            "push": settings.push_enabled,
-            "assistant": settings.assistant_enabled,
-            "voice": False,
-        },
-    }
+def config(settings: SettingsDep) -> ConfigRead:
+    return ConfigRead(
+        min_app_version=settings.min_app_version,
+        features=FeaturesRead(
+            sheets=False,
+            push=settings.push_enabled,
+            assistant=settings.assistant_enabled,
+            voice=False,
+        ),
+    )
