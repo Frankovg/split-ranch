@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import chartFixture from './fixtures/chart.json';
+import proposalFixture from './fixtures/proposal.json';
 
 const authFetch = vi.fn<(request: Request, fetchImpl?: typeof fetch) => Promise<Response>>();
 
@@ -10,7 +11,7 @@ vi.mock('@/lib/api', () => {
   return { authFetch, OfflineError };
 });
 
-const { chartPartSchema } = await import('./parts');
+const { chartPartSchema, proposalPartSchema } = await import('./parts');
 const { chartPie } = await import('./chart');
 const { assistantErrorKey } = await import('./errors');
 const { createAssistantTransport } = await import('./transport');
@@ -53,6 +54,19 @@ describe('data-chart part', () => {
     const months = chartPie(chartPartSchema.parse(chartFixture), labels);
     expect(months.slices.map((s) => s.label)).toEqual(['mes 2026-01-01', 'mes 2026-03-01']);
     expect(months.totalCents).toBe(2275);
+  });
+});
+
+describe('data-expense-proposal part', () => {
+  it('parses the example the API tests check too', () => {
+    expect(proposalPartSchema.parse(proposalFixture)).toEqual(proposalFixture);
+  });
+
+  it('refuses a proposal without an explicit split or with an unknown source', () => {
+    expect(proposalPartSchema.safeParse({ ...proposalFixture, split: null }).success).toBe(false);
+    expect(proposalPartSchema.safeParse({ ...proposalFixture, source: 'manual' }).success).toBe(
+      false,
+    );
   });
 });
 

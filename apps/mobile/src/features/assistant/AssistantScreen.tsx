@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import Square from 'lucide-react-native/icons/square';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -23,12 +23,19 @@ import i18n from '@/i18n';
 import { cn } from '@/lib/utils';
 import { ChartPartView } from './ChartPart';
 import { assistantErrorKey } from './errors';
+import { ExpenseProposalCard, type ProposalState } from './ExpenseProposalCard';
 import { type AssistantMessage, dataPartSchemas } from './parts';
 import { type AssistantLocale, createAssistantTransport } from './transport';
 
 /** The API refuses longer user messages (docs/07). */
 const MAX_MESSAGE_LENGTH = 2000;
-const TOOL_NAMES = ['search_expenses', 'get_expense', 'spending_summary', 'get_balance'] as const;
+const TOOL_NAMES = [
+  'search_expenses',
+  'get_expense',
+  'spending_summary',
+  'get_balance',
+  'propose_expense',
+] as const;
 type ToolName = (typeof TOOL_NAMES)[number];
 const SUGGESTIONS = ['month', 'balance', 'top'] as const;
 
@@ -42,8 +49,9 @@ function appLocale(): AssistantLocale {
 
 /**
  * The group's assistant (docs/07): a chat that answers questions about the group's
- * expenses with text and charts. The conversation lives in this component only: leaving
- * the screen clears it, and nothing is stored on the server either.
+ * expenses with text and charts, and prepares new expenses as cards the user confirms. The
+ * conversation lives in this component only: leaving the screen clears it, and nothing is
+ * stored on the server either.
  */
 export function AssistantScreen() {
   const { t } = useTranslation();
@@ -51,6 +59,12 @@ export function AssistantScreen() {
   const [transport] = useState(() => createAssistantTransport(groupId, appLocale()));
   const [toolStatus, setToolStatus] = useState<ToolName | undefined>();
   const [input, setInput] = useState('');
+  // Confirmed or discarded proposals, by proposal id (kept here: the list may unmount cards).
+  const [proposals, setProposals] = useState<Record<string, ProposalState>>({});
+  const setProposal = useCallback(
+    (id: string, state: ProposalState) => setProposals((all) => ({ ...all, [id]: state })),
+    [],
+  );
   // Distance from the window top to this screen (status bar + header), for the keyboard.
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const rootRef = useRef<ComponentRef<typeof View>>(null);
@@ -109,7 +123,15 @@ export function AssistantScreen() {
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             ListHeaderComponent={<OfflineNotice />}
             ListEmptyComponent={<Intro onPick={send} />}
-            renderItem={({ item }) => <MessageView message={item} />}
+            renderItem={({ item }) => (
+              <MessageView
+                message={item}
+                groupId={groupId}
+                proposals={proposals}
+                onProposal={setProposal}
+              />
+            )}
+            extraData={proposals}
             ListFooterComponent={
               <View className='gap-3'>
                 {waiting ? (
@@ -227,7 +249,17 @@ function Intro({ onPick }: { onPick: (text: string) => void }) {
   );
 }
 
-function MessageView({ message }: { message: AssistantMessage }) {
+function MessageView({
+  message,
+  groupId,
+  proposals,
+  onProposal,
+}: {
+  message: AssistantMessage;
+  groupId: string;
+  proposals: Record<string, ProposalState>;
+  onProposal: (id: string, state: ProposalState) => void;
+}) {
   const { t } = useTranslation();
   if (message.role === 'user') {
     const text = message.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
@@ -256,6 +288,19 @@ function MessageView({ message }: { message: AssistantMessage }) {
         }
         if (part.type === 'data-chart')
           return <ChartPartView key={part.id ?? i} chart={part.data} />;
+        if (part.type === 'data-expense-proposal') {
+          const id = part.data.id;
+          return (
+            <ExpenseProposalCard
+              key={id}
+              groupId={groupId}
+              proposal={part.data}
+              state={proposals[id] ?? 'open'}
+              onSaved={() => onProposal(id, 'saved')}
+              onDismiss={() => onProposal(id, 'dismissed')}
+            />
+          );
+        }
         return null;
       })}
     </View>

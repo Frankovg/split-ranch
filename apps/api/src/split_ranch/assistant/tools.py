@@ -1,4 +1,5 @@
-"""Typed, read-only tools over the use cases, always scoped by the caller's group.
+"""Typed tools over the use cases, always scoped by the caller's group. None of them writes:
+`propose_expense` only previews the split and sends a card the user confirms in the app.
 
 Every input is validated with the tool's Pydantic model (unknown fields refused); identity
 is never an input: the runtime passes the `GroupActor` of the request. Totals come from
@@ -19,9 +20,12 @@ from split_ranch.assistant.context import GroupContext
 from split_ranch.core.errors import AppError
 from split_ranch.domain import DomainError
 from split_ranch.repositories.expenses import ExpenseFilters
-from split_ranch.schemas.common import Day, Id, StrictModel
-from split_ranch.schemas.expenses import ExpenseRead
+from split_ranch.schemas.common import AmountCents, Day, Id, NonBlank, StrictModel
+from split_ranch.schemas.expenses import ExpensePreviewIn, ExpenseRead
+from split_ranch.schemas.split import SplitSpec, spec_to_json
 from split_ranch.use_cases import balance, expenses
+from split_ranch.use_cases.common import current_group, require_unlocked
+from split_ranch.use_cases.split_resolution import ResolvedShare, spec_from_stored
 
 SEARCH_LIMIT_MAX = 50
 
@@ -76,6 +80,20 @@ class SpendingSummaryIn(_Filters):
 
 class GetBalanceIn(StrictModel):
     pass
+
+
+class ProposeExpenseIn(StrictModel):
+    description: NonBlank = Field(max_length=140, description="Short description, as said")
+    amount_cents: AmountCents
+    expense_date: Day = Field(description="Day of the expense (YYYY-MM-DD)")
+    payer_member_id: Id = Field(description="Who paid (member id)")
+    category_id: Id | None = Field(default=None, description="A category id from the context")
+    split: SplitSpec | None = Field(
+        default=None,
+        description="Only when the user says how to split it: omit it to use the category's "
+        "or the group's rule. Examples: half each = equal with both members; one member "
+        "owes all of it = single; an expense of the payer alone = personal.",
+    )
 
 
 def _expense(ctx: GroupContext, e: ExpenseRead, *, notes: bool = False) -> dict[str, Any]:
@@ -189,6 +207,56 @@ def get_balance(session: Session, ctx: GroupContext, _: GetBalanceIn) -> ToolOut
     )
 
 
+def propose_expense(session: Session, ctx: GroupContext, args: ProposeExpenseIn) -> ToolOutcome:
+    require_unlocked(current_group(session, ctx.actor))
+    preview = expenses.preview_split(
+        session,
+        ctx.actor,
+        ExpensePreviewIn(
+            amount_cents=args.amount_cents,
+            category_id=args.category_id,
+            payer_member_id=args.payer_member_id,
+            expense_date=args.expense_date,
+            split=args.split,
+        ),
+    )
+    # The resolved split as an explicit spec: what is saved is what the card showed, even if
+    # the group's rule changes before the user confirms.
+    spec = spec_from_stored(
+        preview.split_type,
+        [
+            ResolvedShare(s.member_id, s.amount_cents, s.weight, s.basis_points, s.exact_cents)
+            for s in preview.shares
+        ],
+    )
+    proposal_id = str(uuid.uuid4())
+    proposal = {
+        # Reused as the expense id by POST /expenses: confirming twice saves it once.
+        "id": proposal_id,
+        "description": args.description,
+        "amountCents": args.amount_cents,
+        "expenseDate": args.expense_date.isoformat(),
+        "payerMemberId": str(args.payer_member_id),
+        "categoryId": str(args.category_id) if args.category_id else None,
+        "split": spec_to_json(spec),
+        "shares": [{"memberId": str(s.member_id), "cents": s.amount_cents} for s in preview.shares],
+        "source": ctx.source,
+    }
+    return ToolOutcome(
+        {
+            "proposal_shown": True,
+            "saved": False,
+            "split_type": preview.split_type,
+            "split_origin": preview.split_origin,
+            "shares": [
+                {"member": ctx.member_name(s.member_id), "cents": s.amount_cents}
+                for s in preview.shares
+            ],
+        },
+        parts=[protocol.data("expense-proposal", proposal, part_id=proposal_id)],
+    )
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -230,6 +298,14 @@ TOOLS: dict[str, Tool] = {
             "The group's current balance per member and the suggested payments to settle it.",
             GetBalanceIn,
             get_balance,
+        ),
+        Tool(
+            "propose_expense",
+            "Prepare a new expense for the user to confirm: the app shows it as a card under "
+            "your answer with how it is split, and nothing is saved until the user taps "
+            "Confirm. Returns the resolved shares.",
+            ProposeExpenseIn,
+            propose_expense,
         ),
     )
 }

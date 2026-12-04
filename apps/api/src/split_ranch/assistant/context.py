@@ -34,6 +34,9 @@ class GroupContext:
     # Every category, archived ones included (old expenses keep them): id -> name.
     category_names: dict[UUID, str]
     split_rule: dict[str, Any]
+    # How the user wrote this turn (`ai_text` / `ai_voice`): the label a confirmed proposal
+    # is saved with.
+    source: str = "ai_text"
 
     def member_name(self, member_id: UUID) -> str | None:
         return next((m.name for m in self.members if m.id == member_id), None)
@@ -42,7 +45,9 @@ class GroupContext:
         return None if category_id is None else self.category_names.get(category_id)
 
 
-def load_context(session: Session, actor: GroupActor, locale: str) -> GroupContext:
+def load_context(
+    session: Session, actor: GroupActor, locale: str, source: str = "ai_text"
+) -> GroupContext:
     group = current_group(session, actor)
     members = grepo.list_members_with_users(session, actor.group_id)
     categories = grepo.list_categories(session, actor.group_id, include_archived=True)
@@ -59,6 +64,7 @@ def load_context(session: Session, actor: GroupActor, locale: str) -> GroupConte
         categories={c.id: c.name for c in categories if c.archived_at is None},
         category_names={c.id: c.name for c in categories},
         split_rule=dict(group.split_rule),
+        source=source,
     )
 
 
@@ -73,6 +79,11 @@ What you can do:
 draws its chart under your answer. Never add up amounts yourself; quote the totals the \
 tools return.
 - Explain the balance (get_balance): who owes whom and the suggested payments.
+- Prepare a new expense with propose_expense when the user tells you about one ("ayer \
+pagué 45 de luz, a medias con Juli"). The app shows it as a card and the user saves it \
+with one tap: say it is ready to confirm, never that it is saved. If the amount or what it \
+was is missing, ask instead of guessing; the payer defaults to the user and the date to \
+today. To change a proposal, call propose_expense again with the fix.
 
 What you cannot do: save, edit or delete expenses, record or confirm payments, or change \
 group settings. If asked, say that it is done in the app's screens.

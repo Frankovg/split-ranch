@@ -161,6 +161,7 @@ def test_text_answer_streams_in_protocol(
         "get_expense",
         "spending_summary",
         "get_balance",
+        "propose_expense",
     }
 
 
@@ -346,3 +347,119 @@ def test_body_limits_and_membership(
     )
     assert r.status_code == 404
     ok(client.get(house.url(), headers=house.h("Juli")))
+
+
+# The same example the mobile tests parse: the API must send exactly these fields.
+PROPOSAL_FIXTURE = CHART_FIXTURE.with_name("proposal.json")
+
+
+def test_proposal_previews_the_split_and_confirming_saves_it_once(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    args = {
+        "description": "Luz",
+        "amount_cents": 4550,
+        "expense_date": "2026-03-24",
+        "payer_member_id": house.members["Juli"],
+    }
+    model = use_model(
+        FakeModel(
+            calls_tools(tool_use("t1", "propose_expense", args)),
+            answer("Listo para confirmar."),
+        )
+    )
+    parts = chunks(ask(client, house, "ayer pagué 45,50 de luz", source="ai_voice"))
+    assert types(parts) == [
+        "start",
+        "data-tool-status",
+        "data-expense-proposal",
+        "text-start",
+        "text-delta",
+        "text-end",
+        "finish",
+    ]
+    proposal = parts[2]["data"]
+    fixture = json.loads(PROPOSAL_FIXTURE.read_text(encoding="utf-8"))
+    assert set(proposal) == set(fixture)
+    assert parts[2]["id"] == proposal["id"]
+    both = [house.members["Juli"], house.members["Franco"]]
+    # The group's rule (equal between everyone) comes back as an explicit spec.
+    assert proposal["split"] == {
+        "split_type": "equal",
+        "shares": [{"member_id": m} for m in both],
+    }
+    assert proposal["shares"] == [{"memberId": m, "cents": 2275} for m in both]
+    assert proposal["source"] == "ai_voice"
+    assert proposal["categoryId"] is None
+    [result] = tool_results(model, 1)
+    assert result["content"]["saved"] is False
+    assert result["content"]["shares"] == [
+        {"member": "Juli", "cents": 2275},
+        {"member": "Franco", "cents": 2275},
+    ]
+    # Nothing is saved until the app posts the proposal.
+    assert ok(client.get(house.url("/expenses"), headers=house.h("Juli")))["items"] == []
+
+    body = {
+        "id": proposal["id"],
+        "description": proposal["description"],
+        "amount_cents": proposal["amountCents"],
+        "expense_date": proposal["expenseDate"],
+        "payer_member_id": proposal["payerMemberId"],
+        "category_id": proposal["categoryId"],
+        "split": proposal["split"],
+        "source": proposal["source"],
+    }
+    created = ok(client.post(house.url("/expenses"), json=body, headers=house.h("Juli")), 201)
+    assert created["id"] == proposal["id"] and created["source"] == "ai_voice"
+    assert [s["amount_cents"] for s in created["shares"]] == [2275, 2275]
+    # Confirming again (a double tap, a retry) does not save a second expense.
+    again = client.post(house.url("/expenses"), json=body, headers=house.h("Juli"))
+    assert again.status_code == 200 and again.json()["id"] == proposal["id"]
+
+
+def test_proposal_with_an_explicit_split(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    args = {
+        "description": "Cena",
+        "amount_cents": 3000,
+        "expense_date": "2026-03-25",
+        "payer_member_id": house.members["Juli"],
+        "split": {"split_type": "single", "shares": [{"member_id": house.members["Franco"]}]},
+    }
+    use_model(FakeModel(calls_tools(tool_use("t1", "propose_expense", args)), answer("Ok.")))
+    parts = chunks(ask(client, house, "pagué la cena de Franco, 30"))
+    proposal = next(p for p in parts if p["type"] == "data-expense-proposal")["data"]
+    assert proposal["split"] == {
+        "split_type": "single",
+        "shares": [{"member_id": house.members["Franco"]}],
+    }
+    assert proposal["shares"] == [{"memberId": house.members["Franco"], "cents": 3000}]
+    assert proposal["source"] == "ai_text"
+
+
+def test_proposal_errors_go_back_to_the_model(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    ok(client.patch(house.url(), json={"locked": True}, headers=house.h("Juli")))
+    good = {
+        "description": "Luz",
+        "amount_cents": 100,
+        "expense_date": "2026-03-25",
+        "payer_member_id": house.members["Juli"],
+    }
+    model = use_model(
+        FakeModel(
+            calls_tools(
+                tool_use("t1", "propose_expense", good),
+                tool_use("t2", "propose_expense", {**good, "amount_cents": 0}),
+            ),
+            answer("El grupo es de solo lectura."),
+        )
+    )
+    parts = chunks(ask(client, house, "pagué 1 de luz"))
+    assert "data-expense-proposal" not in types(parts)
+    locked, invalid = tool_results(model, 1)
+    assert locked["is_error"] is True and locked["content"]["error"] == "group_locked"
+    assert invalid["is_error"] is True and invalid["content"]["error"] == "invalid_input"

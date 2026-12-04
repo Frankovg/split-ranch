@@ -41,7 +41,7 @@ async def post_message(
     if model is None:
         raise ServiceUnavailable("The assistant is not configured", code="assistant_unavailable")
     messages = to_model_messages(data.messages)
-    ctx = await run_in_threadpool(load_context, session, actor, data.locale)
+    ctx = await run_in_threadpool(load_context, session, actor, data.locale, data.source)
     # The request's session would stay open (a pooled connection held) until the stream
     # ends: close it now; each tool call opens its own.
     await run_in_threadpool(session.close)

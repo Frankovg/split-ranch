@@ -153,13 +153,13 @@ const en: typeof es = {
     open: 'Assistant',
     openHint: "Ask about the group's expenses",
     intro:
-      "Ask me about the group's expenses. I answer from what is saved; I don't change anything.",
+      "Ask me about the group's expenses or tell me about a new one (\"I paid €45 for electricity yesterday, half each\"): I prepare it and you save it with one tap.",
     suggestions: {
       month: 'How much did we spend this month?',
       balance: 'Who owes whom?',
       top: 'What did I spend the most on last month?',
     },
-    placeholder: 'Type a question…',
+    placeholder: 'Ask or tell me about an expense…',
     send: 'Send',
     stop: 'Stop',
     retry: 'Retry',
@@ -170,8 +170,17 @@ const en: typeof es = {
       get_expense: 'Looking at the expense…',
       spending_summary: 'Adding up expenses…',
       get_balance: 'Working out the balance…',
+      propose_expense: 'Preparing the expense…',
     },
     chartPeriod: '{{from}} – {{to}}',
+    proposal: {
+      title: 'New expense',
+      paidBy: 'Paid by {{name}}',
+      shares: 'How it is split',
+      confirm: 'Confirm',
+      dismiss: 'Discard',
+      saved: 'Saved',
+    },
     errors: {
       upstream: "I couldn't answer. Try again.",
       refused: "I can't help with that.",
