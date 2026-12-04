@@ -51,6 +51,17 @@ class Settings(BaseSettings):
     expo_access_token: str | None = None
     push_timeout_seconds: float = 5.0
 
+    # AI assistant (docs/07). Without the key the assistant is disabled and its route
+    # answers 503; the API starts normally.
+    anthropic_api_key: str | None = None
+    ai_model: str = "claude-haiku-5-5"
+    ai_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    # Per model call, and model calls per user message.
+    ai_max_tokens: int = 4000
+    ai_max_tool_rounds: int = 6
+    # Seconds to wait for Anthropic before giving up on a model call.
+    ai_timeout_seconds: float = 60.0
+
     min_app_version: str = "0.1.0"
     public_web_url: str = "https://split.ranch"
 
@@ -66,6 +77,10 @@ class Settings(BaseSettings):
             self.supabase_jwks_url
             or f"{self.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
         )
+
+    @property
+    def assistant_enabled(self) -> bool:
+        return bool(self.anthropic_api_key)
 
     @property
     def session_database_url(self) -> str:

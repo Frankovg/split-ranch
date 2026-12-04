@@ -31,6 +31,12 @@ def readyz(session: SessionDep) -> JSONResponse:
 def config(settings: SettingsDep) -> dict[str, Any]:
     return {
         "min_app_version": settings.min_app_version,
-        # Google Sheets export is not built yet; push follows the server setting.
-        "features": {"sheets": False, "push": settings.push_enabled},
+        # Google Sheets export is not built yet; push follows the server setting. The
+        # assistant needs ANTHROPIC_API_KEY; voice input is not built yet (docs/07).
+        "features": {
+            "sheets": False,
+            "push": settings.push_enabled,
+            "assistant": settings.assistant_enabled,
+            "voice": False,
+        },
     }

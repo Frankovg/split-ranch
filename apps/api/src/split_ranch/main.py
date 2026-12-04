@@ -13,7 +13,8 @@ from fastapi import FastAPI, Request, Response
 from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
-from split_ranch.api.routers import expenses, groups, me, payments, system
+from split_ranch.api.routers import assistant, expenses, groups, me, payments, system
+from split_ranch.assistant.model import AnthropicModel, ModelClient
 from split_ranch.core.db import create_db_engine, create_session_factory, warm_up
 from split_ranch.core.errors import install_error_handlers
 from split_ranch.core.logging import configure_logging
@@ -49,6 +50,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             await run_in_threadpool(close)
         except Exception:
             log.exception("shutdown_close_failed", resource=name)
+    owned_model: AnthropicModel | None = app.state.owned_assistant_model
+    if owned_model is not None:
+        try:
+            await owned_model.close()
+        except Exception:
+            log.exception("shutdown_close_failed", resource="anthropic_client")
 
 
 def create_app(
@@ -58,6 +65,7 @@ def create_app(
     token_verifier: TokenVerifier | None = None,
     push_client: ExpoPushClient | None = None,
     auth_admin: AuthAdmin | None = None,
+    assistant_model: ModelClient | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -112,6 +120,14 @@ def create_app(
         )
     app.state.auth_admin = auth_admin
 
+    # The assistant needs ANTHROPIC_API_KEY; without it its route answers 503.
+    owned_model: AnthropicModel | None = None
+    if assistant_model is None and settings.assistant_enabled:
+        owned_model = AnthropicModel(settings)
+        assistant_model = owned_model
+    app.state.assistant_model = assistant_model
+    app.state.owned_assistant_model = owned_model
+
     app.state.user_rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.invite_rate_limiter = RateLimiter(settings.invite_rate_limit_per_minute)
 
@@ -155,6 +171,7 @@ def create_app(
         groups.router,
         expenses.router,
         payments.router,
+        assistant.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
     return app

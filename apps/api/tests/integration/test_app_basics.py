@@ -110,9 +110,27 @@ def test_config_reports_the_push_setting(
                 push_client=push_client,
             )
             features = TestClient(app).get("/v1/config").json()["features"]
-            assert features == {"sheets": False, "push": enabled}
+            assert features == {
+                "sheets": False,
+                "push": enabled,
+                "assistant": False,
+                "voice": False,
+            }
     finally:
         push_client.close()
+
+
+def test_config_reports_the_assistant_when_its_key_is_set(
+    settings: Settings, engine: Engine, token_verifier: TokenVerifier
+) -> None:
+    for key, enabled in ((None, False), ("test-key", True)):
+        app = create_app(
+            settings.model_copy(update={"anthropic_api_key": key, "push_enabled": False}),
+            engine=engine,
+            token_verifier=token_verifier,
+        )
+        features = TestClient(app).get("/v1/config").json()["features"]
+        assert features["assistant"] is enabled and features["voice"] is False
 
 
 def test_prod_serves_no_schema_or_docs(

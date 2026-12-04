@@ -92,7 +92,7 @@ Pydantic models use a **discriminated union on `split_type`** (`EqualSplit`, `We
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/groups/{gid}/expenses` | filters + cursor; newest `expense_date` first, latest created first within a day (the app groups by day) |
-| GET | `/groups/{gid}/summary` | same filters → `{count, total_cents, by_category: [{category_id, total_cents}], by_payer: [{member_id, total_cents}]}` over live, non-personal expenses; `mine=true` sums only the caller's shares instead (their personal expenses included) |
+| GET | `/groups/{gid}/summary` | same filters → `{count, total_cents, by_category: [{category_id, total_cents}], by_payer: [{member_id, total_cents}], by_month: [{month: "YYYY-MM", total_cents}]}` over live, non-personal expenses; `mine=true` sums only the caller's shares instead (their personal expenses included) |
 | POST | `/groups/{gid}/expenses` | create; idempotent by `id`; payer must be an active member |
 | GET | `/groups/{gid}/expenses/{eid}` | includes shares, `split_origin`, `rule_fallback`, `created_by_user_id`, `updated_by_user_id`, `can_edit` |
 | PATCH | `/groups/{gid}/expenses/{eid}` | any member; `If-Match`; only `split`/`participants` re-split, an amount change re-allocates over the stored participants ([03 §4](03-business-rules.md#4-editing-expenses)); `409 member_left` if a former member is involved |
@@ -117,7 +117,7 @@ Create payload:
 }
 ```
 
-`split = null` → resolved by precedence; `participants` = optional subset (makes it an override). `source` values other than `manual` are only accepted from server-side callers; a public client sending `ai_*` gets `422`. Planned change with the AI assistant ([07](07-future-ai.md)): the app sends `ai_text` / `ai_voice` when the user confirms a proposal, so the guard is removed and `source` becomes a label the client declares.
+`split = null` → resolved by precedence; `participants` = optional subset (makes it an override). `source` (`manual` by default, `ai_text`, `ai_voice`) is a label the client declares: the app sends `ai_*` when the user confirms an assistant proposal ([07](07-future-ai.md)); any other value is a `422`.
 
 ## Balance and payments
 
@@ -139,5 +139,9 @@ No endpoints: Quick splits live only on the user's phone (decided 2026-11-10).
 
 ## Misc
 - `GET /healthz`, `GET /readyz`.
-- `GET /config` (public): min app version, feature flags.
+- `GET /config` (public): min app version, feature flags (`sheets`, `push`, `assistant`, `voice`).
+
+## AI assistant
+
+See [07](07-future-ai.md). `POST /groups/{gid}/assistant/messages` takes what the AI SDK's `useChat` sends (`{id, messages, trigger?, messageId?}` plus `source`, `locale`; unknown fields ignored) and answers with a `text/event-stream` in the AI SDK UI message stream protocol (`x-vercel-ai-ui-message-stream: v1`). 503 `assistant_unavailable` without `ANTHROPIC_API_KEY`, 502 `assistant_upstream_error` when Anthropic fails before the stream starts, 422 `invalid_request` for a user message over 2 000 characters or nothing to answer.
 - Webhooks: none.

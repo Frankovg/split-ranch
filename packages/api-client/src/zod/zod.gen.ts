@@ -214,6 +214,14 @@ export const zMembershipRead = z.object({
 });
 
 /**
+ * MonthTotalRead
+ */
+export const zMonthTotalRead = z.object({
+    month: z.string(),
+    total_cents: z.int()
+});
+
+/**
  * NotificationPrefs
  *
  * In-app switches. `enabled` is the master switch; the rest are per event type.
@@ -506,7 +514,41 @@ export const zSummaryRead = z.object({
     count: z.int(),
     total_cents: z.int(),
     by_category: z.array(zCategoryTotalRead),
-    by_payer: z.array(zPayerTotalRead)
+    by_payer: z.array(zPayerTotalRead),
+    by_month: z.array(zMonthTotalRead)
+});
+
+/**
+ * UIMessagePart
+ */
+export const zUiMessagePart = z.object({
+    type: z.string().max(64),
+    text: z.string().max(20000).nullish()
+});
+
+/**
+ * UIMessageIn
+ */
+export const zUiMessageIn = z.object({
+    id: z.string().max(128).nullish(),
+    role: z.enum([
+        'system',
+        'user',
+        'assistant'
+    ]),
+    parts: z.array(zUiMessagePart).max(100).optional()
+});
+
+/**
+ * AssistantMessagesIn
+ */
+export const zAssistantMessagesIn = z.object({
+    id: z.string().max(128).nullish(),
+    messages: z.array(zUiMessageIn).min(1).max(200),
+    trigger: z.string().max(64).nullish(),
+    messageId: z.string().max(128).nullish(),
+    source: z.enum(['ai_text', 'ai_voice']).optional().default('ai_text'),
+    locale: z.enum(['es', 'en']).optional().default('es')
 });
 
 /**

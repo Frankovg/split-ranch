@@ -104,6 +104,8 @@ class SummaryRows:
     total_cents: int
     by_category: list[tuple[UUID | None, int]]
     by_payer: list[tuple[UUID, int]]
+    # (first day of the month, total), oldest month first.
+    by_month: list[tuple[date, int]]
 
 
 def summary(
@@ -156,11 +158,15 @@ def summary(
         .group_by(Expense.payer_member_id)
         .order_by(amount.desc(), Expense.payer_member_id)
     ).all()
+    month = func.date_trunc("month", Expense.expense_date)
+    by_month = session.execute(base(month, amount).group_by(month).order_by(month)).all()
     return SummaryRows(
         count=int(count),
         total_cents=int(total),
         by_category=[(c, int(t)) for c, t in by_category],
         by_payer=[(p, int(t)) for p, t in by_payer],
+        # date_trunc on a date returns a timestamp: keep the day.
+        by_month=[(m.date() if isinstance(m, datetime) else m, int(t)) for m, t in by_month],
     )
 
 

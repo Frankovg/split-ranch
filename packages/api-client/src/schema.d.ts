@@ -577,10 +577,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{group_id}/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Message */
+        post: operations["post_message_v1_groups__group_id__assistant_messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssistantMessagesIn */
+        AssistantMessagesIn: {
+            /** Id */
+            id?: string | null;
+            /** Messages */
+            messages: components["schemas"]["UIMessageIn"][];
+            /** Trigger */
+            trigger?: string | null;
+            /** Messageid */
+            messageId?: string | null;
+            /**
+             * Source
+             * @default ai_text
+             * @enum {string}
+             */
+            source?: "ai_text" | "ai_voice";
+            /**
+             * Locale
+             * @default es
+             * @enum {string}
+             */
+            locale?: "es" | "en";
+        };
         /** BalanceRead */
         BalanceRead: {
             /**
@@ -1117,6 +1157,13 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** MonthTotalRead */
+        MonthTotalRead: {
+            /** Month */
+            month: string;
+            /** Total Cents */
+            total_cents: number;
+        };
         /**
          * NotificationPrefs
          * @description In-app switches. `enabled` is the master switch; the rest are per event type.
@@ -1422,6 +1469,27 @@ export interface components {
             by_category: components["schemas"]["CategoryTotalRead"][];
             /** By Payer */
             by_payer: components["schemas"]["PayerTotalRead"][];
+            /** By Month */
+            by_month: components["schemas"]["MonthTotalRead"][];
+        };
+        /** UIMessageIn */
+        UIMessageIn: {
+            /** Id */
+            id?: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "system" | "user" | "assistant";
+            /** Parts */
+            parts?: components["schemas"]["UIMessagePart"][];
+        };
+        /** UIMessagePart */
+        UIMessagePart: {
+            /** Type */
+            type: string;
+            /** Text */
+            text?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1463,6 +1531,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AssistantMessagesIn = components['schemas']['AssistantMessagesIn'];
 export type BalanceRead = components['schemas']['BalanceRead'];
 export type BasisPointsShare = components['schemas']['BasisPointsShare'];
 export type CategoryCreate = components['schemas']['CategoryCreate'];
@@ -1495,6 +1564,7 @@ export type MeUpdate = components['schemas']['MeUpdate'];
 export type MemberRead = components['schemas']['MemberRead'];
 export type MemberRef = components['schemas']['MemberRef'];
 export type MembershipRead = components['schemas']['MembershipRead'];
+export type MonthTotalRead = components['schemas']['MonthTotalRead'];
 export type NotificationPrefs = components['schemas']['NotificationPrefs'];
 export type NotificationPrefsUpdate = components['schemas']['NotificationPrefsUpdate'];
 export type PageExpenseRead = components['schemas']['Page_ExpenseRead_'];
@@ -1515,6 +1585,8 @@ export type SplitPreviewRead = components['schemas']['SplitPreviewRead'];
 export type SplitRulesRead = components['schemas']['SplitRulesRead'];
 export type SuggestionRead = components['schemas']['SuggestionRead'];
 export type SummaryRead = components['schemas']['SummaryRead'];
+export type UiMessageIn = components['schemas']['UIMessageIn'];
+export type UiMessagePart = components['schemas']['UIMessagePart'];
 export type ValidationError = components['schemas']['ValidationError'];
 export type WeightShare = components['schemas']['WeightShare'];
 export type WeightsSplit = components['schemas']['WeightsSplit'];
@@ -3045,6 +3117,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_message_v1_groups__group_id__assistant_messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantMessagesIn"];
+            };
+        };
+        responses: {
+            /** @description AI SDK UI message stream (Server-Sent Events) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             /** @description Validation Error */
