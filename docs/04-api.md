@@ -144,4 +144,6 @@ No endpoints: Quick splits live only on the user's phone (decided 2026-11-10).
 ## AI assistant
 
 See [07](07-future-ai.md). `POST /groups/{gid}/assistant/messages` takes what the AI SDK's `useChat` sends (`{id, messages, trigger?, messageId?}` plus `source`, `locale`; unknown fields ignored) and answers with a `text/event-stream` in the AI SDK UI message stream protocol (`x-vercel-ai-ui-message-stream: v1`). 503 `assistant_unavailable` without `ANTHROPIC_API_KEY`, 502 `assistant_upstream_error` when Anthropic fails before the stream starts, 422 `invalid_request` for a user message over 2 000 characters or nothing to answer.
+
+`POST /groups/{gid}/assistant/transcribe` (`multipart/form-data`: `file`, an m4a/mp4/mp3/wav/webm/ogg/flac recording up to 2 MB, and `locale` `es`/`en`) answers `{text}`. The audio goes to Groq Whisper with the group's member and category names as the prompt and is never stored or logged. 503 `voice_unavailable` without `GROQ_API_KEY` (or the assistant), 413 `audio_too_large`, 422 `audio_too_short` (under 1 KB) or `invalid_request` (another format), 502 `assistant_upstream_error` when Groq fails.
 - Webhooks: none.

@@ -23,6 +23,14 @@ export const zBasisPointsShare = z.object({
 });
 
 /**
+ * Body_transcribe_v1_groups__group_id__assistant_transcribe_post
+ */
+export const zBodyTranscribeV1GroupsGroupIdAssistantTranscribePost = z.object({
+    file: z.string(),
+    locale: z.enum(['es', 'en'])
+});
+
+/**
  * CategoryCreate
  */
 export const zCategoryCreate = z.object({
@@ -534,6 +542,13 @@ export const zSummaryRead = z.object({
     by_category: z.array(zCategoryTotalRead),
     by_payer: z.array(zPayerTotalRead),
     by_month: z.array(zMonthTotalRead)
+});
+
+/**
+ * TranscriptRead
+ */
+export const zTranscriptRead = z.object({
+    text: z.string()
 });
 
 /**

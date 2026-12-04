@@ -34,6 +34,6 @@ def config(settings: SettingsDep) -> ConfigRead:
             sheets=False,
             push=settings.push_enabled,
             assistant=settings.assistant_enabled,
-            voice=False,
+            voice=settings.voice_enabled,
         ),
     )

@@ -206,6 +206,7 @@ def settings() -> Settings:
         # apps/api/.env may hold the real key: tests never reach Anthropic
         # (test_assistant injects a scripted fake model).
         anthropic_api_key=None,
+        groq_api_key=None,
     )
 
 

@@ -1,19 +1,24 @@
-"""AI assistant chat (docs/07): one streamed answer per user message."""
+"""AI assistant (docs/07): one streamed answer per user message, and voice to text."""
 
+import time
 from collections.abc import AsyncIterator
+from pathlib import PurePath
+from typing import Annotated, Literal
 
 import structlog
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from split_ranch.api.deps import GroupActorDep, SessionDep, SettingsDep
 from split_ranch.assistant import protocol
 from split_ranch.assistant.agent import UPSTREAM_ERROR, run_turn
-from split_ranch.assistant.context import load_context
+from split_ranch.assistant.context import GroupContext, load_context
 from split_ranch.assistant.messages import AssistantMessagesIn, to_model_messages
 from split_ranch.assistant.model import ModelClient, UpstreamError
-from split_ranch.core.errors import AppError, ServiceUnavailable
+from split_ranch.assistant.transcriber import Transcriber
+from split_ranch.core.errors import AppError, ServiceUnavailable, Unprocessable
+from split_ranch.schemas.assistant import TranscriptRead
 
 log = structlog.get_logger(__name__)
 
@@ -73,3 +78,79 @@ async def post_message(
     return StreamingResponse(
         frames(), media_type=protocol.MEDIA_TYPE, headers=protocol.STREAM_HEADERS
     )
+
+
+# 60 s of speech at 32 kbps is about 240 KB: 2 MB leaves room for other encoders.
+MAX_AUDIO_BYTES = 2 * 1024 * 1024
+# Below this there is no speech worth sending (an accidental tap).
+MIN_AUDIO_BYTES = 1024
+# Formats Whisper takes, by extension: the type sent on to Groq.
+AUDIO_TYPES = {
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".webm": "audio/webm",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+}
+# The app's part type comes from Android's extension table, which may have none.
+GENERIC_TYPES = {"", "application/octet-stream"}
+
+
+def stt_prompt(ctx: GroupContext) -> str:
+    """Names Whisper should spell right: the group's members and categories."""
+    names = [m.name for m in ctx.members if m.name and m.active]
+    names += list(ctx.categories.values())
+    return ", ".join(names)
+
+
+@router.post("/transcribe")
+async def transcribe(
+    request: Request,
+    file: Annotated[UploadFile, File(description="Recorded speech (m4a, at most 2 MB)")],
+    locale: Annotated[Literal["es", "en"], Form()],
+    actor: GroupActorDep,
+    session: SessionDep,
+) -> TranscriptRead:
+    transcriber: Transcriber | None = request.app.state.transcriber
+    if transcriber is None:
+        raise ServiceUnavailable("Voice input is not configured", code="voice_unavailable")
+    extension = PurePath(file.filename or "").suffix.lower()
+    declared = (file.content_type or "").lower()
+    if extension not in AUDIO_TYPES or not (
+        declared.startswith(("audio/", "video/mp4")) or declared in GENERIC_TYPES
+    ):
+        raise Unprocessable("Unsupported audio format", code="invalid_request")
+    audio = await file.read(MAX_AUDIO_BYTES + 1)
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise AppError("Recording too long", status=413, code="audio_too_large")
+    if len(audio) < MIN_AUDIO_BYTES:
+        raise Unprocessable("Recording too short", code="audio_too_short")
+    ctx = await run_in_threadpool(load_context, session, actor, locale)
+    # Do not hold a pooled connection while Groq answers.
+    await run_in_threadpool(session.close)
+
+    started = time.perf_counter()
+    try:
+        text = await transcriber.transcribe(
+            audio,
+            filename=f"voice{extension}",
+            content_type=AUDIO_TYPES[extension],
+            language=locale,
+            prompt=stt_prompt(ctx),
+        )
+    except UpstreamError as exc:
+        log.warning("transcribe_failed", model=transcriber.model, error=str(exc))
+        raise AppError(
+            "The recording could not be transcribed", status=502, code=UPSTREAM_ERROR
+        ) from exc
+    # Never the text or the audio: only sizes and timing.
+    log.info(
+        "transcribed",
+        model=transcriber.model,
+        audio_bytes=len(audio),
+        chars=len(text),
+        duration_ms=round((time.perf_counter() - started) * 1000, 1),
+    )
+    return TranscriptRead(text=text)

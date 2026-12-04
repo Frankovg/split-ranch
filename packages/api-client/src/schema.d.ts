@@ -594,6 +594,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{group_id}/assistant/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe */
+        post: operations["transcribe_v1_groups__group_id__assistant_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -654,6 +671,19 @@ export interface components {
             member_id: string;
             /** Basis Points */
             basis_points: number;
+        };
+        /** Body_transcribe_v1_groups__group_id__assistant_transcribe_post */
+        Body_transcribe_v1_groups__group_id__assistant_transcribe_post: {
+            /**
+             * File
+             * @description Recorded speech (m4a, at most 2 MB)
+             */
+            file: string;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "es" | "en";
         };
         /** CategoryCreate */
         CategoryCreate: {
@@ -1489,6 +1519,11 @@ export interface components {
             /** By Month */
             by_month: components["schemas"]["MonthTotalRead"][];
         };
+        /** TranscriptRead */
+        TranscriptRead: {
+            /** Text */
+            text: string;
+        };
         /** UIMessageIn */
         UIMessageIn: {
             /** Id */
@@ -1551,6 +1586,7 @@ export interface components {
 export type AssistantMessagesIn = components['schemas']['AssistantMessagesIn'];
 export type BalanceRead = components['schemas']['BalanceRead'];
 export type BasisPointsShare = components['schemas']['BasisPointsShare'];
+export type BodyTranscribeV1GroupsGroupIdAssistantTranscribePost = components['schemas']['Body_transcribe_v1_groups__group_id__assistant_transcribe_post'];
 export type CategoryCreate = components['schemas']['CategoryCreate'];
 export type CategoryPresetCreate = components['schemas']['CategoryPresetCreate'];
 export type CategoryPresetRead = components['schemas']['CategoryPresetRead'];
@@ -1604,6 +1640,7 @@ export type SplitPreviewRead = components['schemas']['SplitPreviewRead'];
 export type SplitRulesRead = components['schemas']['SplitRulesRead'];
 export type SuggestionRead = components['schemas']['SuggestionRead'];
 export type SummaryRead = components['schemas']['SummaryRead'];
+export type TranscriptRead = components['schemas']['TranscriptRead'];
 export type UiMessageIn = components['schemas']['UIMessageIn'];
 export type UiMessagePart = components['schemas']['UIMessagePart'];
 export type ValidationError = components['schemas']['ValidationError'];
@@ -3171,6 +3208,43 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_v1_groups__group_id__assistant_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_v1_groups__group_id__assistant_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptRead"];
                 };
             };
             /** @description Validation Error */

@@ -3315,6 +3315,75 @@
           }
         }
       }
+    },
+    "/v1/groups/{group_id}/assistant/transcribe": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Transcribe",
+        "operationId": "transcribe_v1_groups__group_id__assistant_transcribe_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe_v1_groups__group_id__assistant_transcribe_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3453,6 +3522,30 @@
           "basis_points"
         ],
         "title": "BasisPointsShare"
+      },
+      "Body_transcribe_v1_groups__group_id__assistant_transcribe_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Recorded speech (m4a, at most 2 MB)"
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "es",
+              "en"
+            ],
+            "title": "Locale"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "locale"
+        ],
+        "title": "Body_transcribe_v1_groups__group_id__assistant_transcribe_post"
       },
       "CategoryCreate": {
         "properties": {
@@ -5852,6 +5945,19 @@
         ],
         "title": "SummaryRead",
         "description": "Totals of the live expenses matching the list filters.\n\nBy default full amounts of shared (non-personal) expenses; with `mine=true` only the\ncaller's share of each expense they take part in, personal expenses included."
+      },
+      "TranscriptRead": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "TranscriptRead"
       },
       "UIMessageIn": {
         "properties": {

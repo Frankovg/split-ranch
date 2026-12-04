@@ -13,19 +13,24 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { toast } from 'sonner-native';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { useAppConfig } from '@/features/groups/api';
 import { useGroupId } from '@/features/groups/route';
 import i18n from '@/i18n';
 import { cn } from '@/lib/utils';
 import { ChartPartView } from './ChartPart';
 import { assistantErrorKey } from './errors';
 import { ExpenseProposalCard, type ProposalState } from './ExpenseProposalCard';
+import { MicButton } from './MicButton';
 import { type AssistantMessage, dataPartSchemas } from './parts';
-import { type AssistantLocale, createAssistantTransport } from './transport';
+import { type AssistantLocale, type AssistantSource, createAssistantTransport } from './transport';
+import { useVoiceInput } from './useVoiceInput';
+import { formatElapsed, type VoiceErrorKey } from './voice';
 
 /** The API refuses longer user messages (docs/07). */
 const MAX_MESSAGE_LENGTH = 2000;
@@ -56,7 +61,14 @@ function appLocale(): AssistantLocale {
 export function AssistantScreen() {
   const { t } = useTranslation();
   const groupId = useGroupId();
-  const [transport] = useState(() => createAssistantTransport(groupId, appLocale()));
+  const [locale] = useState(appLocale);
+  // `source` of the last message sent (the retry of an answer reuses it), and whether the
+  // text being written came from the mic.
+  const lastSource = useRef<AssistantSource>('ai_text');
+  const draftFromVoice = useRef(false);
+  const [transport] = useState(() => createAssistantTransport(groupId, locale));
+  const voiceEnabled = useAppConfig().data?.features.voice ?? false;
+  const [cancelArmed, setCancelArmed] = useState(false);
   const [toolStatus, setToolStatus] = useState<ToolName | undefined>();
   const [input, setInput] = useState('');
   // Confirmed or discarded proposals, by proposal id (kept here: the list may unmount cards).
@@ -83,6 +95,16 @@ export function AssistantScreen() {
       onError: () => setToolStatus(undefined),
     });
 
+  const onVoiceText = useCallback((spoken: string) => {
+    draftFromVoice.current = true;
+    setInput((current) => (current.trim() ? `${current.trimEnd()} ${spoken}` : spoken));
+  }, []);
+  const onVoiceError = useCallback(
+    (key: VoiceErrorKey) => toast.error(t(`assistant.voice.errors.${key}`)),
+    [t],
+  );
+  const voice = useVoiceInput({ groupId, locale, onText: onVoiceText, onError: onVoiceError });
+
   const busy = status === 'submitted' || status === 'streaming';
   const last = messages.at(-1);
   // Waiting for words: nothing streamed yet, or a tool is running between two rounds.
@@ -95,7 +117,9 @@ export function AssistantScreen() {
     if (!value || busy) return;
     clearError();
     setToolStatus(undefined);
-    void sendMessage({ text: value });
+    lastSource.current = draftFromVoice.current ? 'ai_voice' : 'ai_text';
+    draftFromVoice.current = false;
+    void sendMessage({ text: value }, { body: { source: lastSource.current } });
     setInput('');
   };
 
@@ -162,7 +186,7 @@ export function AssistantScreen() {
                       className='self-start'
                       onPress={() => {
                         clearError();
-                        void regenerate();
+                        void regenerate({ body: { source: lastSource.current } });
                       }}
                     >
                       <Text>{t('assistant.retry')}</Text>
@@ -172,10 +196,37 @@ export function AssistantScreen() {
               </View>
             }
           />
+          {voice.status === 'recording' ? (
+            <View
+              className='flex-row items-center gap-2 border-t border-border bg-background px-4 pt-2'
+              accessible
+              accessibilityLiveRegion='polite'
+            >
+              <View className='h-2 w-2 rounded-full bg-destructive' />
+              <Text className='text-sm tabular-nums'>{formatElapsed(voice.elapsedMs)}</Text>
+              <Text className='flex-1 text-sm text-muted-foreground' numberOfLines={1}>
+                {cancelArmed ? t('assistant.voice.releaseToCancel') : t('assistant.voice.recordingHint')}
+              </Text>
+            </View>
+          ) : null}
           <View className='flex-row items-end gap-2 border-t border-border bg-background px-4 py-3'>
+            {voiceEnabled ? (
+              <MicButton
+                status={voice.status}
+                disabled={busy}
+                onStart={() => void voice.start()}
+                onFinish={() => void voice.finish()}
+                onCancel={() => void voice.cancel()}
+                onCancelArmed={setCancelArmed}
+              />
+            ) : null}
             <TextInput
               value={input}
-              onChangeText={setInput}
+              onChangeText={(value) => {
+                setInput(value);
+                // Cleared and typed again: no longer a spoken message.
+                if (!value.trim()) draftFromVoice.current = false;
+              }}
               placeholder={t('assistant.placeholder')}
               accessibilityLabel={t('assistant.placeholder')}
               multiline

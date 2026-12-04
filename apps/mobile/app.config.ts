@@ -63,6 +63,18 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-localization',
     'expo-secure-store',
+    [
+      'expo-audio',
+      {
+        // RECORD_AUDIO only: the assistant's push to talk (docs/07). No background
+        // recording, and no background playback (on by default, it adds a media
+        // foreground service; the app plays no audio).
+        recordAudioAndroid: true,
+        enableBackgroundRecording: false,
+        enableBackgroundPlayback: false,
+        microphonePermission: false,
+      },
+    ],
     '@react-native-community/datetimepicker',
     [
       'expo-font',

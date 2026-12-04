@@ -120,17 +120,29 @@ def test_config_reports_the_push_setting(
         push_client.close()
 
 
-def test_config_reports_the_assistant_when_its_key_is_set(
+def test_config_reports_the_assistant_and_voice_from_their_keys(
     settings: Settings, engine: Engine, token_verifier: TokenVerifier
 ) -> None:
-    for key, enabled in ((None, False), ("test-key", True)):
+    # Voice needs both keys: it only fills the assistant's input.
+    for anthropic_key, groq_key, assistant, voice in (
+        (None, None, False, False),
+        ("test-key", None, True, False),
+        (None, "test-key", False, False),
+        ("test-key", "test-key", True, True),
+    ):
         app = create_app(
-            settings.model_copy(update={"anthropic_api_key": key, "push_enabled": False}),
+            settings.model_copy(
+                update={
+                    "anthropic_api_key": anthropic_key,
+                    "groq_api_key": groq_key,
+                    "push_enabled": False,
+                }
+            ),
             engine=engine,
             token_verifier=token_verifier,
         )
         features = TestClient(app).get("/v1/config").json()["features"]
-        assert features["assistant"] is enabled and features["voice"] is False
+        assert features["assistant"] is assistant and features["voice"] is voice
 
 
 def test_prod_serves_no_schema_or_docs(

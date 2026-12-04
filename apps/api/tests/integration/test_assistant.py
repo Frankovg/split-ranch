@@ -463,3 +463,123 @@ def test_proposal_errors_go_back_to_the_model(
     locked, invalid = tool_results(model, 1)
     assert locked["is_error"] is True and locked["content"]["error"] == "group_locked"
     assert invalid["is_error"] is True and invalid["content"]["error"] == "invalid_input"
+
+
+class FakeTranscriber:
+    model = "fake-stt"
+
+    def __init__(self, text: str = "ayer pagué 45 de luz", fail: bool = False) -> None:
+        self.text = text
+        self.fail = fail
+        self.calls: list[dict[str, Any]] = []
+
+    async def transcribe(
+        self, audio: bytes, *, filename: str, content_type: str, language: str, prompt: str
+    ) -> str:
+        self.calls.append(
+            {
+                "bytes": len(audio),
+                "filename": filename,
+                "content_type": content_type,
+                "language": language,
+                "prompt": prompt,
+            }
+        )
+        if self.fail:
+            raise UpstreamError("down")
+        return self.text
+
+
+def upload(
+    client: TestClient,
+    house: House,
+    audio: bytes,
+    *,
+    name: str = "recording.m4a",
+    content_type: str = "audio/mp4",
+    locale: str = "es",
+    who: str = "Juli",
+) -> Any:
+    return client.post(
+        house.url("/assistant/transcribe"),
+        files={"file": (name, audio, content_type)},
+        data={"locale": locale},
+        headers=house.h(who),
+    )
+
+
+SPEECH = b"\x00" * 4096
+
+
+def test_transcribe_unavailable_without_voice(client: TestClient, house: House) -> None:
+    r = upload(client, house, SPEECH)
+    assert r.status_code == 503 and r.json()["code"] == "voice_unavailable"
+
+
+def test_transcribe_returns_the_text_with_the_group_names_as_prompt(
+    app: FastAPI, client: TestClient, house: House
+) -> None:
+    stt = FakeTranscriber()
+    app.state.transcriber = stt
+    nafta = {"name": "Nafta", "icon": "fuel"}
+    ok(client.post(house.url("/categories"), json=nafta, headers=house.h("Juli")), 201)
+    body = ok(upload(client, house, SPEECH, locale="en"))
+    assert body == {"text": "ayer pagué 45 de luz"}
+    [call] = stt.calls
+    assert call["bytes"] == len(SPEECH) and call["language"] == "en"
+    assert call["filename"] == "voice.m4a" and call["content_type"] == "audio/mp4"
+    names = call["prompt"].split(", ")
+    assert names[:2] == ["Juli", "Franco"] and "Nafta" in names
+
+
+def test_transcribe_refuses_bad_audio(app: FastAPI, client: TestClient, house: House) -> None:
+    stt = FakeTranscriber()
+    app.state.transcriber = stt
+    too_big = upload(client, house, b"\x00" * (2 * 1024 * 1024 + 1))
+    assert too_big.status_code == 413 and too_big.json()["code"] == "audio_too_large"
+    too_short = upload(client, house, b"\x00" * 100)
+    assert too_short.status_code == 422 and too_short.json()["code"] == "audio_too_short"
+    wrong = upload(client, house, SPEECH, name="notes.txt", content_type="text/plain")
+    assert wrong.status_code == 422 and wrong.json()["code"] == "invalid_request"
+    assert upload(client, house, SPEECH, locale="fr").status_code == 422
+    assert stt.calls == []
+
+
+def test_transcribe_takes_a_part_without_its_type(
+    app: FastAPI, client: TestClient, house: House
+) -> None:
+    """Android may not know the type of an .m4a: the extension decides what Groq gets."""
+    stt = FakeTranscriber()
+    app.state.transcriber = stt
+    generic = "application/octet-stream"
+    ok(upload(client, house, SPEECH, name="recording-1.m4a", content_type=generic))
+    ok(upload(client, house, SPEECH, name="recording-2.mp3", content_type="audio/x-weird"))
+    assert [(c["filename"], c["content_type"]) for c in stt.calls] == [
+        ("voice.m4a", "audio/mp4"),
+        ("voice.mp3", "audio/mpeg"),
+    ]
+
+
+def test_transcribe_upstream_failure_is_a_502(
+    app: FastAPI, client: TestClient, house: House
+) -> None:
+    app.state.transcriber = FakeTranscriber(fail=True)
+    r = upload(client, house, SPEECH)
+    assert r.status_code == 502 and r.json()["code"] == "assistant_upstream_error"
+
+
+def test_transcribe_needs_membership(
+    app: FastAPI,
+    client: TestClient,
+    house: House,
+    make_user: Callable[[str], TestUser],
+) -> None:
+    app.state.transcriber = FakeTranscriber()
+    stranger = make_user("Stranger")
+    r = client.post(
+        house.url("/assistant/transcribe"),
+        files={"file": ("voice.m4a", SPEECH, "audio/mp4")},
+        data={"locale": "es"},
+        headers=stranger.headers,
+    )
+    assert r.status_code == 404

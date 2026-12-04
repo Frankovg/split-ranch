@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     ai_max_tool_rounds: int = 6
     # Seconds to wait for Anthropic before giving up on a model call.
     ai_timeout_seconds: float = 60.0
+    # Voice input (docs/07): Groq speech to text. Needs the assistant too.
+    groq_api_key: str | None = None
+    stt_model: str = "whisper-large-v3"
+    stt_timeout_seconds: float = 30.0
 
     min_app_version: str = "0.1.0"
     public_web_url: str = "https://split.ranch"
@@ -81,6 +85,10 @@ class Settings(BaseSettings):
     @property
     def assistant_enabled(self) -> bool:
         return bool(self.anthropic_api_key)
+
+    @property
+    def voice_enabled(self) -> bool:
+        return self.assistant_enabled and bool(self.groq_api_key)
 
     @property
     def session_database_url(self) -> str:

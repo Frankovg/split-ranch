@@ -1,4 +1,4 @@
-# 07 — AI assistant (design agreed 2026-12-02; steps 1–3 built 2026-12-04)
+# 07 — AI assistant (design agreed 2026-12-02; steps 1–4 built 2026-12-04)
 
 Goal: a chat inside each group, by text or voice, that records expenses for the user ("Ayer pagué 45 euros de luz, a medias con Juli"), finds and explains expenses ("¿cuánto gasté de nafta en los últimos 4 meses?") and answers with pie charts like the Insights screen.
 
@@ -87,6 +87,7 @@ The `error` part carries a code, never a sentence; the app maps codes to i18n ke
 | `AI_MAX_TOOL_ROUNDS` | `6` | Model calls per user message |
 | `GROQ_API_KEY` | — | Missing → voice disabled |
 | `STT_MODEL` | `whisper-large-v3` | Or `whisper-large-v3-turbo` |
+| `STT_TIMEOUT_SECONDS` | `30` | Per transcription (the SDK retries once) |
 
 Both keys live in the Render env group `split-ranch-prod`; never in `EXPO_PUBLIC_*`. A monthly spend limit is set in both consoles.
 
@@ -151,7 +152,7 @@ Hard rules: the assistant never saves, edits or deletes expenses, never records 
   - The recorder is prepared ahead of time (`prepareToRecordAsync()` when the screen opens with permission granted, and again after each stop), so the press only calls `record()` and the first word is not cut off.
   - First press without permission: it only asks for the permission and does not record; the next press records.
   - TalkBack cannot hold a button, so with a screen reader active (`AccessibilityInfo.isScreenReaderEnabled()`) the same button switches to tap to start / tap to stop.
-  - Upload as `FormData` (`{ uri, name: 'voice.m4a', type: 'audio/mp4' }`) through `authFetch` with React Native's `fetch` (the streaming `expo/fetch` is only needed for the chat), then delete the file from the cache (`expo-file-system`, already in the dependency tree through `expo`). The text goes into the input so the user can fix it before sending; the message is sent with `source: 'ai_voice'`.
+  - Upload as `FormData` through the typed `api` client (`authFetch`). The global `fetch` is Expo's, whose `FormData` takes an `expo-file-system` `File` (`new File(uri)`, read from disk when sent) and refuses React Native's `{ uri, name, type }` object ("Unsupported FormDataPart implementation"). Android takes the part's type from the extension and may send none, so the API decides by the extension (`.m4a` → `audio/mp4`) and accepts an empty or `application/octet-stream` type. Then delete the file from the cache. The text goes into the input so the user can fix it before sending; the message is sent with `source: 'ai_voice'`.
 - API: `groq` Python SDK, `client.audio.transcriptions.create(model=STT_MODEL, file=…, language=locale, prompt='<member names>, <category names>', response_format='json', temperature=0)`. The audio is sent and discarded: never stored, never logged.
 - Zero Data Retention is enabled in the Groq console (Data Controls) before release.
 
@@ -183,5 +184,5 @@ Every step that changes routes or schemas runs `pnpm api:openapi` in the same ch
 1. **Done 2026-12-04.** API, text only: settings, `/config` features, `by_month`, `source` guard removed, read-only tools, model loop + SSE encoder + `/messages`, tests. Code in `apps/api/src/split_ranch/assistant/` (`protocol`, `messages`, `context`, `tools`, `model`, `agent`) and `api/routers/assistant.py`; `features.voice` stays `false` until step 4.
 2. **Done 2026-12-04.** Mobile, text only: shared Donut (`src/components/charts/Donut.tsx`, pie helpers in `pie.ts`), bottom action row (`FabRow`, `FabButton`, `SmallFab` in `src/components/Fab.tsx`), assistant screen with text, charts, tool status and error codes (`src/features/assistant/`: `AssistantScreen`, `transport`, `parts`, `chart`, `errors`, `ChartPart`). `/config` is typed (`ConfigRead`) and read with `useAppConfig()`. Polyfills for the AI SDK on Hermes (`structuredClone`, `TextEncoderStream`/`TextDecoderStream`) in `src/lib/polyfills.ts`, imported first by `app/_layout.tsx`. The chart example in `src/features/assistant/fixtures/chart.json` is asserted by the API test and parsed by the mobile tests.
 3. **Done 2026-12-04.** Proposals: `propose_expense` (refuses a locked group with `group_locked`; the split is `preview_split`'s result turned into an explicit spec with `spec_from_stored`), the rules tell the model to ask for a missing amount or description and that nothing is saved until the user confirms. Mobile `ExpenseProposalCard.tsx`: description, amount, date · category · payer, each share, Confirmar/Descartar; the confirmed/discarded state lives in the screen, keyed by proposal id. Example in `src/features/assistant/fixtures/proposal.json`, checked by the API test and parsed by the mobile tests.
-4. Voice: `/transcribe` with Groq; `expo-audio` + config plugin, push to talk, dev-client and preview APK rebuild.
+4. **Done 2026-12-04.** Voice: `/transcribe` (`assistant/transcriber.py`: `GroqTranscriber` behind a `Transcriber` protocol, `AsyncGroq` with one retry; `features.voice` from both keys). App: `expo-audio` (~58.0.12) and `expo-file-system` with the config plugin (`RECORD_AUDIO` only), `voice.ts` (preset, upload through the typed `api` client with a `FormData` body serializer, error codes), `useVoiceInput.ts` (prepared recorder, 60 s cap, < 0.5 s dropped, file deleted after upload), `MicButton.tsx` (hold, slide 60 px away to cancel; tap to start/stop with a screen reader). A dictated message is sent with `source: 'ai_voice'` per call (`sendMessage(…, { body: { source } })`; a retry reuses it); the proposal card then saves that source. The dev client was rebuilt; the preview APK still needs a new EAS build.
 5. Privacy policy text, docs 05/08 final pass, evaluation set.

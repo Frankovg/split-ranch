@@ -102,13 +102,13 @@ describe('createAssistantTransport', () => {
         headers: { 'content-type': 'text/event-stream' },
       }),
     );
-    let source: 'ai_text' | 'ai_voice' = 'ai_voice';
-    const transport = createAssistantTransport('g1', 'en', () => source);
+    const transport = createAssistantTransport('g1', 'en');
     const stream = await transport.sendMessages({
       chatId: 'chat',
       trigger: 'submit-message',
       messageId: undefined,
       abortSignal: undefined,
+      body: { source: 'ai_voice' },
       messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hola' }] }],
     });
     // Drain it so the request completes.
@@ -123,6 +123,21 @@ describe('createAssistantTransport', () => {
     expect(body.messages).toEqual([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hola' }] },
     ]);
-    source = 'ai_text';
+  });
+
+  it('sends ai_text unless the message says otherwise', async () => {
+    authFetch.mockResolvedValue(new Response('data: [DONE]\n\n'));
+    const transport = createAssistantTransport('g1', 'es');
+    const stream = await transport.sendMessages({
+      chatId: 'chat',
+      trigger: 'submit-message',
+      messageId: undefined,
+      abortSignal: undefined,
+      messages: [{ id: 'm1', role: 'user', parts: [{ type: 'text', text: 'hola' }] }],
+    });
+    const reader = stream.getReader();
+    while (!(await reader.read()).done);
+    const request = authFetch.mock.calls.at(-1)![0];
+    expect(await request.json()).toMatchObject({ source: 'ai_text', locale: 'es' });
   });
 });

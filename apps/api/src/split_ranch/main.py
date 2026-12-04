@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from split_ranch.api.routers import assistant, expenses, groups, me, payments, system
 from split_ranch.assistant.model import AnthropicModel, ModelClient
+from split_ranch.assistant.transcriber import GroqTranscriber, Transcriber
 from split_ranch.core.db import create_db_engine, create_session_factory, warm_up
 from split_ranch.core.errors import install_error_handlers
 from split_ranch.core.logging import configure_logging
@@ -56,6 +57,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             await owned_model.close()
         except Exception:
             log.exception("shutdown_close_failed", resource="anthropic_client")
+    owned_transcriber: GroqTranscriber | None = app.state.owned_transcriber
+    if owned_transcriber is not None:
+        try:
+            await owned_transcriber.close()
+        except Exception:
+            log.exception("shutdown_close_failed", resource="groq_client")
 
 
 def create_app(
@@ -66,6 +73,7 @@ def create_app(
     push_client: ExpoPushClient | None = None,
     auth_admin: AuthAdmin | None = None,
     assistant_model: ModelClient | None = None,
+    transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -127,6 +135,13 @@ def create_app(
         assistant_model = owned_model
     app.state.assistant_model = assistant_model
     app.state.owned_assistant_model = owned_model
+    # Voice needs GROQ_API_KEY too; without it /transcribe answers 503.
+    owned_transcriber: GroqTranscriber | None = None
+    if transcriber is None and settings.voice_enabled:
+        owned_transcriber = GroqTranscriber(settings)
+        transcriber = owned_transcriber
+    app.state.transcriber = transcriber
+    app.state.owned_transcriber = owned_transcriber
 
     app.state.user_rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.invite_rate_limiter = RateLimiter(settings.invite_rate_limit_per_minute)
