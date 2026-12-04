@@ -573,7 +573,7 @@ const es = {
     title: 'Privacidad',
     heroTitle: 'Tu privacidad, en claro',
     heroBody: 'Lo esencial en un minuto. El detalle legal, justo debajo.',
-    updated: 'Actualizada el 27 de noviembre de 2026',
+    updated: 'Actualizada el 4 de diciembre de 2026',
     summary: 'En corto',
     dataTitle: 'Qué guardamos',
     dataBody: 'Tu nombre, email y foto de Google, y lo que registras en tus grupos.',
@@ -582,7 +582,8 @@ const es = {
     purposeTitle: 'Para qué',
     purposeBody: 'Solo para que la app funcione. Sin anuncios, sin rastreo y sin vender nada.',
     whereTitle: 'Dónde',
-    whereBody: 'En servidores de la Unión Europea (Fráncfort).',
+    whereBody:
+      'En servidores de la Unión Europea (Fráncfort). Si usas el asistente, lo que le escribes o dictas se procesa en EE. UU.',
     rightsTitle: 'Tú decides',
     rightsBody: 'Puedes ver, corregir, llevarte o borrar tus datos cuando quieras.',
     detail: 'El detalle',
@@ -594,15 +595,16 @@ const es = {
       '• Cuenta (nombre, email y foto que da Google al iniciar sesión): para identificarte. Base: ejecución del contrato (art. 6.1.b RGPD).\n' +
       '• Grupos, gastos, pagos e historial: para calcular quién debe a quién. Los ven los miembros de cada grupo. Base: contrato.\n' +
       '• Token de notificaciones e idioma del móvil: para avisarte, solo si lo permites. Se desactiva en Ajustes. Base: consentimiento.\n' +
-      '• Registros técnicos (IP, dispositivo, errores): para mantener el servicio seguro y corregir fallos. Base: interés legítimo.\n\n' +
-      'No tomamos decisiones automatizadas ni creamos perfiles.',
+      '• Registros técnicos (IP, dispositivo, errores): para mantener el servicio seguro y corregir fallos. Base: interés legítimo.\n' +
+      '• Asistente, solo si lo usas: lo que le escribes y los datos del grupo que necesita para responder (nombres de los miembros, categorías, descripciones e importes de gastos) se envían a Anthropic para generar la respuesta. Si dictas, el audio se envía a Groq para pasarlo a texto. No guardamos la conversación ni el audio. Base: ejecución del contrato.\n\n' +
+      'No tomamos decisiones automatizadas ni creamos perfiles. El asistente solo propone gastos: no se guarda nada hasta que tú lo confirmas.',
     sharingTitle: 'Con quién y dónde',
     sharingBody:
-      'Solo con los proveedores que hacen funcionar la app, como encargados del tratamiento: Supabase (base de datos e inicio de sesión, UE), Render (servidor, UE), GitHub (copias de seguridad cifradas), Google (inicio de sesión), Expo (notificaciones) y Sentry (informes de errores).\n\n' +
+      'Solo con los proveedores que hacen funcionar la app, como encargados del tratamiento: Supabase (base de datos e inicio de sesión, UE), Render (servidor, UE), GitHub (copias de seguridad cifradas), Google (inicio de sesión), Expo (notificaciones), Sentry (informes de errores), Anthropic (respuestas del asistente, EE. UU.) y Groq (transcripción de voz, EE. UU.).\n\n' +
       'Si alguno trata datos fuera del Espacio Económico Europeo, lo hace con las cláusulas contractuales tipo de la Comisión Europea o el Marco de Privacidad de Datos UE-EE. UU. Nunca vendemos ni cedemos tus datos.',
     retentionTitle: 'Cuánto tiempo',
     retentionBody:
-      'Tu cuenta, mientras la tengas. Los gastos de un grupo, mientras el grupo exista: forman parte de las cuentas de los demás miembros. Los registros técnicos, como máximo 90 días, y las copias de seguridad cifradas, 60 días.',
+      'Tu cuenta, mientras la tengas. Los gastos de un grupo, mientras el grupo exista: forman parte de las cuentas de los demás miembros. Los registros técnicos, como máximo 90 días, y las copias de seguridad cifradas, 60 días. Las conversaciones con el asistente y las grabaciones no las guardamos: se borran al salir del chat o al terminar la transcripción.',
     deletionTitle: 'Borrar tu cuenta',
     deletionBody:
       'Desde Ajustes → Cuenta, con tus saldos a cero. Sales de tus grupos, borramos tu nombre, email, foto y avisos, y eliminamos tu acceso. Los gastos y pagos que ya están en un grupo se quedan a nombre de «Exmiembro», para que las cuentas de los demás sigan cuadrando.',

@@ -36,7 +36,8 @@ Members who left get 404 on every group route, like outsiders. Flat edit rights 
 ## Input validation
 - Pydantic v2 strict models, `extra="forbid"`, length limits on all strings, enums for every state, money as int with bounds (≤ 1 000 000 € per expense).
 - Server recomputes everything derived (shares, balances); client values are hints.
-- No file uploads (receipt photos are out of scope).
+- One file upload only: the assistant's voice recording (`POST /assistant/transcribe`, [07](07-future-ai.md)). At most 2 MB, an audio extension and type, read into memory, forwarded to Groq and discarded; never stored or logged. Receipt photos are out of scope.
+- AI assistant: the model never runs SQL and has no write tool. Its tools call the use cases with the request's `GroupActor` (identity is never a tool input), each input is validated by a strict Pydantic model, and the one tool that prepares an expense only previews it: the user saves it from the app with the normal `POST /expenses`. Group data in the prompt (names, descriptions) is marked as data, not instructions, so a prompt injection can at worst produce a wrong answer or a wrong proposal the user can discard. Chat messages are trimmed (last 20, ≤ 2 000 characters per user message) and tool rounds are capped.
 
 ## Transport and platform
 - HTTPS only (HSTS); Android `usesCleartextTraffic=false`.
@@ -48,7 +49,7 @@ Members who left get 404 on every group route, like outsiders. Flat edit rights 
 ## Secrets management
 | Secret | Where |
 |---|---|
-| Supabase DB URLs (transaction + session pooler, `split_api` role), Supabase secret key (server only), Sentry DSN (server), Expo push access token `EXPO_ACCESS_TOKEN` (server) | Render environment groups per env |
+| Supabase DB URLs (transaction + session pooler, `split_api` role), Supabase secret key (server only), Sentry DSN (server), Expo push access token `EXPO_ACCESS_TOKEN` (server), `ANTHROPIC_API_KEY` and `GROQ_API_KEY` (server only, never `EXPO_PUBLIC_*`; spend limits set in both consoles) | Render environment groups per env |
 | Supabase Google provider client secret | Supabase dashboard (per project) |
 | EAS build-time values (Sentry auth token, Google client IDs, Supabase URL + publishable key — public, but per environment) | EAS environment variables |
 | FCM v1 service account (Firebase Admin SDK key; `firebase-adminsdk.json` is git-ignored if kept locally) | EAS credentials |
@@ -57,11 +58,11 @@ Rotation runbook documented in `infra/README.md` (Phase 7).
 
 ## GDPR (EU personal data)
 
-**Roles:** the operator of Splitranch is the **data controller**. Processors: Supabase (database + authentication, Frankfurt), Render (API hosting, Frankfurt), Google (Sign-In, Sheets), GitHub (encrypted backups), Expo (push tokens), Sentry (EU region). Sign DPAs with each; list them in the privacy policy.
+**Roles:** the operator of Splitranch is the **data controller**. Processors: Supabase (database + authentication, Frankfurt), Render (API hosting, Frankfurt), Google (Sign-In, Sheets), GitHub (encrypted backups), Expo (push tokens), Sentry (EU region), Anthropic (AI assistant model calls, US) and Groq (voice transcription, US). Sign DPAs with each; list them in the privacy policy. Anthropic and Groq process data outside the EEA: the transfer relies on their DPAs (standard contractual clauses or the EU-US Data Privacy Framework, whichever each offers); check both before release and enable Zero Data Retention in the Groq console (Data Controls).
 
-**Personal data processed:** name, email, avatar URL (Google), group membership, expenses (amounts, descriptions — may reveal lifestyle), push tokens, device/crash metadata, auth logs (IP, user agent — kept by Supabase). Quick-split data (including names of **non-users**) never reaches the server: it stays on the user's phone.
+**Personal data processed:** name, email, avatar URL (Google), group membership, expenses (amounts, descriptions — may reveal lifestyle), push tokens, device/crash metadata, auth logs (IP, user agent — kept by Supabase). With the AI assistant, only while the user uses it: chat messages, the group context sent with them (member names, category names, expense descriptions and amounts) and voice recordings. Quick-split data (including names of **non-users**) never reaches the server: it stays on the user's phone.
 
-**Lawful bases:** contract (providing the service to members); legitimate interest (security logs, fraud/abuse prevention); consent (push notifications: the Android permission plus the in-app switches in Settings → Notifications, both off-able at any time; optional analytics). Non-user names in Quick splits: legitimate interest of the user, minimised (first names only, encouraged), never used for anything else.
+**Lawful bases:** contract (providing the service to members); legitimate interest (security logs, fraud/abuse prevention); consent (push notifications: the Android permission plus the in-app switches in Settings → Notifications, both off-able at any time; optional analytics). The AI assistant runs on contract: the user opens it and asks; the microphone also needs the Android `RECORD_AUDIO` permission, asked on the first press. Non-user names in Quick splits: legitimate interest of the user, minimised (first names only, encouraged), never used for anything else.
 
 **Principles applied:**
 - Data minimisation: no contacts access, no location, no analytics SDK in MVP beyond Sentry (PII scrubbing on, `sendDefaultPii=false`).
@@ -79,7 +80,7 @@ Rotation runbook documented in `infra/README.md` (Phase 7).
 | Supabase auth/API logs | Per Supabase plan retention (Free plan: short, about a day) |
 | DB backups (GitHub Actions artifacts, gpg-encrypted) | 60 days |
 | Logs | 30 days; Sentry 90 days |
-| AI assistant (planned, [07](07-future-ai.md)) | Chat and transcripts not stored; audio discarded after transcription (Groq, ZDR on); only `expenses.source` records that an expense came from the assistant |
+| AI assistant ([07](07-future-ai.md)) | Chat and transcripts not stored by us (the app keeps the chat while the screen is open); audio deleted from the phone after upload and discarded by the API after transcription (Groq ZDR to be on before release); logs keep only model, token counts, tool names and timings, never text; only `expenses.source` records that an expense came from the assistant |
 
 **Privacy policy**: the in-app screen `/privacy` (`features/legal/PrivacyScreen.tsx`, text in the i18n files, Spanish + English), linked from sign-in and Settings → Account. Controller: Franco Gabriel Amoroso, contact@franamoroso.com. The public URL for the store listing is not published yet (TODO in `PrivacyScreen.tsx`). Include a Records of Processing Activities (RoPA) entry and a lightweight DPIA note (financial-ish data, small scale → DPIA likely not mandatory, but document the assessment).
 
@@ -90,3 +91,4 @@ Rotation runbook documented in `infra/README.md` (Phase 7).
 - [ ] Dependency audit clean or accepted
 - [ ] Secrets not in diff (gitleaks in CI)
 - [ ] Sentry PII scrubbing verified
+- [ ] Assistant: spend limits set in the Anthropic and Groq consoles, Groq ZDR on, evaluation set re-run after any prompt or model change ([07](07-future-ai.md#evaluation))

@@ -572,7 +572,7 @@ const en: typeof es = {
     title: 'Privacy',
     heroTitle: 'Your privacy, plainly',
     heroBody: 'The essentials in a minute. The legal detail, right below.',
-    updated: 'Updated on 27 November 2026',
+    updated: 'Updated on 4 December 2026',
     summary: 'In short',
     dataTitle: 'What we keep',
     dataBody: 'Your Google name, email and photo, and what you record in your groups.',
@@ -581,7 +581,8 @@ const en: typeof es = {
     purposeTitle: 'What for',
     purposeBody: 'Only to make the app work. No ads, no tracking and nothing sold.',
     whereTitle: 'Where',
-    whereBody: 'On servers in the European Union (Frankfurt).',
+    whereBody:
+      'On servers in the European Union (Frankfurt). If you use the assistant, what you type or dictate to it is processed in the US.',
     rightsTitle: 'Your call',
     rightsBody: 'You can see, correct, take or delete your data whenever you want.',
     detail: 'The detail',
@@ -592,15 +593,16 @@ const en: typeof es = {
       '• Account (the name, email and photo Google gives at sign-in): to identify you. Basis: performance of the contract (art. 6.1.b GDPR).\n' +
       '• Groups, expenses, payments and history: to work out who owes whom. The members of each group see them. Basis: contract.\n' +
       '• Notification token and phone language: to notify you, only if you allow it. Turn it off in Settings. Basis: consent.\n' +
-      '• Technical logs (IP, device, errors): to keep the service secure and fix bugs. Basis: legitimate interest.\n\n' +
-      'We make no automated decisions and build no profiles.',
+      '• Technical logs (IP, device, errors): to keep the service secure and fix bugs. Basis: legitimate interest.\n' +
+      "• Assistant, only if you use it: what you write to it and the group data it needs to answer (members' names, categories, expense descriptions and amounts) are sent to Anthropic to generate the answer. If you dictate, the audio is sent to Groq to turn it into text. We do not keep the conversation or the audio. Basis: contract.\n\n" +
+      'We make no automated decisions and build no profiles. The assistant only proposes expenses: nothing is saved until you confirm it.',
     sharingTitle: 'Who with and where',
     sharingBody:
-      'Only with the providers that run the app, as processors: Supabase (database and sign-in, EU), Render (server, EU), GitHub (encrypted backups), Google (sign-in), Expo (notifications) and Sentry (error reports).\n\n' +
+      'Only with the providers that run the app, as processors: Supabase (database and sign-in, EU), Render (server, EU), GitHub (encrypted backups), Google (sign-in), Expo (notifications), Sentry (error reports), Anthropic (assistant answers, US) and Groq (voice transcription, US).\n\n' +
       'If any of them processes data outside the European Economic Area, it does so under the European Commission standard contractual clauses or the EU-US Data Privacy Framework. We never sell or share your data.',
     retentionTitle: 'How long',
     retentionBody:
-      "Your account, while you have it. A group's expenses, while the group exists: they are part of the other members' accounts. Technical logs, 90 days at most, and encrypted backups, 60 days.",
+      "Your account, while you have it. A group's expenses, while the group exists: they are part of the other members' accounts. Technical logs, 90 days at most, and encrypted backups, 60 days. We do not keep assistant conversations or recordings: they are gone when you leave the chat or once transcribed.",
     deletionTitle: 'Deleting your account',
     deletionBody:
       "From Settings → Account, once your balances are zero. You leave your groups, we delete your name, email, photo and notifications, and remove your sign-in. Expenses and payments already in a group stay there as “Former member”, so the others' accounts still add up.",
