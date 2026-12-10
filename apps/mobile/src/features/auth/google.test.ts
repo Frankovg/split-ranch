@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Response = { type: 'success' | 'noSavedCredentialFound' | 'cancelled'; data: { idToken: string } | null };
+type Response = {
+  type: 'success' | 'noSavedCredentialFound' | 'cancelled';
+  data: { idToken: string } | null;
+};
 
 const configure = vi.fn();
 const checkPlayServices = vi.fn<() => Promise<void>>();
@@ -9,6 +12,7 @@ const nativeSignIn = vi.fn<() => Promise<Response>>();
 const createAccount = vi.fn<() => Promise<Response>>();
 const presentExplicitSignIn = vi.fn<() => Promise<Response>>();
 const nativeSignOut = vi.fn<() => Promise<void>>();
+const requestScopes = vi.fn<(scopes: string[]) => Promise<{ accessToken: string | null }>>();
 const signInWithIdToken = vi.fn();
 const supabaseSignOut = vi.fn<(options: { scope: string }) => Promise<{ error: Error | null }>>();
 const env = { googleWebClientId: 'web-client-id' };
@@ -21,6 +25,7 @@ vi.mock('react-native-nitro-google-signin', () => ({
     createAccount,
     presentExplicitSignIn,
     signOut: nativeSignOut,
+    requestScopes,
   },
   isSuccessResponse: (r: Response) => r.type === 'success' && r.data !== null,
   isNoSavedCredentialFoundResponse: (r: Response) => r.type === 'noSavedCredentialFound',
@@ -30,13 +35,22 @@ vi.mock('react-native-nitro-google-signin', () => ({
 vi.mock('expo-crypto', () => ({
   CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
   getRandomBytesAsync: async (n: number) => new Uint8Array(n).fill(7),
-  digestStringAsync: async (_alg: string, data: string) => createHash('sha256').update(data).digest('hex'),
+  digestStringAsync: async (_alg: string, data: string) =>
+    createHash('sha256').update(data).digest('hex'),
 }));
 vi.mock('@/lib/env', () => ({ env }));
-vi.mock('@/lib/supabase', () => ({ supabase: { auth: { signInWithIdToken, signOut: supabaseSignOut } } }));
+vi.mock('@/lib/supabase', () => ({
+  supabase: { auth: { signInWithIdToken, signOut: supabaseSignOut } },
+}));
 
-const { readIdTokenNonce, signInWithGoogle, signOut, SignInCancelledError, AuthNotConfiguredError } =
-  await import('./google');
+const {
+  readIdTokenNonce,
+  requestDriveAccessToken,
+  signInWithGoogle,
+  signOut,
+  SignInCancelledError,
+  AuthNotConfiguredError,
+} = await import('./google');
 
 const RAW_NONCE = '07'.repeat(32);
 const HASHED_NONCE = createHash('sha256').update(RAW_NONCE).digest('hex');
@@ -161,7 +175,9 @@ describe('signOut', () => {
   });
 
   it('falls back to a local sign-out when the global one fails (e.g. offline)', async () => {
-    supabaseSignOut.mockResolvedValueOnce({ error: new Error('network') }).mockResolvedValueOnce({ error: null });
+    supabaseSignOut
+      .mockResolvedValueOnce({ error: new Error('network') })
+      .mockResolvedValueOnce({ error: null });
 
     await expect(signOut()).resolves.toEqual({ allDevices: false });
     expect(supabaseSignOut).toHaveBeenNthCalledWith(1, { scope: 'global' });
@@ -182,5 +198,36 @@ describe('signOut', () => {
     nativeSignOut.mockRejectedValue(new Error('native'));
 
     await expect(signOut()).resolves.toEqual({ allDevices: true });
+  });
+});
+
+describe('requestDriveAccessToken', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    env.googleWebClientId = 'web-client-id';
+    checkPlayServices.mockResolvedValue();
+  });
+
+  it('asks for drive.file and the email, and returns the token', async () => {
+    requestScopes.mockResolvedValue({ accessToken: 'drive-token' });
+    await expect(requestDriveAccessToken()).resolves.toBe('drive-token');
+    expect(configure).toHaveBeenCalledWith({ webClientId: 'web-client-id' });
+    expect(requestScopes).toHaveBeenCalledWith([
+      'https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/userinfo.email',
+    ]);
+  });
+
+  it('turns a cancel into SignInCancelledError', async () => {
+    requestScopes.mockRejectedValueOnce({ code: 'SIGN_IN_CANCELLED' });
+    await expect(requestDriveAccessToken()).rejects.toBeInstanceOf(SignInCancelledError);
+    requestScopes.mockResolvedValueOnce({ accessToken: null });
+    await expect(requestDriveAccessToken()).rejects.toBeInstanceOf(SignInCancelledError);
+  });
+
+  it('needs the Google client id', async () => {
+    env.googleWebClientId = '';
+    await expect(requestDriveAccessToken()).rejects.toBeInstanceOf(AuthNotConfiguredError);
+    expect(requestScopes).not.toHaveBeenCalled();
   });
 });

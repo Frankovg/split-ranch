@@ -6,7 +6,14 @@ import type { TFunction } from 'i18next';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 import { z } from 'zod';
@@ -85,8 +92,14 @@ export function SettleScreen() {
     history.refetch,
   );
 
-  if (group.isPending || balance.isPending || openPayments.isPending || history.isPending) return <SettleSkeleton />;
-  if (group.isLoadingError || balance.isLoadingError || openPayments.isLoadingError || history.isLoadingError) {
+  if (group.isPending || balance.isPending || openPayments.isPending || history.isPending)
+    return <SettleSkeleton />;
+  if (
+    group.isLoadingError ||
+    balance.isLoadingError ||
+    openPayments.isLoadingError ||
+    history.isLoadingError
+  ) {
     return (
       <ErrorScreen
         t={t}
@@ -119,7 +132,9 @@ export function SettleScreen() {
         keyboardShouldPersistTaps='handled'
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        refreshControl={<RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />}
+        refreshControl={
+          <RefreshControl refreshing={isRefetchingByUser} onRefresh={() => void refetchByUser()} />
+        }
         ListHeaderComponent={
           <View className='gap-4'>
             <OfflineNotice />
@@ -136,7 +151,9 @@ export function SettleScreen() {
         ItemSeparatorComponent={Separator}
         renderItem={({ item }) => <PaymentRow group={g} payment={item} />}
         ListEmptyComponent={
-          open.length === 0 ? <Text className='pt-4 text-muted-foreground'>{t('settle.noPayments')}</Text> : undefined
+          open.length === 0 ? (
+            <Text className='pt-4 text-muted-foreground'>{t('settle.noPayments')}</Text>
+          ) : undefined
         }
         ListFooterComponent={
           history.isFetchingNextPage ? (
@@ -195,7 +212,9 @@ function SettleSkeleton() {
           </CardContent>
         </Card>
         <View>
-          <Text className='pt-2 text-sm font-semibold text-muted-foreground'>{t('settle.history')}</Text>
+          <Text className='pt-2 text-sm font-semibold text-muted-foreground'>
+            {t('settle.history')}
+          </Text>
           {Array.from({ length: SKELETON_PAYMENTS }, (_, i) => (
             <View key={i}>
               {i > 0 ? <Separator /> : null}
@@ -271,7 +290,11 @@ function buildSettleSchema(t: TFunction, group: Group, suggestions: readonly Sug
           (!showCheckboxes || !values.deselected.includes(suggestionKey(s))),
       );
       if (selected.length === 0) {
-        ctx.addIssue({ code: 'custom', path: ['deselected'], message: t('settle.nothingSelected') });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['deselected'],
+          message: t('settle.nothingSelected'),
+        });
         return z.NEVER;
       }
       const payments = selected.map((s) => {
@@ -307,11 +330,19 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   });
   const note = useWatch({ control, name: 'note' });
   // Validated live, so the button and the partial amounts' errors follow what submit checks.
-  const parsed = schema.safeParse({ method, note, deselected: deselectedKeys, partial: partialByKey });
+  const parsed = schema.safeParse({
+    method,
+    note,
+    deselected: deselectedKeys,
+    partial: partialByKey,
+  });
   const partialError = (key: string) =>
-    parsed.error?.issues.find((issue) => issue.path[0] === 'partial' && issue.path[1] === key)?.message;
+    parsed.error?.issues.find((issue) => issue.path[0] === 'partial' && issue.path[1] === key)
+      ?.message;
   // Stable id per suggestion and amount: a retry reuses it, so a payment is never recorded twice.
   const [paymentIds] = useState(() => new PaymentIds(() => Crypto.randomUUID()));
+  // Also update the group's Google spreadsheet, on by default when it has one (docs/06).
+  const [syncSheets, setSyncSheets] = useState(true);
 
   const setPartialAmount = (key: string, cents: number | null | undefined) => {
     const { [key]: _previous, ...rest } = getValues('partial');
@@ -331,7 +362,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const me = group.my_member_id;
   const showCheckboxes = group.members.filter((m) => m.status !== 'left').length > 2;
   // A locked group records no payments: every suggestion is shown read only.
-  const isMine = (s: Suggestion) => !group.locked && (s.from_member_id === me || s.to_member_id === me);
+  const isMine = (s: Suggestion) =>
+    !group.locked && (s.from_member_id === me || s.to_member_id === me);
   const isSelected = (s: Suggestion) =>
     isMine(s) && (!showCheckboxes || !deselectedKeys.includes(suggestionKey(s)));
   const actionable = suggestions.filter(isMine);
@@ -346,12 +378,15 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
   const toggle = (s: Suggestion) => {
     const key = suggestionKey(s);
     const current = getValues('deselected');
-    setValue('deselected', current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+    setValue(
+      'deselected',
+      current.includes(key) ? current.filter((k) => k !== key) : [...current, key],
+    );
   };
 
   const submit = handleSubmit(async ({ method: chosen, note: trimmedNote, payments }) => {
     const results = await Promise.allSettled(
-      payments.map(async ({ suggestion: s, amountCents }) => {
+      payments.map(async ({ suggestion: s, amountCents }, index) => {
         const attempt = {
           fromMemberId: s.from_member_id,
           toMemberId: s.to_member_id,
@@ -365,6 +400,8 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
           amount_cents: amountCents,
           method: chosen,
           note: trimmedNote,
+          // Payments change no monthly total: one update after the first is enough.
+          sync_sheets: index === 0 && group.sheets !== null && syncSheets,
         });
         paymentIds.recorded(attempt);
         // The next suggestion for this pair (what is still owed) starts again as "pay it all".
@@ -398,7 +435,9 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
           ? t('settle.iReceivedAmount', { amount: amountText })
           : t('settle.iReceived')
         : t('settle.recordSelected', { count: selected.length });
-  const buttonLabel = labelFor(onlyAmount !== null ? displayMoney(onlyAmount, currentMoneyLocale()) : '');
+  const buttonLabel = labelFor(
+    onlyAmount !== null ? displayMoney(onlyAmount, currentMoneyLocale()) : '',
+  );
   const spokenButtonLabel = labelFor(onlyAmount !== null ? spokenMoney(onlyAmount, t) : '');
 
   return (
@@ -415,7 +454,9 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
               checked={isSelected(s)}
               onToggle={() => toggle(s)}
               partialCents={
-                suggestionKey(s) in partialByKey ? (partialByKey[suggestionKey(s)] ?? null) : undefined
+                suggestionKey(s) in partialByKey
+                  ? (partialByKey[suggestionKey(s)] ?? null)
+                  : undefined
               }
               partialError={partialError(suggestionKey(s))}
               onPartialChange={(cents) => setPartialAmount(suggestionKey(s), cents)}
@@ -464,6 +505,17 @@ function SuggestionsCard({ group, suggestions }: { group: Group; suggestions: Su
                 />
               )}
             />
+            {group.sheets !== null ? (
+              <Pressable
+                role='checkbox'
+                aria-checked={syncSheets}
+                onPress={() => setSyncSheets((value) => !value)}
+                className='flex-row items-center gap-3'
+              >
+                <CheckboxBox checked={syncSheets} />
+                <Text className='flex-1'>{t('settle.syncSheets')}</Text>
+              </Pressable>
+            ) : null}
             <Button
               disabled={formState.isSubmitting || !parsed.success}
               accessibilityLabel={spokenButtonLabel}
@@ -634,7 +686,8 @@ function PartialAmountEditor({
         <Text
           className='text-sm text-muted-foreground'
           accessibilityLiveRegion='polite'
-          accessibilityLabel={spokenRemaining}>
+          accessibilityLabel={spokenRemaining}
+        >
           {remaining}
         </Text>
       ) : null}
@@ -648,7 +701,8 @@ function PartialAmountEditor({
           size='sm'
           variant='ghost'
           accessibilityLabel={t('settle.allOfIt', { amount: spokenMoney(owed, t) })}
-          onPress={() => onChange(undefined)}>
+          onPress={() => onChange(undefined)}
+        >
           <Text>{t('settle.allOfIt', { amount: displayMoney(owed, locale) })}</Text>
         </Button>
       </View>
@@ -695,7 +749,8 @@ function PaymentRow({ group, payment }: { group: Group; payment: Payment }) {
           accessibilityLabel={t('settle.paysSpoken', {
             from: memberName(group, payment.from_member_id, t),
             to: memberName(group, payment.to_member_id, t),
-          })}>
+          })}
+        >
           {t('settle.pays', {
             from: memberName(group, payment.from_member_id, t),
             to: memberName(group, payment.to_member_id, t),

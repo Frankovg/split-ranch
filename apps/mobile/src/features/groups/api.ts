@@ -91,7 +91,9 @@ export function useCategories(groupId: string | undefined) {
 /** The group's category presets (keyword → category), empty until members add some. */
 export function useCategoryPresets(groupId: string | undefined) {
   return useGroupQuery(groupId, queryKeys.categoryPresets, (id) =>
-    unwrap(api.GET('/v1/groups/{group_id}/category-presets', { params: { path: { group_id: id } } })),
+    unwrap(
+      api.GET('/v1/groups/{group_id}/category-presets', { params: { path: { group_id: id } } }),
+    ),
   );
 }
 
@@ -124,7 +126,13 @@ export function useExpensesInfinite(groupId: string | undefined, filters: Expens
         api.GET('/v1/groups/{group_id}/expenses', {
           params: {
             path: { group_id: groupId ?? '' },
-            query: { from: filters.from, to: filters.to, q: filters.q, limit: EXPENSES_PAGE_SIZE, cursor: pageParam },
+            query: {
+              from: filters.from,
+              to: filters.to,
+              q: filters.q,
+              limit: EXPENSES_PAGE_SIZE,
+              cursor: pageParam,
+            },
           },
         }),
       ),
@@ -201,7 +209,10 @@ export function useExpenseRevisions(groupId: string, expenseId: string, enabled:
 }
 
 /** Payments still waiting for the receiver: sent, or disputed and not yet resolved. */
-export const OPEN_PAYMENT_STATUSES = ['sent', 'disputed'] as const satisfies readonly PaymentStatus[];
+export const OPEN_PAYMENT_STATUSES = [
+  'sent',
+  'disputed',
+] as const satisfies readonly PaymentStatus[];
 /** The history below the open payments; cancelled ones are not shown. */
 const PAST_PAYMENT_STATUSES = ['confirmed'] as const satisfies readonly PaymentStatus[];
 const OPEN_PAYMENTS_PAGE_SIZE = 200; // the API's maximum
@@ -243,7 +254,11 @@ export function usePaymentHistory(groupId: string | undefined) {
         api.GET('/v1/groups/{group_id}/payments', {
           params: {
             path: { group_id: groupId ?? '' },
-            query: { status: [...PAST_PAYMENT_STATUSES], limit: PAYMENTS_PAGE_SIZE, cursor: pageParam },
+            query: {
+              status: [...PAST_PAYMENT_STATUSES],
+              limit: PAYMENTS_PAGE_SIZE,
+              cursor: pageParam,
+            },
           },
         }),
       ),
@@ -286,7 +301,8 @@ export function useAcceptInvitation() {
   const invalidate = useInvalidateMembership();
   return useMutation({
     // Path params are URL-encoded by the client.
-    mutationFn: (code: string) => unwrap(api.POST('/v1/invitations/{code}/accept', { params: { path: { code } } })),
+    mutationFn: (code: string) =>
+      unwrap(api.POST('/v1/invitations/{code}/accept', { params: { path: { code } } })),
     onSuccess: invalidate,
   });
 }
@@ -294,7 +310,9 @@ export function useAcceptInvitation() {
 export function useCreateInvitation(groupId: string) {
   return useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/v1/groups/{group_id}/invitations', { params: { path: { group_id: groupId } } })),
+      unwrap(
+        api.POST('/v1/groups/{group_id}/invitations', { params: { path: { group_id: groupId } } }),
+      ),
   });
 }
 
@@ -303,7 +321,12 @@ export function useRenameGroup(groupId: string) {
   const invalidate = useInvalidateMembership();
   return useMutation({
     mutationFn: (name: string) =>
-      unwrap(api.PATCH('/v1/groups/{group_id}', { params: { path: { group_id: groupId } }, body: { name } })),
+      unwrap(
+        api.PATCH('/v1/groups/{group_id}', {
+          params: { path: { group_id: groupId } },
+          body: { name },
+        }),
+      ),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: queryKeys.group(groupId) });
       await invalidate();
@@ -319,13 +342,73 @@ export function useUpdateGroupOptions(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (options: GroupOptions) =>
-      unwrap(api.PATCH('/v1/groups/{group_id}', { params: { path: { group_id: groupId } }, body: options })),
+      unwrap(
+        api.PATCH('/v1/groups/{group_id}', {
+          params: { path: { group_id: groupId } },
+          body: options,
+        }),
+      ),
     // The response is the updated group: shown at once, no refetch needed. The groups list
     // holds the same group (its card shows the lock), so it gets the new copy too.
     onSuccess: (group) => {
       qc.setQueryData(queryKeys.group(groupId), group);
-      qc.setQueryData<Group[]>(queryKeys.groups(), (list) => list?.map((g) => (g.id === group.id ? group : g)));
+      qc.setQueryData<Group[]>(queryKeys.groups(), (list) =>
+        list?.map((g) => (g.id === group.id ? group : g)),
+      );
     },
+  });
+}
+
+/**
+ * Google Sheets (docs/06): the response is the new status, shown on the group at once.
+ * Coming back from Google's consent screen refetches the stale group (app focus); that
+ * fetch is cancelled first so its older answer cannot overwrite the new status.
+ */
+function useSetSheets(groupId: string) {
+  const qc = useQueryClient();
+  return async (sheets: Group['sheets']) => {
+    const queryKey = queryKeys.group(groupId);
+    await qc.cancelQueries({ queryKey, exact: true });
+    qc.setQueryData<Group>(queryKey, (group) => (group ? { ...group, sheets } : group));
+  };
+}
+
+/** Creates the group's spreadsheet with a one-time Google token (`drive.file`) and fills it. */
+export function useConnectSheets(groupId: string) {
+  const setSheets = useSetSheets(groupId);
+  return useMutation({
+    mutationFn: (accessToken: string) =>
+      unwrap(
+        api.POST('/v1/groups/{group_id}/sheets', {
+          params: { path: { group_id: groupId } },
+          body: { access_token: accessToken },
+        }),
+      ),
+    onSuccess: setSheets,
+  });
+}
+
+/** "Update Google Sheets": a Google failure comes back as the status's `error`, not as an error. */
+export function useSyncSheets(groupId: string) {
+  const setSheets = useSetSheets(groupId);
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST('/v1/groups/{group_id}/sheets/sync', { params: { path: { group_id: groupId } } }),
+      ),
+    onSuccess: setSheets,
+  });
+}
+
+/** Forgets the spreadsheet (the file stays in its owner's Drive): its owner or the admin. */
+export function useDisconnectSheets(groupId: string) {
+  const setSheets = useSetSheets(groupId);
+  return useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.DELETE('/v1/groups/{group_id}/sheets', { params: { path: { group_id: groupId } } }),
+      ),
+    onSuccess: () => setSheets(null),
   });
 }
 
@@ -333,7 +416,11 @@ export function useLeaveGroup(groupId: string) {
   const invalidate = useInvalidateMembership();
   return useMutation({
     mutationFn: () =>
-      unwrap(api.POST('/v1/groups/{group_id}/members/me/leave', { params: { path: { group_id: groupId } } })),
+      unwrap(
+        api.POST('/v1/groups/{group_id}/members/me/leave', {
+          params: { path: { group_id: groupId } },
+        }),
+      ),
     onSuccess: invalidate,
   });
 }
@@ -369,7 +456,12 @@ export function useCreateCategory(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CategoryCreateInput) =>
-      unwrap(api.POST('/v1/groups/{group_id}/categories', { params: { path: { group_id: groupId } }, body: input })),
+      unwrap(
+        api.POST('/v1/groups/{group_id}/categories', {
+          params: { path: { group_id: groupId } },
+          body: input,
+        }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.categories(groupId) }),
   });
 }
@@ -415,7 +507,10 @@ export function useCreateCategoryPreset(groupId: string) {
   return useMutation({
     mutationFn: (input: CategoryPresetCreateInput) =>
       unwrap(
-        api.POST('/v1/groups/{group_id}/category-presets', { params: { path: { group_id: groupId } }, body: input }),
+        api.POST('/v1/groups/{group_id}/category-presets', {
+          params: { path: { group_id: groupId } },
+          body: input,
+        }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.categoryPresets(groupId) }),
   });
@@ -440,7 +535,10 @@ export function useSetDefaultRule(groupId: string) {
   return useMutation({
     mutationFn: (rule: SplitRule) =>
       unwrap(
-        api.PUT('/v1/groups/{group_id}/split-rules/default', { params: { path: { group_id: groupId } }, body: rule }),
+        api.PUT('/v1/groups/{group_id}/split-rules/default', {
+          params: { path: { group_id: groupId } },
+          body: rule,
+        }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.splitRules(groupId) }),
   });
@@ -452,7 +550,12 @@ export function useCreateExpense(groupId: string) {
     // The client-generated `input.id` makes the POST idempotent: a retry returns the
     // stored expense instead of creating a duplicate.
     mutationFn: (input: ExpenseCreateInput) =>
-      unwrap(api.POST('/v1/groups/{group_id}/expenses', { params: { path: { group_id: groupId } }, body: input })),
+      unwrap(
+        api.POST('/v1/groups/{group_id}/expenses', {
+          params: { path: { group_id: groupId } },
+          body: input,
+        }),
+      ),
     onSuccess: invalidate,
   });
 }
@@ -463,7 +566,10 @@ export function useUpdateExpense(groupId: string) {
     mutationFn: ({ expense, changes }: { expense: Expense; changes: ExpenseUpdateInput }) =>
       unwrap(
         api.PATCH('/v1/groups/{group_id}/expenses/{expense_id}', {
-          params: { path: { group_id: groupId, expense_id: expense.id }, header: ifMatch(expense.version) },
+          params: {
+            path: { group_id: groupId, expense_id: expense.id },
+            header: ifMatch(expense.version),
+          },
           body: changes,
         }),
       ),
@@ -477,7 +583,10 @@ export function useDeleteExpense(groupId: string) {
     mutationFn: (expense: Expense) =>
       unwrap(
         api.DELETE('/v1/groups/{group_id}/expenses/{expense_id}', {
-          params: { path: { group_id: groupId, expense_id: expense.id }, header: ifMatch(expense.version) },
+          params: {
+            path: { group_id: groupId, expense_id: expense.id },
+            header: ifMatch(expense.version),
+          },
         }),
       ),
     onSettled: invalidate,
@@ -489,34 +598,60 @@ export function useRecordPayment(groupId: string) {
   return useMutation({
     // Client-generated id: a retry returns the stored payment (no double payment).
     mutationFn: (input: PaymentCreateInput) =>
-      unwrap(api.POST('/v1/groups/{group_id}/payments', { params: { path: { group_id: groupId } }, body: input })),
+      unwrap(
+        api.POST('/v1/groups/{group_id}/payments', {
+          params: { path: { group_id: groupId } },
+          body: input,
+        }),
+      ),
     onSettled: invalidate,
   });
 }
 
 export type PaymentAction = 'confirm' | 'dispute' | 'cancel';
 
-function postPaymentAction(groupId: string, payment: Payment, action: PaymentAction, note?: string) {
+function postPaymentAction(
+  groupId: string,
+  payment: Payment,
+  action: PaymentAction,
+  note?: string,
+) {
   const params = {
     path: { group_id: groupId, payment_id: payment.id },
     header: ifMatch(payment.version),
   };
   switch (action) {
     case 'confirm':
-      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/confirm', { params, body: { note } });
+      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/confirm', {
+        params,
+        body: { note },
+      });
     case 'cancel':
-      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/cancel', { params, body: { note } });
+      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/cancel', {
+        params,
+        body: { note },
+      });
     case 'dispute':
       // A dispute needs a note; an empty one is rejected by the API like a missing one.
-      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/dispute', { params, body: { note: note ?? '' } });
+      return api.POST('/v1/groups/{group_id}/payments/{payment_id}/dispute', {
+        params,
+        body: { note: note ?? '' },
+      });
   }
 }
 
 export function usePaymentAction(groupId: string) {
   const invalidate = useInvalidatePaymentChange(groupId);
   return useMutation({
-    mutationFn: ({ payment, action, note }: { payment: Payment; action: PaymentAction; note?: string }) =>
-      unwrap(postPaymentAction(groupId, payment, action, note)),
+    mutationFn: ({
+      payment,
+      action,
+      note,
+    }: {
+      payment: Payment;
+      action: PaymentAction;
+      note?: string;
+    }) => unwrap(postPaymentAction(groupId, payment, action, note)),
     onSettled: invalidate,
   });
 }

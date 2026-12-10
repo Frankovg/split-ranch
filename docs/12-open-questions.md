@@ -57,8 +57,8 @@ Superseded by the above: the 2026-11-07/09 decisions on closing periods and whol
 18. **Convert a quick event into group expenses?** **Default:** not planned.
 
 ## Google Sheets
-19. ~~Workspace subscription for the Shared Drive~~ **Decided 2026-11-09:** no paid services. The admin owns the spreadsheet and shares it with the service account as Editor (see [06](06-google-sheets.md)).
-20. **Layout** (pending redesign: monthly tabs, see [06](06-google-sheets.md)): four tabs per period vs one tab with four blocks. **Default:** four tabs (`P3 Resumen`, …).
+19. ~~Workspace subscription for the Shared Drive~~ **Decided 2026-11-09:** no paid services. **Updated 2026-12-10:** the member who connects Sheets creates the file through the app with a one-time `drive.file` grant; the service account writes it; every member is Editor (see [06](06-google-sheets.md)).
+20. ~~Layout: four tabs per period vs one tab with four blocks~~ **Decided 2026-12-10:** one tab named after the group, one row per month across years, one column per category (default and custom told apart by colour) plus fixed/variable/overall totals, then manual `Ahorro <name>` and `Comentarios` columns (see [06](06-google-sheets.md#open-questions) for the remaining questions).
 21. ~~Incremental sync of the open period~~ **Decided 2026-11-09 (obsolete with periods):** never. Only closed periods are exported (at close, and again after an edit to a closed period).
 
 ## Technical

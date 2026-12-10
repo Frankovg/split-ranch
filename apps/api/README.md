@@ -42,6 +42,8 @@ Read from the environment or `apps/api/.env` (names match the root `.env.example
 | `ANTHROPIC_API_KEY` | API | Anthropic Console key for the AI assistant (docs/07); without it the assistant is off (`/config` says so, its route answers 503). Secret; tests ignore it |
 | `AI_MODEL` / `AI_EFFORT` / `AI_MAX_TOKENS` / `AI_MAX_TOOL_ROUNDS` / `AI_TIMEOUT_SECONDS` | API | assistant tuning: `claude-haiku-5-5`, `low`, `4000`, `6`, `60` by default |
 | `GROQ_API_KEY` | API | Groq key for the assistant's voice input (docs/07); needs `ANTHROPIC_API_KEY` too. Without it voice is off (`/config` says so, `/transcribe` answers 503). Secret; tests ignore it |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | API | the Sheets service account's JSON key, the whole file as one value (docs/06). Secret; tests ignore it |
+| `GOOGLE_OAUTH_CLIENT_IDS` | API | Web and Android OAuth client ids, comma-separated: the audiences accepted for the member's one-time `drive.file` token. Without this and the key, Sheets is off (`/config` says so, its routes answer 503). `SHEETS_TIMEOUT_SECONDS` (default 20) bounds each Google request |
 | `STT_MODEL` / `STT_TIMEOUT_SECONDS` | API | speech to text: `whisper-large-v3`, `30` by default |
 | `APP_ENV` | all | `dev` / `test` / `staging` / `prod` (`/v1/docs` is disabled in prod) |
 | `TEST_DATABASE_URL` | tests | optional, see below |

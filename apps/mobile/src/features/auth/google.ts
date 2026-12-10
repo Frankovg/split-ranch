@@ -49,6 +49,7 @@ let nitroModule: Promise<NitroGoogleSignIn> | null = null;
 function loadNitroGoogleSignIn(): Promise<NitroGoogleSignIn> {
   nitroModule ??= import('react-native-nitro-google-signin').catch((error: unknown) => {
     nitroModule = null;
+    console.warn('Loading react-native-nitro-google-signin failed', error);
     throw new Error('Google sign-in native module is not available (rebuild the dev client)', {
       cause: error,
     });
@@ -131,6 +132,34 @@ export function readIdTokenNonce(idToken: string): string | undefined {
   }
 }
 
+const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// The API checks that the token belongs to the signed-in account, by its email.
+const EMAIL_SCOPE = 'https://www.googleapis.com/auth/userinfo.email';
+
+/**
+ * One-time Google access token with the `drive.file` scope, to connect a group's Google
+ * spreadsheet (docs/06). Google shows its consent screen the first time. The token goes to
+ * the API once and is never stored. Throws SignInCancelledError when the user declines.
+ */
+export async function requestDriveAccessToken(): Promise<string> {
+  if (env.googleWebClientId === '') throw new AuthNotConfiguredError();
+  const { GoogleOneTapSignIn, isErrorWithCode, statusCodes } = await loadNitroGoogleSignIn();
+  // configure() is required before any call; sign-in configures again with its own nonce.
+  GoogleOneTapSignIn.configure({ webClientId: env.googleWebClientId });
+  try {
+    await GoogleOneTapSignIn.checkPlayServices();
+    const { accessToken } = await GoogleOneTapSignIn.requestScopes([DRIVE_FILE_SCOPE, EMAIL_SCOPE]);
+    // iOS reports a cancel as a null token; Android throws SIGN_IN_CANCELLED.
+    if (!accessToken) throw new SignInCancelledError();
+    return accessToken;
+  } catch (error) {
+    if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
+      throw new SignInCancelledError();
+    }
+    throw error;
+  }
+}
+
 export function isGoogleSignInAvailable(): boolean {
   return supabase !== null && env.googleWebClientId !== '';
 }
@@ -189,7 +218,8 @@ export async function signOut(scope: 'global' | 'local' = 'global'): Promise<Sig
       // `local` removes the session before its request: an error here only means the
       // refresh token could not be revoked on the server.
       const { error: localError } = await supabase.auth.signOut({ scope: 'local' });
-      if (localError) console.warn('Could not revoke this device session on the server', localError);
+      if (localError)
+        console.warn('Could not revoke this device session on the server', localError);
     } else if (error) {
       console.warn('Could not revoke this device session on the server', error);
     } else {

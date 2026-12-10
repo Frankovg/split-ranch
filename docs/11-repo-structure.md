@@ -75,8 +75,8 @@ DATABASE_URL_SESSION=postgresql+psycopg://split_api:split_api@localhost:54322/po
 SUPABASE_URL=http://localhost:54321
 SUPABASE_JWT_ISSUER=http://localhost:54321/auth/v1
 SUPABASE_SECRET_KEY=            # server only (account deletion)
-GOOGLE_SERVICE_ACCOUNT_JSON_B64=
-GOOGLE_SHEETS_SPREADSHEET_ID=   # user-owned spreadsheet shared with the service account
+GOOGLE_SERVICE_ACCOUNT_JSON=    # server only: the Sheets service account's JSON key (docs/06); empty = Sheets off
+GOOGLE_OAUTH_CLIENT_IDS=        # Web and Android OAuth client ids, comma-separated (Sheets connect)
 SENTRY_DSN=
 EXPO_ACCESS_TOKEN=              # server only: Expo push security token (optional)
 ANTHROPIC_API_KEY=              # server only: AI assistant (docs/07); empty = assistant off

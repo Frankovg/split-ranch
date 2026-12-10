@@ -10,6 +10,7 @@ from split_ranch.api.deps import (
     GroupActorDep,
     NotifierDep,
     SessionDep,
+    SheetsSchedulerDep,
     limit_invitations,
 )
 from split_ranch.schemas.groups import (
@@ -81,25 +82,40 @@ def preview_invitation(code: str, actor: ActorDep, session: SessionDep) -> Invit
 
 @router.post("/invitations/{code}/accept", dependencies=[Depends(limit_invitations)])
 def accept_invitation(
-    code: str, actor: ActorDep, session: SessionDep, notifier: NotifierDep
+    code: str,
+    actor: ActorDep,
+    session: SessionDep,
+    notifier: NotifierDep,
+    sheets: SheetsSchedulerDep,
 ) -> GroupRead:
-    return groups.accept_invitation(session, actor, code, notifier=notifier)
+    result = groups.accept_invitation(session, actor, code, notifier=notifier)
+    # Shares the group's spreadsheet with the newcomer and adds their savings column.
+    if result.sheets is not None:
+        sheets.schedule_sync(result.id)
+    return result
 
 
 # ---------------------------------------------------------------- members
 
 
 @router.post("/groups/{group_id}/members/me/leave", status_code=204)
-def leave_group(actor: GroupActorDep, session: SessionDep) -> Response:
+def leave_group(actor: GroupActorDep, session: SessionDep, sheets: SheetsSchedulerDep) -> Response:
     """Needs a zero balance (`409 member_has_open_balance`)."""
     groups.leave_group(session, actor)
+    # Takes the member's access to the group's spreadsheet away (no-op without one).
+    sheets.schedule_sync(actor.group_id)
     return Response(status_code=204)
 
 
 @router.delete("/groups/{group_id}/members/{member_id}")
-def remove_member(member_id: UUID, actor: GroupActorDep, session: SessionDep) -> GroupRead:
+def remove_member(
+    member_id: UUID, actor: GroupActorDep, session: SessionDep, sheets: SheetsSchedulerDep
+) -> GroupRead:
     """Admin only; the member's balance must be zero."""
-    return groups.remove_member(session, actor, member_id)
+    result = groups.remove_member(session, actor, member_id)
+    if result.sheets is not None:
+        sheets.schedule_sync(actor.group_id)
+    return result
 
 
 # ------------------------------------------------------------- categories

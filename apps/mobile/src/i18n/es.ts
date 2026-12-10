@@ -125,6 +125,38 @@ const es = {
     deleteConfirm: 'Escribe el nombre del grupo para confirmar',
     delete: 'Eliminar el grupo',
   },
+  sheets: {
+    title: 'Google Sheets',
+    hint: 'Una hoja de cálculo compartida con los totales de cada mes por categoría. La app la actualiza; el ahorro y los comentarios se rellenan a mano.',
+    connect: 'Conectar Google Sheets',
+    connectTitle: 'Conectar Google Sheets',
+    connectBody:
+      'Se creará una hoja en tu Google Drive y se compartirá como editores con los miembros del grupo, que verán el correo de Google de los demás. Google te pedirá permiso para crear el archivo.',
+    connecting: 'Creando la hoja…',
+    connected: 'Hoja creada y compartida con el grupo.',
+    connectFailed: 'No se pudo crear la hoja.',
+    accountMismatch: 'Elige la misma cuenta de Google con la que entraste en la app.',
+    alreadyConnected: 'El grupo ya tiene una hoja.',
+    open: 'Abrir la hoja',
+    update: 'Actualizar Google Sheets',
+    updated: 'Hoja actualizada.',
+    syncFailed: 'No se pudo actualizar la hoja.',
+    syncRunning: 'La hoja ya se está actualizando.',
+    reconnect: 'Crear una hoja nueva',
+    disconnect: 'Desconectar',
+    disconnectTitle: '¿Desconectar Google Sheets?',
+    disconnectBody:
+      'La app dejará de actualizar la hoja. El archivo se queda en el Drive de quien lo creó; si vuelves a conectar, se crea otro.',
+    owner: 'Creada por {{name}}.',
+    syncedAt: 'Actualizada el {{time}}.',
+    neverSynced: 'Aún no se ha actualizado.',
+    error_access_lost:
+      'La app ya no tiene acceso a la hoja (se borró o se dejó de compartir). Crea una nueva.',
+    error_google_error:
+      'Google no respondió en la última actualización. Prueba de nuevo más tarde.',
+    error_share_failed:
+      'No se pudo compartir con algún miembro. Quien creó la hoja puede compartirla a mano o permitir que los editores compartan.',
+  },
   search: {
     title: 'Buscar',
     placeholder: 'Buscar gastos',
@@ -253,6 +285,7 @@ const es = {
     cancel: 'Anular el pago',
     changed: 'El pago ha cambiado. Desliza para actualizar.',
     actionFailed: 'No se pudo actualizar el pago.',
+    syncSheets: 'Actualizar también Google Sheets',
     status_sent: 'Enviado',
     status_confirmed: 'Recibido',
     status_disputed: 'En disputa',
@@ -349,6 +382,11 @@ const es = {
     deleteBody:
       'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
     deleteFailed: 'No se pudo eliminar la categoría.',
+    costType: 'Tipo de gasto',
+    costTypeHint:
+      'En los totales mensuales del Google Sheet, sus gastos suman como fijos o variables.',
+    variable: 'Variable',
+    fixed: 'Fijo',
     default: {
       ticket: 'Ocio',
       cart: 'Supermercado',

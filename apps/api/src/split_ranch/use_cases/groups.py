@@ -11,6 +11,7 @@ import re
 import secrets
 from collections.abc import Sequence
 from datetime import timedelta
+from typing import cast
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -31,6 +32,7 @@ from split_ranch.schemas.groups import (
     InvitationRead,
     MemberRead,
 )
+from split_ranch.schemas.sheets import SheetsError, SheetsRead
 from split_ranch.use_cases.balance import compute_group_balance
 from split_ranch.use_cases.common import audit, current_group, require_admin
 from split_ranch.use_cases.notifications import NotificationEvent, Notifier, NullNotifier
@@ -50,6 +52,9 @@ DEFAULT_CATEGORIES: tuple[tuple[str, str, str], ...] = (
     ("Shopping", "bag", "#FF9800"),
     ("Transport", "bus", "#009688"),
 )
+# Default categories that are fixed costs (Insurance, Rent and Services); the other
+# defaults are variable. Migration 0016 freezes a copy of this set.
+FIXED_COST_ICONS = frozenset({"shield", "home"})
 
 INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"  # base32
 INVITE_CODE_RE = re.compile(r"[A-Z2-7]{8}")
@@ -95,6 +100,23 @@ def _group_read(
         ],
         my_member_id=actor_member.id,
         my_role=actor_member.role,
+        sheets=sheets_read(group, members),
+    )
+
+
+def spreadsheet_url(spreadsheet_id: str) -> str:
+    return f"https://docs.google.com/spreadsheets/d/{spreadsheet_id}/edit"
+
+
+def sheets_read(group: Group, members: Sequence[tuple[GroupMember, User]]) -> SheetsRead | None:
+    if group.sheets_spreadsheet_id is None:
+        return None
+    owner = next((m.id for m, _ in members if m.user_id == group.sheets_owner_user_id), None)
+    return SheetsRead(
+        spreadsheet_url=spreadsheet_url(group.sheets_spreadsheet_id),
+        owner_member_id=owner,
+        synced_at=group.sheets_synced_at,
+        error=cast(SheetsError | None, group.sheets_error),
     )
 
 
@@ -134,6 +156,7 @@ def create_group(session: Session, actor: Actor, data: GroupCreate) -> GroupRead
                 color=color,
                 is_default=True,
                 sort_key=i,
+                cost_type="fixed" if icon in FIXED_COST_ICONS else "variable",
             )
         )
     session.flush()

@@ -2812,7 +2812,7 @@
           "payments"
         ],
         "summary": "Record Payment",
-        "description": "The payer records `sent`; the receiver records `confirmed` (cash received).",
+        "description": "The payer records `sent`; the receiver records `confirmed` (cash received).\n\n`sync_sheets: true` also updates the group's Google spreadsheet after the response.",
         "operationId": "record_payment_v1_groups__group_id__payments_post",
         "parameters": [
           {
@@ -3247,6 +3247,187 @@
         }
       }
     },
+    "/v1/groups/{group_id}/sheets": {
+      "post": {
+        "tags": [
+          "sheets"
+        ],
+        "summary": "Connect Sheets",
+        "description": "Creates the group's spreadsheet in the caller's Drive and writes it (any member).\n\n`409 sheets_connected` when the group has one (unless its file was lost),\n`422 google_token_invalid` / `google_account_mismatch`, `502 google_error`,\n`503 sheets_unavailable` when the server has no Google credentials.",
+        "operationId": "connect_sheets_v1_groups__group_id__sheets_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetsConnect"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sheets"
+        ],
+        "summary": "Disconnect Sheets",
+        "description": "Forgets the spreadsheet; the file stays in its owner's Drive (owner or admin).",
+        "operationId": "disconnect_sheets_v1_groups__group_id__sheets_delete",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/groups/{group_id}/sheets/sync": {
+      "post": {
+        "tags": [
+          "sheets"
+        ],
+        "summary": "Sync Sheets",
+        "description": "Updates the spreadsheet now (any member). A Google failure is not an HTTP error:\nit shows in `error` (with `synced_at` unchanged). `409 sheets_sync_running`.",
+        "operationId": "sync_sheets_v1_groups__group_id__sheets_sync_post",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/groups/{group_id}/assistant/messages": {
       "post": {
         "tags": [
@@ -3591,6 +3772,15 @@
               }
             ],
             "title": "Sort Key"
+          },
+          "cost_type": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "title": "Cost Type",
+            "default": "variable"
           }
         },
         "additionalProperties": false,
@@ -3695,6 +3885,14 @@
             "type": "integer",
             "title": "Sort Key"
           },
+          "cost_type": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "title": "Cost Type"
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -3716,6 +3914,7 @@
           "color",
           "is_default",
           "sort_key",
+          "cost_type",
           "archived_at"
         ],
         "title": "CategoryRead"
@@ -3846,6 +4045,21 @@
               }
             ],
             "title": "Sort Key"
+          },
+          "cost_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fixed",
+                  "variable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Type"
           }
         },
         "additionalProperties": false,
@@ -4751,6 +4965,16 @@
           "my_role": {
             "type": "string",
             "title": "My Role"
+          },
+          "sheets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SheetsRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4763,7 +4987,8 @@
           "created_at",
           "members",
           "my_member_id",
-          "my_role"
+          "my_role",
+          "sheets"
         ],
         "title": "GroupRead"
       },
@@ -5362,6 +5587,11 @@
               }
             ],
             "title": "Note"
+          },
+          "sync_sheets": {
+            "type": "boolean",
+            "title": "Sync Sheets",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -5765,6 +5995,78 @@
           "exact_cents"
         ],
         "title": "ShareRead"
+      },
+      "SheetsConnect": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Access Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "access_token"
+        ],
+        "title": "SheetsConnect"
+      },
+      "SheetsRead": {
+        "properties": {
+          "spreadsheet_url": {
+            "type": "string",
+            "title": "Spreadsheet Url"
+          },
+          "owner_member_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Member Id"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "access_lost",
+                  "google_error",
+                  "share_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spreadsheet_url",
+          "owner_member_id",
+          "synced_at",
+          "error"
+        ],
+        "title": "SheetsRead"
       },
       "SingleSplit": {
         "properties": {

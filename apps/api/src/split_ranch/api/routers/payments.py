@@ -6,7 +6,14 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from split_ranch.api.deps import GroupActorDep, IfMatchDep, NotifierDep, SessionDep, etag
+from split_ranch.api.deps import (
+    GroupActorDep,
+    IfMatchDep,
+    NotifierDep,
+    SessionDep,
+    SheetsSchedulerDep,
+    etag,
+)
 from split_ranch.schemas.common import Page
 from split_ranch.schemas.payments import (
     GroupBalanceRead,
@@ -43,10 +50,18 @@ def list_payments(
 
 @router.post("/payments", status_code=201, response_model=PaymentRead)
 def record_payment(
-    data: PaymentCreate, actor: GroupActorDep, session: SessionDep, notifier: NotifierDep
+    data: PaymentCreate,
+    actor: GroupActorDep,
+    session: SessionDep,
+    notifier: NotifierDep,
+    sheets: SheetsSchedulerDep,
 ) -> JSONResponse:
-    """The payer records `sent`; the receiver records `confirmed` (cash received)."""
+    """The payer records `sent`; the receiver records `confirmed` (cash received).
+
+    `sync_sheets: true` also updates the group's Google spreadsheet after the response."""
     status, result = payments.record_payment(session, actor, data, notifier=notifier)
+    if data.sync_sheets:
+        sheets.schedule_sync(actor.group_id)
     return JSONResponse(
         result.model_dump(mode="json"), status_code=status, headers=etag(result.version)
     )

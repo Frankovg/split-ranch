@@ -37,7 +37,8 @@ export const zCategoryCreate = z.object({
     name: z.string().min(1).max(40),
     icon: z.string().max(40).nullish(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullish(),
-    sort_key: z.int().gte(0).lte(10000).nullish()
+    sort_key: z.int().gte(0).lte(10000).nullish(),
+    cost_type: z.enum(['fixed', 'variable']).optional().default('variable')
 });
 
 /**
@@ -70,6 +71,7 @@ export const zCategoryRead = z.object({
     color: z.string().nullable(),
     is_default: z.boolean(),
     sort_key: z.int(),
+    cost_type: z.enum(['fixed', 'variable']),
     archived_at: z.iso.datetime().nullable()
 });
 
@@ -88,7 +90,8 @@ export const zCategoryUpdate = z.object({
     name: z.string().min(1).max(40).nullish(),
     icon: z.string().max(40).nullish(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullish(),
-    sort_key: z.int().gte(0).lte(10000).nullish()
+    sort_key: z.int().gte(0).lte(10000).nullish(),
+    cost_type: z.enum(['fixed', 'variable']).nullish()
 });
 
 /**
@@ -199,21 +202,6 @@ export const zMemberRead = z.object({
 });
 
 /**
- * GroupRead
- */
-export const zGroupRead = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    timezone: z.string(),
-    require_payment_confirmation: z.boolean(),
-    locked: z.boolean(),
-    created_at: z.iso.datetime(),
-    members: z.array(zMemberRead),
-    my_member_id: z.uuid(),
-    my_role: z.string()
-});
-
-/**
  * MemberRef
  */
 export const zMemberRef = z.object({
@@ -317,7 +305,8 @@ export const zPaymentCreate = z.object({
         'cash',
         'other'
     ]),
-    note: z.string().max(280).nullish()
+    note: z.string().max(280).nullish(),
+    sync_sheets: z.boolean().optional().default(false)
 });
 
 /**
@@ -490,6 +479,43 @@ export const zRevisionRead = z.object({
     before: zExpenseSnapshotRead.nullable(),
     after: zExpenseSnapshotRead.nullable(),
     created_at: z.iso.datetime()
+});
+
+/**
+ * SheetsConnect
+ */
+export const zSheetsConnect = z.object({
+    access_token: z.string().min(1).max(4096)
+});
+
+/**
+ * SheetsRead
+ */
+export const zSheetsRead = z.object({
+    spreadsheet_url: z.string(),
+    owner_member_id: z.uuid().nullable(),
+    synced_at: z.iso.datetime().nullable(),
+    error: z.enum([
+        'access_lost',
+        'google_error',
+        'share_failed'
+    ]).nullable()
+});
+
+/**
+ * GroupRead
+ */
+export const zGroupRead = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    timezone: z.string(),
+    require_payment_confirmation: z.boolean(),
+    locked: z.boolean(),
+    created_at: z.iso.datetime(),
+    members: z.array(zMemberRead),
+    my_member_id: z.uuid(),
+    my_role: z.string(),
+    sheets: zSheetsRead.nullable()
 });
 
 /**

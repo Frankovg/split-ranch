@@ -100,16 +100,18 @@ Decided 2026-11-16; design and review in [egm/design_draft.md](egm/design_draft.
 | T-5.17 Mobile: group list/switcher, home balance, settle up, expense list by day with month chips and totals, edit/delete expense, group settings | Typecheck + unit tests; manual CUJ 1 → 7 on two phones | Done (manual check pending) |
 | T-5.18 Mobile: date picker, weights/percentages/exact split editor, categories & rules screens | Preview equals server shares | Done |
 
-## P6 — Google Sheets (1.5 w) — pending redesign: one tab per calendar month instead of per period ([06](06-google-sheets.md))
+## P6 — Google Sheets (1.5 w) — built 2026-12-10 ([06](06-google-sheets.md)); T-6.1 setup and T-6.7 pending
 
 | Task | AC |
 |---|---|
-| T-6.1 Service account + user-owned spreadsheet shared with it as Editor (runbook in `infra/README.md`) | Service account can write a cell in the spreadsheet |
-| T-6.2 `ensure_group_spreadsheet` (verify access, write `Léeme`) | Missing share → clear error state, no crash |
-| T-6.3 Pure renderer for the 4 tabs + content hash | Snapshot tests |
-| T-6.4 `sync_month_tab` with backoff and error states | Simulated 429 → retries and succeeds; unchanged hash → no API calls |
-| T-6.5 Triggers: on demand and when a month is over (background task after the commit) | Edits to an exported month resync only that tab |
-| T-6.6 Sheets status in app settings | Shows last sync / error |
+| T-6.1 Service account, Sheets + Drive APIs enabled, OAuth consent screen published with `drive.file` (runbook in `infra/README.md`) | Service account can write a cell in a file shared with it |
+| T-6.2 Connect: mobile `requestScopes([drive.file, userinfo.email])`; `POST /v1/groups/{id}/sheets` verifies the token, creates the file, shares it with the service account and members, drops the token | File appears in the caller's Drive, members get edit access, no token stored or logged |
+| T-6.0 Fixed/variable: `categories.cost_type` (defaults fixed for Insurance and Rent and Services), select in the custom category form (variable by default) | Changes no balance; a default category's type cannot change |
+| T-6.3 Pure renderer `render_workbook`: one tab named after the group, month rows across years, category/total/savings/comments columns | Unit tests: month bucketing, personal exclusion, cents → euros, fixed + variable = total |
+| T-6.4 Writer: rows and columns found by developer metadata, new category/member columns inserted, only app-owned columns written, warning-only protection, backoff | Fake-file tests: new column before `Otros`, manual columns untouched, deleted row re-created, 429 retried |
+| T-6.5 Triggers: update button (in request), settle-up checkbox (`sync_sheets`, checked by default, background task), share on member join, unshare on leave | Payment saves even when Google fails |
+| T-6.7 One-off: fill the "Ranchos" sheet with the history from the old workbook (`2021-2026` tab) | Done by hand with the user once P6 is built |
+| T-6.6 Sheets status, connect / reconnect / disconnect in group options | Shows last update / error |
 
 ## P7 — MVP hardening and release (2 w)
 
@@ -149,7 +151,7 @@ P1 → P2, P3 · P3 → P4 → P5 → P6 → P7 · Push (done) → reminders.
 |---|---|---|---|
 | UI library churn (NativeWind v5 RC, SDK 58 new) | Medium | Medium | Spike T-0.3, pin versions, Reusables supports NativeWind and Uniwind |
 | Google Sign-In library/licensing | Medium | Medium | Spike T-0.4, abstraction layer |
-| Sheets quotas/ownership | Low | Low (non-blocking) | User-owned file shared with the service account, monthly tabs, hashes |
+| Sheets quotas/ownership | Low | Low (non-blocking) | File created with a one-time `drive.file` grant, written by the service account, manual triggers |
 | Free-tier limits (Render cold start, Supabase pause, no managed backups) | Medium | Medium | No worker or queue (pushes go out right after the response, so a spin-down after 15 min idle loses nothing), weekly backup job as a safety net against pausing, resume runbook (`infra/README.md`) |
 | Rules complexity confuses users | Medium | High | Show "why this split" (`split_origin`) everywhere; sensible defaults |
 | Edits after close / adjustments misunderstood | Medium | Medium | Diff UI, clear copy, E2E tests |

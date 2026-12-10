@@ -1,4 +1,4 @@
-import { zCategoryCreate } from '@split-ranch/api-client/zod';
+import { zCategoryCreate, zCategoryRead } from '@split-ranch/api-client/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { TFunction } from 'i18next';
 import Tag from 'lucide-react-native/icons/tag';
@@ -12,6 +12,7 @@ import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { apiErrorCode, errorMessage } from '@/lib/api';
 import { trimmed, useZodForm } from '@/lib/forms';
@@ -23,8 +24,10 @@ import { useGroupId } from './route';
 import type { Category } from './types';
 
 const ICON_KEYS = Object.keys(CATEGORY_ICONS);
+const COST_TYPES = zCategoryRead.shape.cost_type.options;
+type CostType = (typeof COST_TYPES)[number];
 
-/** New custom category for the open group: a name and an icon. It stays in the group. */
+/** New custom category for the open group: a name, an icon and its cost type. It stays in the group. */
 export function NewCategoryScreen() {
   const { t } = useTranslation();
   const groupId = useGroupId();
@@ -33,6 +36,7 @@ export function NewCategoryScreen() {
     <CategoryForm
       initialName=''
       initialIcon='tag'
+      initialCostType='variable'
       pending={create.isPending}
       onSave={(input) =>
         create.mutate(input, {
@@ -45,7 +49,7 @@ export function NewCategoryScreen() {
   );
 }
 
-/** Rename a custom category of the open group or change its icon. */
+/** Rename a custom category of the open group, or change its icon or cost type. */
 export function EditCategoryScreen() {
   const { t } = useTranslation();
   const groupId = useGroupId();
@@ -75,6 +79,7 @@ function EditCategory({ groupId, category }: { groupId: string; category: Catego
     <CategoryForm
       initialName={category.name}
       initialIcon={category.icon && CATEGORY_ICONS[category.icon] ? category.icon : 'tag'}
+      initialCostType={category.cost_type}
       pending={update.isPending}
       onSave={(input) =>
         update.mutate(
@@ -96,26 +101,29 @@ function buildSchema(t: TFunction) {
   return z.object({
     name: trimmed(zCategoryCreate.shape.name, t('categories.nameRequired')),
     icon: z.enum(ICON_KEYS as [string, ...string[]]),
+    costType: z.enum(COST_TYPES),
   });
 }
 
 function CategoryForm({
   initialName,
   initialIcon,
+  initialCostType,
   pending,
   onSave,
 }: {
   initialName: string;
   initialIcon: string;
+  initialCostType: CostType;
   pending: boolean;
-  onSave: (input: { name: string; icon: string }) => void;
+  onSave: (input: { name: string; icon: string; cost_type: CostType }) => void;
 }) {
   const { t } = useTranslation();
   const { control, handleSubmit } = useZodForm(buildSchema(t), {
-    defaultValues: { name: initialName, icon: initialIcon },
+    defaultValues: { name: initialName, icon: initialIcon, costType: initialCostType },
   });
-  const submit = handleSubmit((values) => {
-    if (!pending) onSave(values);
+  const submit = handleSubmit(({ costType, ...values }) => {
+    if (!pending) onSave({ ...values, cost_type: costType });
   });
 
   return (
@@ -166,6 +174,28 @@ function CategoryForm({
               );
             })}
           </View>
+        )}
+      />
+
+      <FormField
+        control={control}
+        name='costType'
+        label={t('categories.costType')}
+        description={t('categories.costTypeHint')}
+        render={({ field, inputId }) => (
+          <Select
+            value={{ value: field.value, label: t(`categories.${field.value}`) }}
+            onValueChange={(option) => option && field.onChange(option.value)}
+          >
+            <SelectTrigger aria-labelledby={`${inputId}-label`}>
+              <SelectValue placeholder={t('categories.variable')} />
+            </SelectTrigger>
+            <SelectContent>
+              {COST_TYPES.map((type) => (
+                <SelectItem key={type} value={type} label={t(`categories.${type}`)} />
+              ))}
+            </SelectContent>
+          </Select>
         )}
       />
 
