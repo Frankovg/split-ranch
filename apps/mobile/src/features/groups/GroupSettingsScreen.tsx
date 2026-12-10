@@ -38,6 +38,7 @@ import {
 } from './api';
 import { activeMembers, ErrorScreen, LoadingScreen, memberName } from './components';
 import { useGroupId } from './route';
+import { SheetsCard } from './SheetsCard';
 import type { Group, SplitRule } from './types';
 
 /** Name, members, invite code and options (any member); remove members and delete (admin only). */
@@ -231,6 +232,8 @@ function Settings({ group }: { group: Group }) {
       </Card>
 
       <OptionsCard group={group} />
+
+      <SheetsCard group={group} />
 
       {isAdmin ? (
         <Card>

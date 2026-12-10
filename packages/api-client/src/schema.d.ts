@@ -492,6 +492,8 @@ export interface paths {
         /**
          * Record Payment
          * @description The payer records `sent`; the receiver records `confirmed` (cash received).
+         *
+         *     `sync_sheets: true` also updates the group's Google spreadsheet after the response.
          */
         post: operations["record_payment_v1_groups__group_id__payments_post"];
         delete?: never;
@@ -571,6 +573,55 @@ export interface paths {
          * @description Payer only, while the payment is sent or disputed.
          */
         post: operations["cancel_payment_v1_groups__group_id__payments__payment_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Sheets
+         * @description Creates the group's spreadsheet in the caller's Drive and writes it (any member).
+         *
+         *     `409 sheets_connected` when the group has one (unless its file was lost),
+         *     `422 google_token_invalid` / `google_account_mismatch`, `502 google_error`,
+         *     `503 sheets_unavailable` when the server has no Google credentials.
+         */
+        post: operations["connect_sheets_v1_groups__group_id__sheets_post"];
+        /**
+         * Disconnect Sheets
+         * @description Forgets the spreadsheet; the file stays in its owner's Drive (owner or admin).
+         */
+        delete: operations["disconnect_sheets_v1_groups__group_id__sheets_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{group_id}/sheets/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Sheets
+         * @description Updates the spreadsheet now (any member). A Google failure is not an HTTP error:
+         *     it shows in `error` (with `synced_at` unchanged). `409 sheets_sync_running`.
+         */
+        post: operations["sync_sheets_v1_groups__group_id__sheets_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1083,6 +1134,7 @@ export interface components {
             my_member_id: string;
             /** My Role */
             my_role: string;
+            sheets: components["schemas"]["SheetsRead"] | null;
         };
         /** GroupUpdate */
         GroupUpdate: {
@@ -1321,6 +1373,11 @@ export interface components {
             method: "bizum" | "bank_transfer" | "cash" | "other";
             /** Note */
             note?: string | null;
+            /**
+             * Sync Sheets
+             * @default false
+             */
+            sync_sheets?: boolean;
         };
         /** PaymentDispute */
         PaymentDispute: {
@@ -1467,6 +1524,22 @@ export interface components {
             basis_points: number | null;
             /** Exact Cents */
             exact_cents: number | null;
+        };
+        /** SheetsConnect */
+        SheetsConnect: {
+            /** Access Token */
+            access_token: string;
+        };
+        /** SheetsRead */
+        SheetsRead: {
+            /** Spreadsheet Url */
+            spreadsheet_url: string;
+            /** Owner Member Id */
+            owner_member_id: string | null;
+            /** Synced At */
+            synced_at: string | null;
+            /** Error */
+            error: ("access_lost" | "google_error" | "share_failed") | null;
         };
         /** SingleSplit */
         SingleSplit: {
@@ -1650,6 +1723,8 @@ export type PushTokenDelete = components['schemas']['PushTokenDelete'];
 export type PushTokenIn = components['schemas']['PushTokenIn'];
 export type RevisionRead = components['schemas']['RevisionRead'];
 export type ShareRead = components['schemas']['ShareRead'];
+export type SheetsConnect = components['schemas']['SheetsConnect'];
+export type SheetsRead = components['schemas']['SheetsRead'];
 export type SingleSplit = components['schemas']['SingleSplit'];
 export type SplitPreviewRead = components['schemas']['SplitPreviewRead'];
 export type SplitRulesRead = components['schemas']['SplitRulesRead'];
@@ -3186,6 +3261,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_sheets_v1_groups__group_id__sheets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetsConnect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_sheets_v1_groups__group_id__sheets_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_sheets_v1_groups__group_id__sheets_sync_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetsRead"];
                 };
             };
             /** @description Validation Error */

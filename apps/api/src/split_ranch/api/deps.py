@@ -17,6 +17,7 @@ from split_ranch.core.rate_limit import RateLimiter
 from split_ranch.core.security import TokenVerifier
 from split_ranch.core.settings import Settings
 from split_ranch.integrations.expo_push import ExpoPushClient
+from split_ranch.integrations.google_sheets import SheetsGateway
 from split_ranch.repositories import groups as hrepo
 from split_ranch.use_cases.notifications import (
     NotificationEvent,
@@ -24,6 +25,7 @@ from split_ranch.use_cases.notifications import (
     NullNotifier,
     dispatch_safely,
 )
+from split_ranch.use_cases.sheets import NullSheetsScheduler, SheetsScheduler, sync_safely
 from split_ranch.use_cases.users import ensure_user
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -148,3 +150,38 @@ def get_notifier(request: Request, background_tasks: BackgroundTasks) -> Notifie
 
 
 NotifierDep = Annotated[Notifier, Depends(get_notifier)]
+
+
+def get_sheets_gateway(request: Request) -> SheetsGateway | None:
+    gateway: SheetsGateway | None = request.app.state.sheets_gateway
+    return gateway
+
+
+SheetsGatewayDep = Annotated[SheetsGateway | None, Depends(get_sheets_gateway)]
+
+
+class BackgroundSheetsScheduler:
+    """Queues a group's Google Sheets update as a background task (after the response)."""
+
+    def __init__(
+        self,
+        tasks: BackgroundTasks,
+        session_factory: sessionmaker[Session],
+        gateway: SheetsGateway,
+    ) -> None:
+        self._tasks = tasks
+        self._session_factory = session_factory
+        self._gateway = gateway
+
+    def schedule_sync(self, group_id: UUID) -> None:
+        self._tasks.add_task(sync_safely, self._session_factory, self._gateway, group_id)
+
+
+def get_sheets_scheduler(request: Request, background_tasks: BackgroundTasks) -> SheetsScheduler:
+    gateway: SheetsGateway | None = request.app.state.sheets_gateway
+    if gateway is None:
+        return NullSheetsScheduler()
+    return BackgroundSheetsScheduler(background_tasks, request.app.state.session_factory, gateway)
+
+
+SheetsSchedulerDep = Annotated[SheetsScheduler, Depends(get_sheets_scheduler)]

@@ -202,21 +202,6 @@ export const zMemberRead = z.object({
 });
 
 /**
- * GroupRead
- */
-export const zGroupRead = z.object({
-    id: z.uuid(),
-    name: z.string(),
-    timezone: z.string(),
-    require_payment_confirmation: z.boolean(),
-    locked: z.boolean(),
-    created_at: z.iso.datetime(),
-    members: z.array(zMemberRead),
-    my_member_id: z.uuid(),
-    my_role: z.string()
-});
-
-/**
  * MemberRef
  */
 export const zMemberRef = z.object({
@@ -320,7 +305,8 @@ export const zPaymentCreate = z.object({
         'cash',
         'other'
     ]),
-    note: z.string().max(280).nullish()
+    note: z.string().max(280).nullish(),
+    sync_sheets: z.boolean().optional().default(false)
 });
 
 /**
@@ -493,6 +479,43 @@ export const zRevisionRead = z.object({
     before: zExpenseSnapshotRead.nullable(),
     after: zExpenseSnapshotRead.nullable(),
     created_at: z.iso.datetime()
+});
+
+/**
+ * SheetsConnect
+ */
+export const zSheetsConnect = z.object({
+    access_token: z.string().min(1).max(4096)
+});
+
+/**
+ * SheetsRead
+ */
+export const zSheetsRead = z.object({
+    spreadsheet_url: z.string(),
+    owner_member_id: z.uuid().nullable(),
+    synced_at: z.iso.datetime().nullable(),
+    error: z.enum([
+        'access_lost',
+        'google_error',
+        'share_failed'
+    ]).nullable()
+});
+
+/**
+ * GroupRead
+ */
+export const zGroupRead = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    timezone: z.string(),
+    require_payment_confirmation: z.boolean(),
+    locked: z.boolean(),
+    created_at: z.iso.datetime(),
+    members: z.array(zMemberRead),
+    my_member_id: z.uuid(),
+    my_role: z.string(),
+    sheets: zSheetsRead.nullable()
 });
 
 /**

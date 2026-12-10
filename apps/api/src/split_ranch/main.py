@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request, Response
 from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
-from split_ranch.api.routers import assistant, expenses, groups, me, payments, system
+from split_ranch.api.routers import assistant, expenses, groups, me, payments, sheets, system
 from split_ranch.assistant.model import AnthropicModel, ModelClient
 from split_ranch.assistant.transcriber import GroqTranscriber, Transcriber
 from split_ranch.core.db import create_db_engine, create_session_factory, warm_up
@@ -25,6 +25,7 @@ from split_ranch.core.rate_limit import RateLimiter
 from split_ranch.core.security import TokenVerifier
 from split_ranch.core.settings import Settings, get_settings
 from split_ranch.integrations.expo_push import ExpoPushClient
+from split_ranch.integrations.google_sheets import GoogleSheetsClient, SheetsGateway
 from split_ranch.integrations.supabase_admin import AuthAdmin, SupabaseAuthAdmin
 
 log = structlog.get_logger(__name__)
@@ -74,6 +75,7 @@ def create_app(
     auth_admin: AuthAdmin | None = None,
     assistant_model: ModelClient | None = None,
     transcriber: Transcriber | None = None,
+    sheets_gateway: SheetsGateway | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -143,6 +145,19 @@ def create_app(
     app.state.transcriber = transcriber
     app.state.owned_transcriber = owned_transcriber
 
+    # Google Sheets needs the service account key and the OAuth client ids; without them
+    # its routes answer 503 and nothing is ever sent to Google.
+    if sheets_gateway is None and settings.sheets_enabled:
+        assert settings.google_service_account_json is not None
+        sheets_client = GoogleSheetsClient(
+            service_account_json=settings.google_service_account_json,
+            client_ids=settings.google_client_ids,
+            timeout_seconds=settings.sheets_timeout_seconds,
+        )
+        closers.append(("google_sheets_client", sheets_client.close))
+        sheets_gateway = sheets_client
+    app.state.sheets_gateway = sheets_gateway
+
     app.state.user_rate_limiter = RateLimiter(settings.rate_limit_per_minute)
     app.state.invite_rate_limiter = RateLimiter(settings.invite_rate_limit_per_minute)
 
@@ -186,6 +201,7 @@ def create_app(
         groups.router,
         expenses.router,
         payments.router,
+        sheets.router,
         assistant.router,
     ):
         app.include_router(router, prefix=API_PREFIX)

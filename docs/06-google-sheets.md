@@ -1,6 +1,6 @@
 # 06 — Google Sheets
 
-> **Status: not built. Design agreed 2026-12-10; layout based on the group's existing workbook (tab `2027` of "Balance Gastos.xlsx").** This replaces the earlier read-only, period-based design (periods were removed on 2026-11-16). Nothing in the code or the database exists for it yet.
+> **Status: built 2026-12-10 (migrations 0016 and 0017); layout based on the group's existing workbook (tab `2027` of "Balance Gastos.xlsx").** This replaces the earlier read-only, period-based design (periods were removed on 2026-11-16). Code: `integrations/google_sheets.py` (REST client), `use_cases/sheets_layout.py` (pure render and plan), `use_cases/sheets.py` (connect, update, disconnect), the app's `SheetsCard`. Not built yet: the per-user opt-out ([Privacy](#privacy)). Needs the Google Cloud setup in `infra/README.md` §1.
 
 Each group can have **one Google spreadsheet**, shared with every member as **Editor**. It has **one table tab named after the group**, with **one row per calendar month** (all years, in order) and **one column per category**. The app fills the category and total columns with that month's totals. Members fill the other columns (savings per member, comments) by hand, and the app never touches them.
 
@@ -22,7 +22,7 @@ The database stays the source of truth for everything the app writes. The spread
 
 Service accounts have **no Drive storage quota** and cannot own files (Drive API docs: "Service accounts don't have storage quota and can't own files"). Without a paid Shared Drive, a person has to create the file. An earlier version of this doc had the admin create and share the file by hand. Now the app does it with a one-time user grant:
 
-1. **Grant.** In the app, the member who connects Sheets is asked for the extra scope `https://www.googleapis.com/auth/drive.file`. The app calls `GoogleOneTapSignIn.requestScopes([...])` from `react-native-nitro-google-signin` (already a dependency), then gets an access token with `getTokens()`.
+1. **Grant.** In the app, the member who connects Sheets is asked for the extra scope `https://www.googleapis.com/auth/drive.file`. The app calls `GoogleOneTapSignIn.requestScopes([drive.file, userinfo.email])` from `react-native-nitro-google-signin` (already a dependency), which returns the access token. The email scope lets the backend check whose token it is.
    - `drive.file` only covers files the app itself creates, and Google classes it as **non-sensitive**, so it needs no Google security review.
    - Sign-in itself is unchanged: the extra scope is asked for only when a member connects Sheets, not at login.
 2. **Connect call.** The app sends that access token to `POST /v1/groups/{group_id}/sheets`. The backend first checks the token with Google's `tokeninfo` endpoint: the audience must be one of our OAuth client ids, the scope must include `drive.file`, and the email must match the caller. It then makes these calls with the token:
@@ -89,7 +89,7 @@ The table tab is found by developer metadata on the sheet (`splitranch.table`), 
 - **An archived (deleted) category keeps its column**, so the record stays in the table. Its later months show `0`.
 - **A renamed category or member** gets its header renamed. The column stays in place.
 - **A new member** adds an `Ahorro <name>` column before `Comentarios`. A member who leaves loses access to the file, but their column stays, with what was typed in it.
-- **Rows are created as months arrive.** The first update creates one row per month, from the month of the group's first expense up to the current month. Each later update appends the rows of any new months at the bottom, including the change of year (`diciembre-2027` → `enero-2028`). No rows exist for future months.
+- **Rows are created as months arrive.** The first update creates one row per month, from the month of the group's first expense up to the current month (or the month of the latest expense, if one is dated later). Each later update appends the rows of any new months at the bottom, including the change of year (`diciembre-2027` → `enero-2028`). No rows exist for future months.
 
 ### Finding rows and columns: developer metadata
 
@@ -99,15 +99,14 @@ Members can reorder, insert, hide or rename columns and rows by hand. So the app
 |---|---|---|
 | Category column | `splitranch.category` | category id, or `none` for `Otros` |
 | Total columns | `splitranch.total` | `fixed`, `variable`, `all` |
-| Month column | `splitranch.month_col` | — |
+| Month column | `splitranch.month_col` | `1` |
 | Savings column | `splitranch.savings` | member id |
-| Comments column | `splitranch.comments` | — |
+| Comments column | `splitranch.comments` | `1` |
+| Header row | `splitranch.header` | `1` |
 | Month row | `splitranch.month` | `2027-01` |
+| Table tab, read-me tab (sheet) | `splitranch.table`, `splitranch.readme` | `1` |
 
-Each update reads all the metadata in one `spreadsheets.get`. It then:
-
-1. **Plans structural changes** (`spreadsheets.batchUpdate`): the tab title, rows or columns that are missing, renamed headers, header colours and protection.
-2. **Writes the values** (`values.batchUpdate`): only the cells of app-owned columns in month rows. Manual columns are never written or cleared.
+Each update reads the sheets (`spreadsheets.get`) and all the metadata (`developerMetadata.search`), then sends **one `spreadsheets.batchUpdate`** with, in order: missing tabs, the tab title, missing rows and columns (each inserted right after the nearest earlier one it should follow, and tagged), every header, the cells of app-owned columns in month rows (`updateCells`, values with their number format), the pale fill of manual columns, the protection and the read-me text. Manual columns are never written or cleared below their header.
 
 If a member deletes a row or column the app owns, the next update creates it again (rows go back in month order, columns before `Otros` or before the manual columns).
 
@@ -137,7 +136,8 @@ Why not a field on each expense (the first version, dropped before release): one
 | **"Update Google Sheets"** button in the group options | Any active member, once the group has a sheet | Inside the request (`POST /v1/groups/{group_id}/sheets/sync`). The user waits about a couple of seconds, and the app shows "updated" or the error |
 | **"Also update Google Sheets"** checkbox when recording a settle-up payment, **checked by default** when the group has a sheet | Whoever records the payment | `POST /v1/groups/{group_id}/payments` accepts `sync_sheets: true`. The sync runs as a FastAPI background task after the payment commits, so a Google failure never fails the payment. The result shows as the group's Sheets status |
 | Connect | The member who connects | The first full write (layout and every month since the first expense) runs right after the file is created |
-| Member joins / leaves | — | Background task after the commit: share the file with the new member, or remove the permission of a member who leaves or is removed |
+| Member joins / leaves | — | Background task after the commit: a full update. Every update also makes the file's editors match the group: it shares with active members who are not editors yet and removes the permission of members who left or were removed (never the owner's) |
+| Disconnect | The file's owner or the group admin | `DELETE /v1/groups/{group_id}/sheets` |
 
 Nothing runs on a schedule: the free API instance sleeps, and there is no job queue ([01](01-architecture.md)). Two updates of the same group at once are harmless, because both write the same values. The backend still skips one that starts while another is running for that group (an in-process lock is enough while there is one API process).
 
@@ -161,18 +161,19 @@ Build order (one migration per PR): first the fixed/variable category field (bui
 
 Sheets API: 300 read and 300 write requests per minute per project, and **60 read and 60 write per minute per user per project**. The service account counts as one user for every group.
 
-One update makes 1 read (`spreadsheets.get` with the developer metadata) and 1 `values.batchUpdate` with every month's app-owned ranges. When the tab title, rows, columns, headers or protection change, it also makes 1 `spreadsheets.batchUpdate`. With manual triggers, that leaves plenty of room.
+One update makes 2 Sheets reads (`spreadsheets.get`, `developerMetadata.search`) and 1 Sheets write (`spreadsheets.batchUpdate`), plus 1 Drive `permissions.list` (and one call per editor added or removed). With manual triggers, that leaves plenty of room.
 
 ## Errors and retries
 
-- **Retryable (429, 5xx, timeouts):** exponential backoff with jitter, a few attempts within the request or background task, honouring `Retry-After`.
-- **Lost access (403: unshared from the service account; 404: file deleted):** store the error and report it to Sentry. The app offers "Reconnect", which creates a new file.
+- **Retryable (429, 5xx, timeouts):** exponential backoff with jitter, up to 4 attempts within the request or background task, honouring `Retry-After`. `batchUpdate` is retried on 429 only: it inserts rows and columns, so repeating one that Google applied but did not confirm would add them twice.
+- **Lost access (403: unshared from the service account; 404: file deleted):** store `access_lost` and report it to Sentry. The app offers "Create a new spreadsheet", which connects again (a new file).
+- **Other Google failures** store `google_error`; a failure while sharing or unsharing, after the totals were written, stores `share_failed`. The update button answers `200` with the status either way; the next successful update clears the error.
 - **Sheets never blocks the business flow.** Payments and expenses save whatever Google answers. The group options show "Sheets: updated <time> / error".
 
 ## Privacy
 
 - Sharing gives every member each other's Google email address (Drive shows the editors). Connecting Sheets says so before the consent screen.
-- Per-user opt-out ([08](08-security-and-privacy.md)): a member who opts out is not shared with. The file still contains the group's totals.
+- Per-user opt-out ([08](08-security-and-privacy.md)): a member who opts out is not shared with. The file still contains the group's totals. **Not built yet:** every active member with an email is shared with; the connect dialog says that members see each other's Google email.
 - The data lives in the owner's personal Google Drive, with no region guarantee (disclosed in the privacy policy).
 
 ## Testing

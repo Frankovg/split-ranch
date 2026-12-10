@@ -7,6 +7,7 @@ from pydantic import Field
 
 from split_ranch.schemas.common import CostType, Id, NonBlank, ReadModel, StrictModel
 from split_ranch.schemas.notifications import NotificationPrefs, NotificationPrefsUpdate
+from split_ranch.schemas.sheets import SheetsRead
 
 Role = Literal["admin", "member"]
 
@@ -86,6 +87,8 @@ class GroupRead(ReadModel):
     members: list[MemberRead]
     my_member_id: Id
     my_role: str
+    # The group's Google spreadsheet; null while not connected.
+    sheets: SheetsRead | None
 
 
 class GroupDeleteIn(StrictModel):

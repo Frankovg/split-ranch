@@ -100,12 +100,12 @@ Decided 2026-11-16; design and review in [egm/design_draft.md](egm/design_draft.
 | T-5.17 Mobile: group list/switcher, home balance, settle up, expense list by day with month chips and totals, edit/delete expense, group settings | Typecheck + unit tests; manual CUJ 1 → 7 on two phones | Done (manual check pending) |
 | T-5.18 Mobile: date picker, weights/percentages/exact split editor, categories & rules screens | Preview equals server shares | Done |
 
-## P6 — Google Sheets (1.5 w) — design agreed 2026-12-10 ([06](06-google-sheets.md))
+## P6 — Google Sheets (1.5 w) — built 2026-12-10 ([06](06-google-sheets.md)); T-6.1 setup and T-6.7 pending
 
 | Task | AC |
 |---|---|
 | T-6.1 Service account, Sheets + Drive APIs enabled, OAuth consent screen published with `drive.file` (runbook in `infra/README.md`) | Service account can write a cell in a file shared with it |
-| T-6.2 Connect: mobile `requestScopes([drive.file])` + `getTokens()`; `POST /v1/groups/{id}/sheets` verifies the token, creates the file, shares it with the service account and members, drops the token | File appears in the caller's Drive, members get edit access, no token stored or logged |
+| T-6.2 Connect: mobile `requestScopes([drive.file, userinfo.email])`; `POST /v1/groups/{id}/sheets` verifies the token, creates the file, shares it with the service account and members, drops the token | File appears in the caller's Drive, members get edit access, no token stored or logged |
 | T-6.0 Fixed/variable: `categories.cost_type` (defaults fixed for Insurance and Rent and Services), select in the custom category form (variable by default) | Changes no balance; a default category's type cannot change |
 | T-6.3 Pure renderer `render_workbook`: one tab named after the group, month rows across years, category/total/savings/comments columns | Unit tests: month bucketing, personal exclusion, cents → euros, fixed + variable = total |
 | T-6.4 Writer: rows and columns found by developer metadata, new category/member columns inserted, only app-owned columns written, warning-only protection, backoff | Fake-file tests: new column before `Otros`, manual columns untouched, deleted row re-created, 429 retried |

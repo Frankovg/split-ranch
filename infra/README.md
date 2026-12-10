@@ -12,7 +12,12 @@ cloud environment (`prod`) on free tiers only. Development runs against the loca
 - [ ] OAuth client **Web**: its client ID and secret go to Supabase's Google provider and to `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
 - [ ] OAuth client **Android** per signing key: package `com.splitranch.app` plus the SHA-1 of each EAS keystore you use (`eas credentials`), and the debug keystore for local dev builds. Only register keys you own. If the app is ever distributed through Google Play, also add the **Play App Signing** SHA-1, or Credential Manager returns `cancelled` after the account pick.
 - [ ] Web client: no Authorized JavaScript origins, and no redirect URIs beyond what Supabase needs. Supabase accepts Google ID tokens without a nonce, so nothing else should be able to obtain ID tokens for this client.
-- Google Sheets export is not built yet: no service account or spreadsheet is needed until it is (see docs/06).
+- [ ] Google Sheets (docs/06):
+  - Enable the **Google Sheets API** and the **Google Drive API** in the project.
+  - OAuth consent screen: add the scope `https://www.googleapis.com/auth/drive.file` (non-sensitive: no verification). In **Testing** mode only the test users can grant it, which is enough for the household; nothing stores a refresh token, so Testing's 7-day token expiry does not matter. Publish the screen before anyone else connects Sheets.
+  - IAM → Service accounts: create `splitranch-sheets` with **no roles** (it only reaches the files shared with it). Keys → Add key → JSON. Put the whole JSON file in Render as `GOOGLE_SERVICE_ACCOUNT_JSON` (secret), and delete the downloaded file.
+  - `GOOGLE_OAUTH_CLIENT_IDS` in Render: the Web and Android client IDs, comma-separated. The API accepts a member's Drive token only when Google says it was issued to one of them.
+  - Check: in the app, Group settings → Google Sheets → Connect. The file appears in your Drive, with the service account and the other members as editors.
 
 ## 2. Supabase (Free plan; one project `split-ranch-prod`, region Frankfurt `eu-central-1`)
 - [ ] Auth → Providers: **Google only** (client ID = Web client ID; also add the Android client ID to "Authorized Client IDs"); email, phone and anonymous sign-ins **off**; nonce check on.
@@ -27,7 +32,7 @@ cloud environment (`prod`) on free tiers only. Development runs against the loca
 
 ## 3. Render (Free web service, region Frankfurt)
 - [ ] New Blueprint from `infra/render.yaml`. It defines **one** web service running the API (there is no background worker). Migrations run at the end of the build, because the pre-deploy command is paid-only.
-- [ ] Env group `split-ranch-prod`: `DATABASE_URL`, `DATABASE_URL_SESSION`, `SUPABASE_URL`, `SUPABASE_JWT_ISSUER` (`https://<ref>.supabase.co/auth/v1`), `SUPABASE_SECRET_KEY`, `SENTRY_DSN`, `APP_ENV=prod`, and optionally `EXPO_ACCESS_TOKEN` (Expo push security; turn on "enhanced security for push notifications" in the Expo dashboard only after this is deployed, or every push fails with `UNAUTHORIZED`).
+- [ ] Env group `split-ranch-prod`: `DATABASE_URL`, `DATABASE_URL_SESSION`, `SUPABASE_URL`, `SUPABASE_JWT_ISSUER` (`https://<ref>.supabase.co/auth/v1`), `SUPABASE_SECRET_KEY`, `SENTRY_DSN`, `APP_ENV=prod`, `GOOGLE_SERVICE_ACCOUNT_JSON` and `GOOGLE_OAUTH_CLIENT_IDS` (Google Sheets, §1; without them Sheets is off), and optionally `EXPO_ACCESS_TOKEN` (Expo push security; turn on "enhanced security for push notifications" in the Expo dashboard only after this is deployed, or every push fails with `UNAUTHORIZED`).
 - [ ] Deploys: automatic from `main` once CI passes (`autoDeployTrigger: checksPass`).
 
 ## 4. Expo / EAS (free tier)

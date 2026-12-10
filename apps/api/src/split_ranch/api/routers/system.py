@@ -31,7 +31,7 @@ def config(settings: SettingsDep) -> ConfigRead:
     return ConfigRead(
         min_app_version=settings.min_app_version,
         features=FeaturesRead(
-            sheets=False,
+            sheets=settings.sheets_enabled,
             push=settings.push_enabled,
             assistant=settings.assistant_enabled,
             voice=settings.voice_enabled,

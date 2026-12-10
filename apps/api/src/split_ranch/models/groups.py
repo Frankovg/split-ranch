@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -40,6 +41,10 @@ class Group(Base):
         CheckConstraint(
             "invite_code IS NULL OR char_length(invite_code) = 8", name="invite_code_length"
         ),
+        CheckConstraint(
+            "(sheets_spreadsheet_id IS NULL) = (sheets_owner_user_id IS NULL)",
+            name="sheets_owner",
+        ),
     )
 
     id: Mapped[UUID] = uuid_pk()
@@ -65,6 +70,13 @@ class Group(Base):
     # One shareable join code per group (regenerated when it expires or is revoked).
     invite_code: Mapped[str | None] = mapped_column(String(8), unique=True)
     invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Google Sheets (docs/06): the group's spreadsheet and who created it (it lives in
+    # their Drive); both NULL while not connected. Then the last update's outcome: time of
+    # the last success and code of the last error (NULL after a success).
+    sheets_spreadsheet_id: Mapped[str | None] = mapped_column(Text)
+    sheets_owner_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    sheets_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sheets_error: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = created_at_col()
     updated_at: Mapped[datetime] = updated_at_col()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

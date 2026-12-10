@@ -66,6 +66,15 @@ class Settings(BaseSettings):
     stt_model: str = "whisper-large-v3"
     stt_timeout_seconds: float = 30.0
 
+    # Google Sheets (docs/06). The service account's JSON key (the whole file as one value)
+    # writes every spreadsheet; the OAuth client ids are the audiences accepted for the
+    # one-time `drive.file` token the app sends to connect (comma-separated: the web and
+    # Android clients). Without both, Sheets is off and its routes answer 503.
+    google_service_account_json: str | None = None
+    google_oauth_client_ids: str = ""
+    # Seconds per Google request (each request is retried a few times on 429 and 5xx).
+    sheets_timeout_seconds: float = 20.0
+
     min_app_version: str = "0.1.0"
     public_web_url: str = "https://split.ranch"
 
@@ -89,6 +98,14 @@ class Settings(BaseSettings):
     @property
     def voice_enabled(self) -> bool:
         return self.assistant_enabled and bool(self.groq_api_key)
+
+    @property
+    def google_client_ids(self) -> frozenset[str]:
+        return frozenset(c.strip() for c in self.google_oauth_client_ids.split(",") if c.strip())
+
+    @property
+    def sheets_enabled(self) -> bool:
+        return bool(self.google_service_account_json) and bool(self.google_client_ids)
 
     @property
     def session_database_url(self) -> str:

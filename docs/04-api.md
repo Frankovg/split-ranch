@@ -125,7 +125,7 @@ Create payload:
 |---|---|---|---|
 | GET | `/groups/{gid}/balance` | member | `{balances: [{member_id, paid_cents, owed_cents, net_cents, pending_out_cents, pending_in_cents}], suggestions: [{from_member_id, to_member_id, amount_cents}]}`. `net_cents` counts confirmed payments only; suggestions also count `sent` ones |
 | GET | `/groups/{gid}/payments` | member | newest first, cursor; `?status=sent&status=disputed` |
-| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`) → `201`; the payer creates it `sent` (`confirmed` when the group's `require_payment_confirmation` is off), the receiver `confirmed` (cash). Another member → `403` |
+| POST | `/groups/{gid}/payments` | the payer or the receiver | `{id, from_member_id, to_member_id, amount_cents, method, note?, sync_sheets?}` (`method`: required, one of `bizum`, `bank_transfer`, `cash`, `other`; `sync_sheets: true` updates the group's spreadsheet after the response) → `201`; the payer creates it `sent` (`confirmed` when the group's `require_payment_confirmation` is off), the receiver `confirmed` (cash). Another member → `403` |
 | GET | `/groups/{gid}/payments/{pid}` | member | with `ETag` |
 | POST | `/groups/{gid}/payments/{pid}/confirm` | receiver | `{note?}`; `sent`/`disputed` → `confirmed` |
 | POST | `/groups/{gid}/payments/{pid}/dispute` | receiver | `{note}` required; `sent` → `disputed` |
@@ -140,6 +140,16 @@ No endpoints: Quick splits live only on the user's phone (decided 2026-11-10).
 ## Misc
 - `GET /healthz`, `GET /readyz`.
 - `GET /config` (public): min app version, feature flags (`sheets`, `push`, `assistant`, `voice`).
+
+## Google Sheets
+
+See [06](06-google-sheets.md). `GroupRead.sheets` is `{spreadsheet_url, owner_member_id, synced_at, error}` or `null` while the group has no spreadsheet; `error` is `access_lost` (file deleted or unshared: reconnect), `google_error` or `share_failed`.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/groups/{gid}/sheets` | member | `{access_token}`: the member's one-time Google token with `drive.file`. Creates the file in their Drive, shares it, writes it, answers `201` with the status. `409 sheets_connected` (allowed again after `access_lost`), `422 google_token_invalid` / `google_account_mismatch`, `502 google_error`, `503 sheets_unavailable` |
+| POST | `/groups/{gid}/sheets/sync` | member | updates it now; a Google failure is `200` with `error` set. `409 sheets_not_connected` / `sheets_sync_running` |
+| DELETE | `/groups/{gid}/sheets` | owner of the file or admin | forgets it (the file stays in the owner's Drive) → `204` |
 
 ## AI assistant
 

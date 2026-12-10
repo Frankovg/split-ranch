@@ -7,6 +7,8 @@ import type { Group } from './types';
 const mockMutate = jest.fn();
 const mockUpdate = { mutate: mockMutate, isPending: false, variables: undefined as unknown };
 jest.mock('./api', () => ({ useUpdateGroupOptions: () => mockUpdate }));
+// Google sign-in and its native module: not under test.
+jest.mock('./SheetsCard', () => ({ SheetsCard: () => null }));
 jest.mock('expo-router', () => ({ router: { navigate: jest.fn(), dismissTo: jest.fn() } }));
 // The real API client pulls in Supabase and its encrypted storage (native modules).
 jest.mock('@/lib/api', () => ({ errorMessage: jest.fn(), apiErrorCode: jest.fn() }));
@@ -26,6 +28,7 @@ const group = (requireConfirmation: boolean, locked = false): Group => ({
   members: [],
   my_member_id: 'm1',
   my_role: 'member',
+  sheets: null,
 });
 
 beforeAll(async () => {
@@ -47,7 +50,10 @@ describe('Group options card', () => {
     expect(toggle).toBeChecked();
     await user.press(toggle);
 
-    expect(mockMutate).toHaveBeenCalledWith({ require_payment_confirmation: false }, expect.anything());
+    expect(mockMutate).toHaveBeenCalledWith(
+      { require_payment_confirmation: false },
+      expect.anything(),
+    );
   });
 
   it('shows the lock switch off by default and locks the group', async () => {

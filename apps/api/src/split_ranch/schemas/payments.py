@@ -43,6 +43,9 @@ class PaymentCreate(StrictModel):
     amount_cents: AmountCents
     method: PaymentMethod
     note: str | None = Field(default=None, max_length=280)
+    # Also update the group's Google spreadsheet once the payment is saved (after the
+    # response; a Google failure never fails the payment). Ignored without a spreadsheet.
+    sync_sheets: bool = False
 
 
 class PaymentNote(StrictModel):

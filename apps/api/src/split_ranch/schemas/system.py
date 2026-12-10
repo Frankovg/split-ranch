@@ -4,7 +4,7 @@ from split_ranch.schemas.common import ReadModel
 
 
 class FeaturesRead(ReadModel):
-    # Google Sheets export is not built yet.
+    # Google Sheets (docs/06): on when the server has Google credentials.
     sheets: bool
     push: bool
     # The AI assistant (docs/07): on when the server has ANTHROPIC_API_KEY.
