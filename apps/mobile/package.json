@@ -14,7 +14,7 @@
     "export:android": "expo export --platform android",
     "build:preview": "eas build --profile preview --platform android",
     "update:preview": "eas update --channel preview --environment production --platform android && pnpm sentry:sourcemaps",
-    "sentry:sourcemaps": "eas env:exec production --non-interactive \"pnpm exec sentry-expo-upload-sourcemaps dist\"",
+    "sentry:sourcemaps": "eas env:exec production --non-interactive \"node scripts/upload-sourcemaps.mjs dist\"",
     "fingerprint": "eas fingerprint:compare --environment production",
     "lint": "eslint ."
   },

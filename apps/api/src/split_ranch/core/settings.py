@@ -101,7 +101,9 @@ class Settings(BaseSettings):
 
     @property
     def google_client_ids(self) -> frozenset[str]:
-        return frozenset(c.strip() for c in self.google_oauth_client_ids.split(",") if c.strip())
+        # Quotes are dropped too: a dashboard value pasted as "id1,id2" keeps them literally.
+        ids = (c.strip().strip("\"'").strip() for c in self.google_oauth_client_ids.split(","))
+        return frozenset(c for c in ids if c)
 
     @property
     def sheets_enabled(self) -> bool:

@@ -278,10 +278,12 @@ def connect(
     try:
         info = google.verify_user_token(data.access_token)
     except InvalidGoogleToken as exc:
+        log.warning("sheets_token_rejected", group_id=str(actor.group_id), reason=str(exc))
         raise Unprocessable(str(exc), code="google_token_invalid") from exc
     except GoogleApiError as exc:
         raise AppError("Google did not answer", code="google_error", status=502) from exc
     if user is None or user.email is None or info.email.casefold() != user.email.casefold():
+        log.warning("sheets_account_mismatch", group_id=str(actor.group_id))
         raise Unprocessable(
             "The Google account is not the one you signed in with", code="google_account_mismatch"
         )
