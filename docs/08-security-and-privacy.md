@@ -66,9 +66,9 @@ Rotation runbook documented in `infra/README.md` (Phase 7).
 
 **Principles applied:**
 - Data minimisation: no contacts access, no location, no analytics SDK in MVP beyond Sentry (PII scrubbing on, `sendDefaultPii=false`).
-- Data residency: primary data in the EU (Frankfurt); Google Sheets data lives in the group admin's personal Google Drive (no data-region guarantee; disclosed).
+- Data residency: primary data in the EU (Frankfurt); Google Sheets data lives in the personal Google Drive of the member who connected Sheets (no data-region guarantee; disclosed).
 - Rights: **delete account** in Settings → Account (`DELETE /v1/me`, rules in [03 §5](03-business-rules.md#5-groups-and-membership)): it anonymises the member in shared groups (others' financial records stay coherent), deletes the personal profile and push tokens (Quick splits are only on the phone; uninstalling the app removes them), and deletes the Supabase auth user (which removes sessions and identities). Every other right (access, a portable copy, rectification, restriction, objection) is exercised by email to contact@franamoroso.com, answered within a month; there is no in-app export. Google Play also needs a web URL for deletion requests: not built yet (see the TODO in `PrivacyScreen.tsx`).
-- Sharing to Google Sheets: explained at group creation; per-user opt-out of being shared.
+- Sharing to Google Sheets: explained before connecting (members see each other's Google email as editors of the file); per-user opt-out of being shared. The one-time `drive.file` access token is used for a single request and never stored or logged.
 
 **Retention (defaults):**
 

@@ -3591,6 +3591,15 @@
               }
             ],
             "title": "Sort Key"
+          },
+          "cost_type": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "title": "Cost Type",
+            "default": "variable"
           }
         },
         "additionalProperties": false,
@@ -3695,6 +3704,14 @@
             "type": "integer",
             "title": "Sort Key"
           },
+          "cost_type": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "variable"
+            ],
+            "title": "Cost Type"
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -3716,6 +3733,7 @@
           "color",
           "is_default",
           "sort_key",
+          "cost_type",
           "archived_at"
         ],
         "title": "CategoryRead"
@@ -3846,6 +3864,21 @@
               }
             ],
             "title": "Sort Key"
+          },
+          "cost_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fixed",
+                  "variable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Type"
           }
         },
         "additionalProperties": false,

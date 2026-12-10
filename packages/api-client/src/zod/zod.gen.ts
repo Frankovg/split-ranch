@@ -37,7 +37,8 @@ export const zCategoryCreate = z.object({
     name: z.string().min(1).max(40),
     icon: z.string().max(40).nullish(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullish(),
-    sort_key: z.int().gte(0).lte(10000).nullish()
+    sort_key: z.int().gte(0).lte(10000).nullish(),
+    cost_type: z.enum(['fixed', 'variable']).optional().default('variable')
 });
 
 /**
@@ -70,6 +71,7 @@ export const zCategoryRead = z.object({
     color: z.string().nullable(),
     is_default: z.boolean(),
     sort_key: z.int(),
+    cost_type: z.enum(['fixed', 'variable']),
     archived_at: z.iso.datetime().nullable()
 });
 
@@ -88,7 +90,8 @@ export const zCategoryUpdate = z.object({
     name: z.string().min(1).max(40).nullish(),
     icon: z.string().max(40).nullish(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullish(),
-    sort_key: z.int().gte(0).lte(10000).nullish()
+    sort_key: z.int().gte(0).lte(10000).nullish(),
+    cost_type: z.enum(['fixed', 'variable']).nullish()
 });
 
 /**

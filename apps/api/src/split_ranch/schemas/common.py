@@ -1,7 +1,7 @@
 """Shared Pydantic building blocks (strict, extra=forbid)."""
 
 from datetime import date
-from typing import Annotated, Generic, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -14,6 +14,9 @@ Reason = Annotated[str, Field(min_length=5, max_length=280)]
 # Trimmed before the length checks, so "   " is a 422 instead of failing the DB's
 # char_length CHECK (a 500). Give each field its own `max_length` with Field().
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+# Fixed or variable cost of a category (`models.groups.COST_TYPES`): a label for the
+# monthly totals, never part of the split.
+CostType = Literal["fixed", "variable"]
 
 
 class StrictModel(BaseModel):

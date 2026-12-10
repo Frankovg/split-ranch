@@ -350,6 +350,10 @@ const en: typeof es = {
     deleteBody:
       'Expenses that already use it keep it, but it can no longer be picked for new expenses. Its automatic categories are deleted too.',
     deleteFailed: 'Could not delete the category.',
+    costType: 'Type of expense',
+    costTypeHint: 'In the Google Sheet monthly totals, its expenses add up as fixed or variable.',
+    variable: 'Variable',
+    fixed: 'Fixed',
     default: {
       ticket: 'Entertainment',
       cart: 'Groceries',

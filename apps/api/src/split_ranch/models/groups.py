@@ -24,6 +24,10 @@ from split_ranch.models.base import Base, created_at_col, in_check, updated_at_c
 
 SPLIT_TYPES = ("equal", "weights", "percentages", "exact", "single", "personal")
 
+# Whether a category's expenses are fixed or variable costs: a label for the monthly
+# totals (Google Sheets), not part of the split or the balance.
+COST_TYPES = ("fixed", "variable")
+
 # A split rule is stored as the API's `SplitSpec` JSON, e.g.
 # {"split_type": "weights", "shares": [{"member_id": "...", "weight": 60}, ...]}.
 DEFAULT_SPLIT_RULE: dict[str, Any] = {"split_type": "equal"}
@@ -108,6 +112,7 @@ class Category(Base):
     __table_args__ = (
         UniqueConstraint("id", "group_id"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint(in_check("cost_type", COST_TYPES), name="cost_type"),
         Index(
             "uq_categories_group_name",
             "group_id",
@@ -127,6 +132,9 @@ class Category(Base):
     sort_key: Mapped[int] = mapped_column(Integer, server_default="0", default=0)
     # Overrides the group rule for this category's expenses (NULL = no override).
     split_rule: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Fixed or variable cost (`COST_TYPES`): the monthly totals add each expense to the
+    # type of its category. A default category keeps the type it was created with.
+    cost_type: Mapped[str] = mapped_column(String(8), server_default="variable", default="variable")
     created_at: Mapped[datetime] = created_at_col()
     updated_at: Mapped[datetime] = updated_at_col()
 
@@ -162,6 +170,7 @@ class CategoryPreset(Base):
 
 
 __all__ = [
+    "COST_TYPES",
     "DEFAULT_SPLIT_RULE",
     "SPLIT_TYPES",
     "Category",

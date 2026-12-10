@@ -695,6 +695,12 @@ export interface components {
             color?: string | null;
             /** Sort Key */
             sort_key?: number | null;
+            /**
+             * Cost Type
+             * @default variable
+             * @enum {string}
+             */
+            cost_type?: "fixed" | "variable";
         };
         /**
          * CategoryPresetCreate
@@ -746,6 +752,11 @@ export interface components {
             is_default: boolean;
             /** Sort Key */
             sort_key: number;
+            /**
+             * Cost Type
+             * @enum {string}
+             */
+            cost_type: "fixed" | "variable";
             /** Archived At */
             archived_at: string | null;
         };
@@ -776,6 +787,8 @@ export interface components {
             color?: string | null;
             /** Sort Key */
             sort_key?: number | null;
+            /** Cost Type */
+            cost_type?: ("fixed" | "variable") | null;
         };
         /** ConfigRead */
         ConfigRead: {

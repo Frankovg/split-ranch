@@ -18,7 +18,7 @@ A second, independent tool — **Quick splits** — solves the dinner/trip case:
 - Rule precedence: expense override → category rule → group default.
 - One running balance per group (no periods, decided 2026-11-16), suggested payments with the greedy settle, payments recorded by the debtor and confirmed by the receiver. Expense list grouped by day with month filters and totals.
 - Change history (one append-only `history` table, soft delete, optimistic locking).
-- Automatic Google Sheets export per group.
+- A Google spreadsheet per group, shared with every member, with the app's monthly totals.
 - **Quick splits** (modes 1 and 2), computed locally, shareable as text.
 
 ### Post-MVP (ordered in [10-roadmap.md](10-roadmap.md))
@@ -42,7 +42,7 @@ Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), r
 | DB | **Supabase Postgres** (Frankfurt, `eu-central-1`), our tables in a private `app` schema managed by Alembic | Source of truth; same provider as auth; the Supabase Data API is not used |
 | Background jobs | **None**: everything happens inside the request | Nothing the app does needs work outside a request. A feature that does (Sheets sync, push) first uses a FastAPI background task |
 | Auth | **Supabase Auth**: native Google ID token (Credential Manager on Android) → `supabase.auth.signInWithIdToken` → Supabase session (access + refresh handled by `supabase-js`). FastAPI verifies the Supabase JWT locally against the project JWKS (asymmetric keys) | No token issuing/rotation code of our own; Apple sign-in later is configuration. Legacy Google Sign-In on Android is deprecated, so a Credential Manager library is still needed |
-| Sheets | Google Sheets API with a service account **editing a spreadsheet owned by the group admin**, who shares it with the service account; export design pending (it was built around closed periods; a monthly export replaces it) | Service accounts have no Drive storage of their own, but they can edit a file a person owns; free, no Workspace |
+| Sheets | Google Sheets + Drive APIs, plain backend code (no LLM). The member who connects Sheets grants `drive.file` once; the backend creates the file in their Drive and shares it with the members and the service account as Editor, then writes only as the service account. Updated from a button or a settle-up checkbox | Service accounts have no Drive storage of their own, but they can edit a file a person owns; no stored user tokens; free, no Workspace |
 | Push | Expo Push Service (FCM v1 credentials via EAS) | Simple, free |
 | Hosting | **Free tiers only (€0/month)**: **Supabase Free** (Postgres + Auth, Frankfurt) + one **Render Free** web service in Frankfurt running FastAPI (Supabase cannot run a Python service) | One group of two people; no staging environment. Trade-offs (cold starts, project pausing, no managed backups) are covered in `infra/README.md` |
 | CI/CD | GitHub Actions + EAS Build/Update; Render auto-deploy from `main` when CI passes, with Alembic migrations in the build; weekly encrypted DB dump in GitHub Actions | Low ops, no cost |
@@ -65,7 +65,7 @@ Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), r
 
 ## Critical review of the original brief (summary)
 - **A job queue** (and Redis) is more than needed: no feature runs work outside a request.
-- **Service-account-owned spreadsheets** no longer work reliably (zero Drive quota). The group admin owns the spreadsheet and shares it with the service account. See [06](06-google-sheets.md).
+- **Service-account-owned spreadsheets** no longer work reliably (zero Drive quota). A member creates it through the app with a one-time `drive.file` grant, and the service account writes it. See [06](06-google-sheets.md).
 - **No payment-platform integration** (decided 2026-11-10): people pay each other outside the app (Bizum, cash, bank transfer…) and the app only records it — the debtor records a payment "sent" and the creditor confirms. See [03](03-business-rules.md#7-payments-outside-the-app).
 - **Editing old expenses after payments** changes today's balance by the difference (accepted: no locks or adjustments; `history` shows the change). See [03 §4](03-business-rules.md#4-editing-expenses).
 - **Joining mid-way** only affects expenses created afterwards, so nobody's past shares change when someone joins.
@@ -73,7 +73,7 @@ Receipt photos/attachments and OCR (dropped by the product owner, 2026-11-07), r
 
 ## Top risks
 1. NativeWind/Expo SDK version churn (v5 RC, SDK 58 just out) → Phase 0 spike, pinned versions.
-2. Google Sign-In library landscape (legacy API deprecated; the maintained Credential Manager option of `react-native-google-signin` is paid) → spike and thin abstraction. Supabase does not remove this: it consumes the ID token the native library returns.3. Google Sheets quotas (60 writes/min per user; a service account counts as one user) → batching, one `batchUpdate` per tab, queue throttling.
+2. Google Sign-In library landscape (legacy API deprecated; the maintained Credential Manager option of `react-native-google-signin` is paid) → spike and thin abstraction. Supabase does not remove this: it consumes the ID token the native library returns.3. Google Sheets quotas (60 writes/min per user; a service account counts as one user) → manual triggers only, 2–3 requests per update, backoff on 429.
 4. Edits to old expenses moving balances people already paid against → `history` with author and before/after, "edited by" on the expense, and the confirmed balance shown separately from pending payments.
 5. Scope creep across many post-MVP features → strict phase gates.
 6. Supabase specifics: its Data API must not expose our tables (private schema), migrations need a session-mode connection, and Free projects pause after a week of low activity and have no backups (regular use plus a weekly backup job; resume from the dashboard if it pauses).

@@ -9,6 +9,7 @@ const category = (overrides: Partial<Category>): Category => ({
   color: null,
   is_default: false,
   sort_key: 0,
+  cost_type: 'variable',
   archived_at: null,
   ...overrides,
 });

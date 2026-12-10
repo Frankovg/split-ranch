@@ -50,6 +50,9 @@ DEFAULT_CATEGORIES: tuple[tuple[str, str, str], ...] = (
     ("Shopping", "bag", "#FF9800"),
     ("Transport", "bus", "#009688"),
 )
+# Default categories that are fixed costs (Insurance, Rent and Services); the other
+# defaults are variable. Migration 0016 freezes a copy of this set.
+FIXED_COST_ICONS = frozenset({"shield", "home"})
 
 INVITE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"  # base32
 INVITE_CODE_RE = re.compile(r"[A-Z2-7]{8}")
@@ -134,6 +137,7 @@ def create_group(session: Session, actor: Actor, data: GroupCreate) -> GroupRead
                 color=color,
                 is_default=True,
                 sort_key=i,
+                cost_type="fixed" if icon in FIXED_COST_ICONS else "variable",
             )
         )
     session.flush()

@@ -349,6 +349,10 @@ const es = {
     deleteBody:
       'Los gastos que ya la usan la conservan, pero no podrá elegirse en gastos nuevos. Sus categorías automáticas también se eliminan.',
     deleteFailed: 'No se pudo eliminar la categoría.',
+    costType: 'Tipo de gasto',
+    costTypeHint: 'En los totales mensuales del Google Sheet, sus gastos suman como fijos o variables.',
+    variable: 'Variable',
+    fixed: 'Fijo',
     default: {
       ticket: 'Ocio',
       cart: 'Supermercado',

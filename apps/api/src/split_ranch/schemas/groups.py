@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from split_ranch.schemas.common import Id, NonBlank, ReadModel, StrictModel
+from split_ranch.schemas.common import CostType, Id, NonBlank, ReadModel, StrictModel
 from split_ranch.schemas.notifications import NotificationPrefs, NotificationPrefsUpdate
 
 Role = Literal["admin", "member"]
@@ -117,6 +117,7 @@ class CategoryCreate(StrictModel):
     icon: str | None = Field(default=None, max_length=40)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     sort_key: int | None = Field(default=None, ge=0, le=10_000)
+    cost_type: CostType = "variable"
 
 
 class CategoryUpdate(StrictModel):
@@ -124,6 +125,8 @@ class CategoryUpdate(StrictModel):
     icon: str | None = Field(default=None, max_length=40)
     color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     sort_key: int | None = Field(default=None, ge=0, le=10_000)
+    # Custom categories only: changing a default category's type is a 409.
+    cost_type: CostType | None = None
 
 
 class CategoryRead(ReadModel):
@@ -133,6 +136,7 @@ class CategoryRead(ReadModel):
     color: str | None
     is_default: bool
     sort_key: int
+    cost_type: CostType
     archived_at: datetime | None
 
 
