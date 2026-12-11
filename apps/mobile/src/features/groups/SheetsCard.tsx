@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Linking } from 'react-native';
 import { toast } from 'sonner-native';
+import { showDialog } from '@/components/AppDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -60,6 +61,7 @@ export function SheetsCard({ group }: { group: Group }) {
   };
 
   // Members see each other's Google email as editors of the file: said before Google's consent.
+  // Kept on the platform Alert: Google's consent screen opens right after it closes.
   const onConnect = () =>
     Alert.alert(t('sheets.connectTitle'), t('sheets.connectBody'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -81,17 +83,22 @@ export function SheetsCard({ group }: { group: Group }) {
     });
 
   const onDisconnect = () =>
-    Alert.alert(t('sheets.disconnectTitle'), t('sheets.disconnectBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('sheets.disconnect'),
-        style: 'destructive',
-        onPress: () =>
-          disconnect.mutate(undefined, {
-            onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
-          }),
-      },
-    ]);
+    showDialog({
+      icon: Unlink,
+      title: t('sheets.disconnectTitle'),
+      description: t('sheets.disconnectBody'),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
+        {
+          label: t('sheets.disconnect'),
+          style: 'destructive',
+          onPress: () =>
+            disconnect.mutate(undefined, {
+              onError: (error) => toast.error(errorMessage(t, error, t('common.error'))),
+            }),
+        },
+      ],
+    });
 
   const onOpen = (url: string) =>
     void Linking.openURL(url).catch((error: unknown) =>

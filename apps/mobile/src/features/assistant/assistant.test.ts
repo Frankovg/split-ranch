@@ -11,7 +11,9 @@ vi.mock('@/lib/api', () => {
   return { authFetch, OfflineError };
 });
 
-const { chartPartSchema, proposalPartSchema, replacedProposalIds } = await import('./parts');
+const { chartPartSchema, proposalPartSchema, replacedProposalIds, textFirst } = await import(
+  './parts'
+);
 const { chartPie } = await import('./chart');
 const { assistantErrorKey } = await import('./errors');
 const { createAssistantTransport } = await import('./transport');
@@ -81,6 +83,33 @@ describe('replacedProposalIds', () => {
       { id: 'a2', role: 'assistant', parts: [{ type: 'data-expense-proposal', id: fix.id, data: fix }] },
     ]);
     expect([...ids]).toEqual([first.id]);
+  });
+});
+
+describe('textFirst', () => {
+  it('puts the text before the charts and cards, keeping the order inside each group', () => {
+    const chart = {
+      type: 'data-chart' as const,
+      id: 'c',
+      data: chartPartSchema.parse(chartFixture),
+    };
+    const proposal = {
+      type: 'data-expense-proposal' as const,
+      id: 'p',
+      data: proposalPartSchema.parse(proposalFixture),
+    };
+    const ordered = textFirst([
+      { type: 'text', text: 'Miro.' },
+      chart,
+      proposal,
+      { type: 'text', text: 'Gastaste 22,75 €.' },
+    ]);
+    expect(ordered.map((p) => (p.type === 'text' ? p.text : p.type))).toEqual([
+      'Miro.',
+      'Gastaste 22,75 €.',
+      'data-chart',
+      'data-expense-proposal',
+    ]);
   });
 });
 
