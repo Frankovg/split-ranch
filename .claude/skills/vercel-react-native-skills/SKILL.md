@@ -117,4 +117,4 @@ Each rule file contains:
 
 ## Full Compiled Document
 
-For the complete guide with all rules expanded: `CLAUDE.md`
+For the complete guide, read the rule files in `rules/`.

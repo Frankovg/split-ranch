@@ -57,3 +57,5 @@ CI (`.github/workflows/ci.yml`) runs domain typecheck/lint/test, mobile typechec
 ## Conventions
 
 Conventional Commits, trunk-based short-lived branches, one Alembic migration per PR, Python fully typed, TS strict with `noUncheckedIndexedAccess`.
+
+Installed skills are generic and yield to this file: the API uses SQLAlchemy 2.0 (not SQLModel), runs under uvicorn (`pnpm api:dev`) and deploys on Render (not the `fastapi` CLI or FastAPI Cloud), and every schema change goes through Alembic (not `supabase migration` or `supabase db pull`). RLS stays enabled with no policies by design.
