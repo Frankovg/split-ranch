@@ -2,10 +2,11 @@
 import type { Category } from './types';
 
 /**
- * Active categories for the cost type screen: the defaults first, then the custom ones,
- * each sorted by display label. The legacy default "Otros" (icon `dots`) is left out.
+ * Active categories for the category settings screens (fixed costs, visibility): the
+ * defaults first, then the custom ones, each sorted by display label. The legacy default
+ * "Otros" (icon `dots`) is left out.
  */
-export function costTypeCategories(
+export function settingsCategories(
   categories: Category[],
   label: (category: Category) => string,
   locale: string,

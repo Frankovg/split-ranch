@@ -1,6 +1,7 @@
 import { zGroupCreate, zGroupDeleteIn } from '@split-ranch/api-client/zod';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Eye from 'lucide-react-native/icons/eye';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Percent from 'lucide-react-native/icons/percent';
 import Repeat from 'lucide-react-native/icons/repeat';
@@ -238,6 +239,19 @@ function Settings({ group }: { group: Group }) {
           >
             <Icon as={Repeat} size={18} />
             <Text>{t('categories.costTypesTitle')}</Text>
+            <Icon as={ChevronRight} size={18} className='ml-auto' />
+          </Button>
+          <Button
+            variant='outline'
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/category-visibility',
+                params: { groupId: group.id },
+              })
+            }
+          >
+            <Icon as={Eye} size={18} />
+            <Text>{t('categories.visibilityTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
           </Button>
         </CardContent>

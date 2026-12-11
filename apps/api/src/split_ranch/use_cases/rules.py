@@ -149,7 +149,7 @@ def update_category(
     # A concurrent create or rename can take the name after the check above.
     with _unique_as_conflict(session):
         for key, value in changes.items():
-            if key in ("name", "sort_key", "cost_type") and value is None:
+            if key in ("name", "sort_key", "cost_type", "hidden") and value is None:
                 continue
             if getattr(category, key) != value:
                 diff[key] = {"before": getattr(category, key), "after": value}

@@ -130,6 +130,8 @@ class CategoryUpdate(StrictModel):
     sort_key: int | None = Field(default=None, ge=0, le=10_000)
     # Default categories too: a group can make e.g. Groceries a fixed cost.
     cost_type: CostType | None = None
+    # Hidden categories are not offered for new expenses; defaults can be hidden too.
+    hidden: bool | None = None
 
 
 class CategoryRead(ReadModel):
@@ -140,6 +142,7 @@ class CategoryRead(ReadModel):
     is_default: bool
     sort_key: int
     cost_type: CostType
+    hidden: bool
     archived_at: datetime | None
 
 

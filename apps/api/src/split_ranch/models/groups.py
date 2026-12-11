@@ -147,6 +147,9 @@ class Category(Base):
     # Fixed or variable cost (`COST_TYPES`): the monthly totals add each expense to the
     # type of its category. A default category keeps the type it was created with.
     cost_type: Mapped[str] = mapped_column(String(8), server_default="variable", default="variable")
+    # Hidden = not offered for new expenses (defaults too). Expenses keep it, lists still
+    # show it and totals still count it; unlike archiving it can be undone.
+    hidden: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
     created_at: Mapped[datetime] = created_at_col()
     updated_at: Mapped[datetime] = updated_at_col()
 

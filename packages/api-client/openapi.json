@@ -3893,6 +3893,10 @@
             ],
             "title": "Cost Type"
           },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden"
+          },
           "archived_at": {
             "anyOf": [
               {
@@ -3915,6 +3919,7 @@
           "is_default",
           "sort_key",
           "cost_type",
+          "hidden",
           "archived_at"
         ],
         "title": "CategoryRead"
@@ -4060,6 +4065,17 @@
               }
             ],
             "title": "Cost Type"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
           }
         },
         "additionalProperties": false,

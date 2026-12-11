@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { costTypeCategories, customCategories } from './custom-categories';
+import { customCategories, settingsCategories } from './custom-categories';
 import type { Category } from './types';
 
 const category = (overrides: Partial<Category>): Category => ({
@@ -10,6 +10,7 @@ const category = (overrides: Partial<Category>): Category => ({
   is_default: false,
   sort_key: 0,
   cost_type: 'variable',
+  hidden: false,
   archived_at: null,
   ...overrides,
 });
@@ -29,10 +30,10 @@ describe('customCategories', () => {
   });
 });
 
-describe('costTypeCategories', () => {
+describe('settingsCategories', () => {
   it('lists active defaults first, then custom ones, each by label, without the legacy "Otros"', () => {
     const labels: Record<string, string> = { cart: 'Supermercado', shield: 'Seguros' };
-    const result = costTypeCategories(
+    const result = settingsCategories(
       [
         category({ id: 'gym', name: 'gimnasio' }),
         category({ id: 'insurance', name: 'Insurance', icon: 'shield', is_default: true, cost_type: 'fixed' }),

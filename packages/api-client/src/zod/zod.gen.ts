@@ -72,6 +72,7 @@ export const zCategoryRead = z.object({
     is_default: z.boolean(),
     sort_key: z.int(),
     cost_type: z.enum(['fixed', 'variable']),
+    hidden: z.boolean(),
     archived_at: z.iso.datetime().nullable()
 });
 
@@ -91,7 +92,8 @@ export const zCategoryUpdate = z.object({
     icon: z.string().max(40).nullish(),
     color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullish(),
     sort_key: z.int().gte(0).lte(10000).nullish(),
-    cost_type: z.enum(['fixed', 'variable']).nullish()
+    cost_type: z.enum(['fixed', 'variable']).nullish(),
+    hidden: z.boolean().nullish()
 });
 
 /**

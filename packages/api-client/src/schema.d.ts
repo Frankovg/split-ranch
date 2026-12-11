@@ -808,6 +808,8 @@ export interface components {
              * @enum {string}
              */
             cost_type: "fixed" | "variable";
+            /** Hidden */
+            hidden: boolean;
             /** Archived At */
             archived_at: string | null;
         };
@@ -840,6 +842,8 @@ export interface components {
             sort_key?: number | null;
             /** Cost Type */
             cost_type?: ("fixed" | "variable") | null;
+            /** Hidden */
+            hidden?: boolean | null;
         };
         /** ConfigRead */
         ConfigRead: {

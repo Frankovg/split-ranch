@@ -372,7 +372,7 @@ const en: typeof es = {
     exists: 'A category with this name already exists.',
     saveFailed: 'Could not create the category.',
     title: 'Categories',
-    settingsHint: 'The categories the group has created, keywords that pick one from the expense description, and which ones are fixed costs.',
+    settingsHint: 'The categories the group has created, keywords that pick one from the expense description, which ones are fixed costs, and which ones are offered when adding an expense.',
     listTitle: 'Custom categories',
     empty: 'You have not created any category yet.',
     editTitle: 'Edit category',
@@ -390,8 +390,11 @@ const en: typeof es = {
     costTypesTitle: 'Fixed costs',
     costTypesIntro:
       'Turn on the categories whose expenses are fixed costs; the rest are variable. In the Google Sheet monthly totals, their expenses add up as fixed or variable.',
-    customTag: 'Custom',
     fixedLabel: '{{name}} is a fixed cost',
+    visibilityTitle: 'Visible categories',
+    visibilityIntro:
+      'Turn off the categories you do not use: they stop showing up when you add an expense. Expenses that already have them keep them, and they still show in the list.',
+    visibleLabel: 'Show {{name}} when adding an expense',
     default: {
       ticket: 'Entertainment',
       cart: 'Groceries',

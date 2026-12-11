@@ -47,7 +47,7 @@ import {
   useSplitRules,
   useUpdateExpense,
 } from './api';
-import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
+import { categoryIcon, categoryLabel, expenseFormCategories, sortByLabel } from './categories';
 import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LockedNotice, memberName, userName } from './components';
 import { todayIso } from './dates';
@@ -297,13 +297,13 @@ function ExpenseForm({
     if (createdCategoryId) setValue('categoryId', createdCategoryId);
   }, [createdCategoryId, setValue]);
 
-  const activeCategories = selectableCategories(categoryList, categoryId);
+  const activeCategories = expenseFormCategories(categoryList, categoryId);
   const selectedCategory = activeCategories.find((c) => c.id === categoryId);
   const categoryOption = {
     value: categoryId || OTHER_CATEGORY,
     label: selectedCategory ? categoryLabel(selectedCategory, t) : t('categories.other'),
   };
-  // Every category plus "Other", always in alphabetical order.
+  // Every category the group has not hidden plus "Other", always in alphabetical order.
   const categoryOptions = sortByLabel(
     [
       ...activeCategories.map((c) => ({
@@ -321,7 +321,7 @@ function ExpenseForm({
   const onDescriptionChange = (text: string, onChange: (text: string) => void) => {
     onChange(text);
     if (categoryPicked) return;
-    const activeIds = new Set(selectableCategories(categoryList).map((c) => c.id));
+    const activeIds = new Set(expenseFormCategories(categoryList).map((c) => c.id));
     setValue('categoryId', matchCategoryPreset(text, presets.data, activeIds) ?? '');
   };
 

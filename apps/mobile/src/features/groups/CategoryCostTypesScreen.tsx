@@ -12,7 +12,7 @@ import { errorMessage } from '@/lib/api';
 import { useCategories, useUpdateCategory } from './api';
 import { categoryIcon, categoryLabel } from './categories';
 import { ErrorScreen, LoadingScreen } from './components';
-import { costTypeCategories } from './custom-categories';
+import { settingsCategories } from './custom-categories';
 import { useGroupId } from './route';
 import type { Category } from './types';
 
@@ -32,7 +32,7 @@ export function CategoryCostTypesScreen() {
 function CostTypes({ groupId, categories }: { groupId: string; categories: Category[] }) {
   const { t } = useTranslation();
   const update = useUpdateCategory(groupId);
-  const rows = costTypeCategories(categories, (c) => categoryLabel(c, t), currentMoneyLocale());
+  const rows = settingsCategories(categories, (c) => categoryLabel(c, t), currentMoneyLocale());
 
   // While a request runs, the category it changes shows the type being saved.
   const isFixed = (category: Category): boolean => {
@@ -63,9 +63,6 @@ function CostTypes({ groupId, categories }: { groupId: string; categories: Categ
                   <Label disabled={update.isPending} onPress={() => !update.isPending && set(category, !fixed)}>
                     {label}
                   </Label>
-                  {category.is_default ? null : (
-                    <Text className='text-xs text-muted-foreground'>{t('categories.customTag')}</Text>
-                  )}
                 </View>
                 <Text className='text-sm text-muted-foreground'>{t(fixed ? 'categories.fixed' : 'categories.variable')}</Text>
                 <Switch

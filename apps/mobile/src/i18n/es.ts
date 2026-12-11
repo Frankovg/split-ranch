@@ -372,7 +372,7 @@ const es = {
     exists: 'Ya existe una categoría con ese nombre.',
     saveFailed: 'No se pudo crear la categoría.',
     title: 'Categorías',
-    settingsHint: 'Las categorías que ha creado el grupo, las palabras clave que eligen una según la descripción del gasto y cuáles son gastos fijos.',
+    settingsHint: 'Las categorías que ha creado el grupo, las palabras clave que eligen una según la descripción del gasto, cuáles son gastos fijos y cuáles se ofrecen al añadir un gasto.',
     listTitle: 'Categorías personalizadas',
     empty: 'Aún no habéis creado ninguna categoría.',
     editTitle: 'Editar categoría',
@@ -391,8 +391,11 @@ const es = {
     costTypesTitle: 'Gastos fijos',
     costTypesIntro:
       'Activa las categorías cuyos gastos son fijos; el resto son variables. En los totales mensuales de la hoja de Google, sus gastos suman como fijos o variables.',
-    customTag: 'Personalizada',
     fixedLabel: '{{name}} es un gasto fijo',
+    visibilityTitle: 'Categorías visibles',
+    visibilityIntro:
+      'Apaga las categorías que no uséis: dejan de aparecer al añadir un gasto. Los gastos que ya las tienen las conservan y se siguen viendo en la lista.',
+    visibleLabel: 'Mostrar {{name}} al añadir un gasto',
     default: {
       ticket: 'Ocio',
       cart: 'Supermercado',

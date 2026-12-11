@@ -165,6 +165,24 @@ def test_text_answer_streams_in_protocol(
     }
 
 
+def test_context_marks_hidden_categories(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    transport = house.categories["Transport"]
+    ok(
+        client.patch(
+            house.url(f"/categories/{transport}"), json={"hidden": True}, headers=house.h("Juli")
+        )
+    )
+    model = use_model(FakeModel(answer("Vale.")))
+    chunks(ask(client, house, "hola"))
+    context = json.loads(model.calls[0]["system"][1]["text"].split("\n", 1)[1])
+    # Still listed, so its expenses can be searched; marked, so it is not proposed.
+    hidden = [c["name"] for c in context["categories"] if c.get("hidden")]
+    assert hidden == ["Transport"]
+    assert "Groceries" in {c["name"] for c in context["categories"]}
+
+
 def test_summary_tool_sends_exact_totals_and_a_chart(
     client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
 ) -> None:
