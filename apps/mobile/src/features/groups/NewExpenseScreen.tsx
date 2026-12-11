@@ -5,11 +5,14 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import type { TFunction } from 'i18next';
 import Plus from 'lucide-react-native/icons/plus';
+import RefreshCw from 'lucide-react-native/icons/refresh-cw';
+import Trash from 'lucide-react-native/icons/trash';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { toast } from 'sonner-native';
 import { z } from 'zod';
+import { showDialog } from '@/components/AppDialog';
 import { DateInput } from '@/components/DateInput';
 import { FormField } from '@/components/FormField';
 import { MoneyInput } from '@/components/MoneyInput';
@@ -44,7 +47,7 @@ import {
   useSplitRules,
   useUpdateExpense,
 } from './api';
-import { categoryIcon, categoryLabel, selectableCategories, sortByLabel } from './categories';
+import { categoryIcon, categoryLabel, expenseFormCategories, sortByLabel } from './categories';
 import { matchCategoryPreset } from './category-presets';
 import { activeMembers, ErrorScreen, LockedNotice, memberName, userName } from './components';
 import { todayIso } from './dates';
@@ -294,13 +297,13 @@ function ExpenseForm({
     if (createdCategoryId) setValue('categoryId', createdCategoryId);
   }, [createdCategoryId, setValue]);
 
-  const activeCategories = selectableCategories(categoryList, categoryId);
+  const activeCategories = expenseFormCategories(categoryList, categoryId);
   const selectedCategory = activeCategories.find((c) => c.id === categoryId);
   const categoryOption = {
     value: categoryId || OTHER_CATEGORY,
     label: selectedCategory ? categoryLabel(selectedCategory, t) : t('categories.other'),
   };
-  // Every category plus "Other", always in alphabetical order.
+  // Every category the group has not hidden plus "Other", always in alphabetical order.
   const categoryOptions = sortByLabel(
     [
       ...activeCategories.map((c) => ({
@@ -318,7 +321,7 @@ function ExpenseForm({
   const onDescriptionChange = (text: string, onChange: (text: string) => void) => {
     onChange(text);
     if (categoryPicked) return;
-    const activeIds = new Set(selectableCategories(categoryList).map((c) => c.id));
+    const activeIds = new Set(expenseFormCategories(categoryList).map((c) => c.id));
     setValue('categoryId', matchCategoryPreset(text, presets.data, activeIds) ?? '');
   };
 
@@ -351,17 +354,22 @@ function ExpenseForm({
       toast.error(t('common.memberGone'));
       void qc.invalidateQueries({ queryKey: queryKeys.group(group.id), exact: true });
     } else if (code === 'version_conflict') {
-      Alert.alert(t('expenses.conflictTitle'), t('expenses.conflictBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('expenses.conflictReload'),
-          onPress: () =>
-            void onReload().catch((reloadError: unknown) => {
-              console.warn('Failed to reload the expense after a version conflict', reloadError);
-              toast.error(t('expenses.saveFailed'));
-            }),
-        },
-      ]);
+      showDialog({
+        icon: RefreshCw,
+        title: t('expenses.conflictTitle'),
+        description: t('expenses.conflictBody'),
+        buttons: [
+          { label: t('common.cancel'), style: 'cancel' },
+          {
+            label: t('expenses.conflictReload'),
+            onPress: () =>
+              void onReload().catch((reloadError: unknown) => {
+                console.warn('Failed to reload the expense after a version conflict', reloadError);
+                toast.error(t('expenses.saveFailed'));
+              }),
+          },
+        ],
+      });
     } else toast.error(errorMessage(t, error, t('expenses.saveFailed')));
   };
 
@@ -451,13 +459,14 @@ function ExpenseForm({
 
   const onDelete = () => {
     if (!expense) return;
-    Alert.alert(
-      t('expenses.deleteTitle'),
-      t('expenses.deleteBody', { description: expense.description }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
+    showDialog({
+      icon: Trash,
+      title: t('expenses.deleteTitle'),
+      description: t('expenses.deleteBody', { description: expense.description }),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
         {
-          text: t('common.delete'),
+          label: t('common.delete'),
           style: 'destructive',
           onPress: () =>
             remove.mutate(expense, {
@@ -466,7 +475,7 @@ function ExpenseForm({
             }),
         },
       ],
-    );
+    });
   };
 
   return (

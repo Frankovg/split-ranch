@@ -36,17 +36,10 @@ export function ItemisedSection({ event }: { event: QuickEvent }) {
               <View className='flex-1'>
                 <Text className='font-medium'>{e.description || t('quick.expenses')}</Text>
                 <Text className='text-sm text-muted-foreground'>
-                  {e.payerAmounts
-                    ? t('quick.expenseSummaryMultiple', {
-                        payers: Object.keys(e.payerAmounts)
-                          .map((id) => names.get(id) ?? '?')
-                          .join(', '),
-                        count: e.participantIds.length,
-                      })
-                    : t('quick.expenseSummary', {
-                        payer: names.get(e.payerId) ?? '?',
-                        count: e.participantIds.length,
-                      })}
+                  {t('quick.expenseSummary', {
+                    payer: names.get(e.payerId) ?? '?',
+                    count: e.participantIds.length,
+                  })}
                 </Text>
               </View>
               <MoneyText cents={e.amountCents} />

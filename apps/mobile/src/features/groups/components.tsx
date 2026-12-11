@@ -1,7 +1,9 @@
 import type { TFunction } from 'i18next';
 import { router } from 'expo-router';
+import Anchor from 'lucide-react-native/icons/anchor';
 import Lock from 'lucide-react-native/icons/lock';
 import AlertTriangle from 'lucide-react-native/icons/triangle-exclamation-point';
+import { useColorScheme } from 'nativewind';
 import { Pressable, View } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { MoneyText } from '@/components/MoneyText';
@@ -10,6 +12,7 @@ import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { currentMoneyLocale } from '@/i18n';
+import { tokenColor } from '@/theme/tokens';
 import { categoryIcon, categoryLabel } from './categories';
 import { timeLabel } from './dates';
 import type { Category, Expense, Group, Member } from './types';
@@ -43,7 +46,10 @@ export function userName(group: Group, userId: string | null, t: TFunction): str
  */
 export function LockedNotice({ t }: { t: TFunction }) {
   return (
-    <View className='flex-row items-start gap-3 rounded-xl border border-negative bg-negative/15 px-4 py-3' role='alert'>
+    <View
+      className='flex-row items-start gap-3 rounded-xl border border-negative bg-negative/15 px-4 py-3'
+      role='alert'
+    >
       <Icon as={Lock} size={22} className='mt-0.5 text-negative' />
       <View className='flex-1 gap-0.5'>
         <Text className='font-semibold'>{t('group.lockedTitle')}</Text>
@@ -90,7 +96,7 @@ export function ExpenseRowSkeleton() {
   );
 }
 
-/** One expense: category icon, description, who paid, who added it and when; tap to edit. */
+/** One expense: category icon (anchored when its category is a fixed cost), description, who paid, who added it and when; tap to edit. */
 export function ExpenseRow({
   expense,
   group,
@@ -104,6 +110,11 @@ export function ExpenseRow({
   t: TFunction;
 }) {
   const payer = memberName(group, expense.payer_member_id, t);
+  const name = category ? categoryLabel(category, t) : t('categories.other');
+  const fixed = category?.cost_type === 'fixed';
+  const label = fixed ? t('categories.fixedLabel', { name }) : name;
+  // NativeWind's hook directly: ThemeSync would pull MMKV into every screen test that imports this file.
+  const scheme = useColorScheme().colorScheme === 'dark' ? 'dark' : 'light';
   const meta = [
     t('expenses.addedBy', { name: userName(group, expense.created_by_user_id, t) }),
     timeLabel(expense.created_at, currentMoneyLocale(), group.timezone),
@@ -112,20 +123,33 @@ export function ExpenseRow({
     <Pressable
       accessibilityRole='button'
       onPress={() =>
-        router.navigate({ pathname: '/group/[groupId]/expense/[id]', params: { groupId: group.id, id: expense.id } })
+        router.navigate({
+          pathname: '/group/[groupId]/expense/[id]',
+          params: { groupId: group.id, id: expense.id },
+        })
       }
-      className='flex-row items-center gap-3 py-3 active:opacity-70'>
+      className='flex-row items-center gap-3 py-3 active:opacity-70'
+    >
       <View
         accessible
-        accessibilityLabel={category ? categoryLabel(category, t) : t('categories.other')}
-        className='size-10 items-center justify-center rounded-full bg-primary/15'>
+        accessibilityLabel={label}
+        className='size-10 items-center justify-center rounded-full bg-primary/15'
+      >
         <Icon as={categoryIcon(category)} size={20} className='text-primary' />
+        {fixed ? (
+          <View className='absolute -bottom-1 -right-1'>
+            {/* Brand pink-violet (#e453bc, chart-6), passed straight to the icon like the assistant's sparkle. */}
+            <Icon as={Anchor} size={12} strokeWidth={2.5} color={tokenColor(scheme, 'chart-6')} />
+          </View>
+        ) : null}
       </View>
       <View className='flex-1 gap-0.5'>
         <Text className='font-medium' numberOfLines={2}>
           {expense.description}
         </Text>
-        <Text className='text-sm text-muted-foreground'>{t('expenses.paidBy', { name: payer })}</Text>
+        <Text className='text-sm text-muted-foreground'>
+          {t('expenses.paidBy', { name: payer })}
+        </Text>
         <Text className='text-xs text-muted-foreground'>{meta}</Text>
       </View>
       <MoneyText cents={expense.amount_cents} />

@@ -98,7 +98,7 @@ Both keys live in the Render env group `split-ranch-prod`; never in `EXPO_PUBLIC
 - Inside one user message, each round appends the model's full `response.content` (thinking blocks included, unchanged) before the tool results; across messages only the text travels (from the app).
 - Every `tool_use` input is validated with the Pydantic schema of the tool (`extra="forbid"`); a validation error goes back as `tool_result` with `is_error: true`. Identity is never an input: the runtime passes `actor` (user + group) to the use case.
 - `stop_reason`: `tool_use` → run tools (all results in one user message), `end_turn` → finish, `max_tokens` / round cap → `assistant_incomplete`, `refusal` → `assistant_refused` (Claude Haiku 5.5 has no server-side fallback).
-- Log the model, tokens, tool names, latency and outcome (`ok`, `refused`, `upstream_error`, `incomplete`, or `aborted` when the client goes away; the turn and its Anthropic stream are closed at once); never the message text (structlog, as today).
+- Log the model, tokens, tool names, latency and outcome (`ok`, `refused`, `upstream_error`, `max_tokens`, `context_exceeded`, `round_cap`, or `aborted` when the client goes away; the turn and its Anthropic stream are closed at once); never the message text (structlog, as today).
 
 ## Tools
 

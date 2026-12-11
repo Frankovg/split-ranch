@@ -16,7 +16,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Pressable,
@@ -27,6 +26,7 @@ import {
 import Animated, { ReduceMotion, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
+import { showDialog } from '@/components/AppDialog';
 import { OfflineNotice } from '@/components/OfflineNotice';
 import { ScreenBackground } from '@/components/ScreenBackground';
 import { Button } from '@/components/ui/button';
@@ -36,11 +36,13 @@ import { useAppConfig } from '@/features/groups/api';
 import { useGroupId } from '@/features/groups/route';
 import i18n from '@/i18n';
 import { cn } from '@/lib/utils';
+import { useAppColorScheme } from '@/theme/ThemeSync';
+import { tokenColor } from '@/theme/tokens';
 import { ChartPartView } from './ChartPart';
 import { assistantErrorKey } from './errors';
 import { ExpenseProposalCard, type ProposalState } from './ExpenseProposalCard';
 import { MicButton } from './MicButton';
-import { type AssistantMessage, dataPartSchemas, replacedProposalIds } from './parts';
+import { type AssistantMessage, dataPartSchemas, replacedProposalIds, textFirst } from './parts';
 import { type AssistantLocale, type AssistantSource, createAssistantTransport } from './transport';
 import { useVoiceInput } from './useVoiceInput';
 import { formatElapsed, type VoiceErrorKey } from './voice';
@@ -160,10 +162,15 @@ export function AssistantScreen() {
   };
 
   const confirmReset = () =>
-    Alert.alert(t('assistant.newChatTitle'), t('assistant.newChatBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('assistant.newChatConfirm'), style: 'destructive', onPress: () => void reset() },
-    ]);
+    showDialog({
+      icon: MessageSquarePlus,
+      title: t('assistant.newChatTitle'),
+      description: t('assistant.newChatBody'),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
+        { label: t('assistant.newChatConfirm'), style: 'destructive', onPress: () => void reset() },
+      ],
+    });
 
   const canReset = messages.length > 0 && voice.status !== 'recording';
 
@@ -368,10 +375,13 @@ function RoundButton({
 /** First screen: the assistant's mark and a short invitation. */
 function Intro() {
   const { t } = useTranslation();
+  const scheme = useAppColorScheme();
   return (
     <View className='flex-1 items-center justify-center gap-5 px-6 py-8'>
-      <View className='h-24 w-24 items-center justify-center rounded-full bg-primary/10'>
-        <Icon as={Sparkles} size={48} className='text-primary' />
+      {/* Same look as the assistant's button on the group home (`SmallFab`), without the shine. */}
+      <View className='h-24 w-24 items-center justify-center rounded-full border border-border bg-card shadow-md shadow-black/30'>
+        {/* Brand pink-violet (#e453bc, chart-6), passed straight to the icon like `SmallFab`. */}
+        <Icon as={Sparkles} size={48} color={tokenColor(scheme, 'chart-6')} />
       </View>
       <View className='items-center gap-1.5'>
         <Text className='text-center text-xl font-semibold'>{t('assistant.introTitle')}</Text>
@@ -413,7 +423,7 @@ const MessageView = memo(function MessageView({
   if (message.role !== 'assistant') return null;
   return (
     <View className='gap-3 self-stretch'>
-      {message.parts.map((part, i) => {
+      {textFirst(message.parts).map((part, i) => {
         if (part.type === 'text') {
           return part.text ? (
             <Text key={i} className='max-w-[95%] leading-6' selectable>

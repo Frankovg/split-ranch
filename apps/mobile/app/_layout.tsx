@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Toaster } from 'sonner-native';
+import { DialogHost } from '@/components/AppDialog';
 import { useApiWarmUpOnForeground, warmUpApi } from '@/lib/api/warm-up';
 import { AuthListener } from '@/features/auth/AuthListener';
 import { BootGate } from '@/features/boot/BootGate';
@@ -116,6 +117,7 @@ function RootLayout() {
                 warning: { borderColor: tokenColor(scheme, 'warning') },
               }}
             />
+            <DialogHost />
             <PortalHost />
           </ThemeProvider>
         </PersistQueryClientProvider>

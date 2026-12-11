@@ -17,7 +17,7 @@ class Transcriber(Protocol):
     def model(self) -> str: ...
 
     async def transcribe(
-        self, audio: bytes, *, filename: str, content_type: str, language: str, prompt: str
+        self, audio: bytes, *, filename: str, content_type: str, prompt: str
     ) -> str:
         """The text said in `audio`; raises `UpstreamError` when the service fails."""
         ...
@@ -39,13 +39,14 @@ class GroqTranscriber:
         return self._model
 
     async def transcribe(
-        self, audio: bytes, *, filename: str, content_type: str, language: str, prompt: str
+        self, audio: bytes, *, filename: str, content_type: str, prompt: str
     ) -> str:
         try:
+            # No `language`: Whisper detects what was spoken, so the assistant answers in the
+            # user's language rather than the app's.
             result = await self._client.audio.transcriptions.create(
                 model=self._model,
                 file=(filename, audio, content_type),
-                language=language,
                 prompt=prompt,
                 response_format="json",
                 temperature=0,

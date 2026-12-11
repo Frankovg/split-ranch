@@ -108,6 +108,7 @@ async def run_turn(
                 yield protocol.error(REFUSED)
                 return
             if end.stop_reason in ("max_tokens", "model_context_window_exceeded"):
+                outcome = "max_tokens" if end.stop_reason == "max_tokens" else "context_exceeded"
                 yield protocol.error(INCOMPLETE)
                 return
             tool_uses = [b for b in end.content if _get(b, "type") == "tool_use"]
@@ -141,6 +142,7 @@ async def run_turn(
                 )
             # Every result of the round in one user message.
             history.append({"role": "user", "content": results})
+        outcome = "round_cap"
         yield protocol.error(INCOMPLETE)
     except (GeneratorExit, asyncio.CancelledError):
         # The client went away mid-answer.

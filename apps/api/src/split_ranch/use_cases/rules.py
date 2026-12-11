@@ -141,11 +141,6 @@ def update_category(
 ) -> CategoryRead:
     category = _category(session, actor, category_id)
     changes = data.model_dump(exclude_unset=True)
-    cost_type = changes.get("cost_type")
-    if category.is_default and cost_type is not None and cost_type != category.cost_type:
-        raise Conflict(
-            "A default category's cost type cannot change", code="default_category_cost_type"
-        )
     if changes.get("name") and hrepo.category_name_taken(
         session, actor.group_id, changes["name"], category.id
     ):
@@ -154,7 +149,7 @@ def update_category(
     # A concurrent create or rename can take the name after the check above.
     with _unique_as_conflict(session):
         for key, value in changes.items():
-            if key in ("name", "sort_key", "cost_type") and value is None:
+            if key in ("name", "sort_key", "cost_type", "hidden") and value is None:
                 continue
             if getattr(category, key) != value:
                 diff[key] = {"before": getattr(category, key), "after": value}

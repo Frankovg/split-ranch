@@ -64,6 +64,14 @@ export default function AppLayout() {
         options={{ headerShown: true, title: t('presets.title') }}
       />
       <Stack.Screen
+        name='group/[groupId]/category-cost-types'
+        options={{ headerShown: true, title: t('categories.costTypesTitle') }}
+      />
+      <Stack.Screen
+        name='group/[groupId]/category-visibility'
+        options={{ headerShown: true, title: t('categories.visibilityTitle') }}
+      />
+      <Stack.Screen
         name='group/[groupId]/expense/new'
         options={{ headerShown: true, title: t('expenses.add'), presentation: 'modal' }}
       />

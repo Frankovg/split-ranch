@@ -106,7 +106,7 @@ Decided 2026-11-16; design and review in [egm/design_draft.md](egm/design_draft.
 |---|---|
 | T-6.1 Service account, Sheets + Drive APIs enabled, OAuth consent screen published with `drive.file` (runbook in `infra/README.md`) | Service account can write a cell in a file shared with it |
 | T-6.2 Connect: mobile `requestScopes([drive.file, userinfo.email])`; `POST /v1/groups/{id}/sheets` verifies the token, creates the file, shares it with the service account and members, drops the token | File appears in the caller's Drive, members get edit access, no token stored or logged |
-| T-6.0 Fixed/variable: `categories.cost_type` (defaults fixed for Insurance and Rent and Services), select in the custom category form (variable by default) | Changes no balance; a default category's type cannot change |
+| T-6.0 Fixed/variable: `categories.cost_type` (defaults fixed for Insurance and Rent and Services), select in the custom category form (variable by default) | Changes no balance; any category's type can change, defaults included (2026-12-11) |
 | T-6.3 Pure renderer `render_workbook`: one tab named after the group, month rows across years, category/total/savings/comments columns | Unit tests: month bucketing, personal exclusion, cents → euros, fixed + variable = total |
 | T-6.4 Writer: rows and columns found by developer metadata, new category/member columns inserted, only app-owned columns written, warning-only protection, backoff | Fake-file tests: new column before `Otros`, manual columns untouched, deleted row re-created, 429 retried |
 | T-6.5 Triggers: update button (in request), settle-up checkbox (`sync_sheets`, checked by default, background task), share on member join, unshare on leave | Payment saves even when Google fails |

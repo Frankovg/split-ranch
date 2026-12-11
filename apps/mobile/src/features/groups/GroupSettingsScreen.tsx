@@ -1,17 +1,20 @@
 import { zGroupCreate, zGroupDeleteIn } from '@split-ranch/api-client/zod';
 import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Eye from 'lucide-react-native/icons/eye';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Percent from 'lucide-react-native/icons/percent';
+import Repeat from 'lucide-react-native/icons/repeat';
 import Share2 from 'lucide-react-native/icons/share-2';
 import Tags from 'lucide-react-native/icons/tags';
 import UserMinus from 'lucide-react-native/icons/user-minus';
 import Wand2 from 'lucide-react-native/icons/wand-sparkles';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Alert, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 import { toast } from 'sonner-native';
 import { z } from 'zod';
+import { showDialog } from '@/components/AppDialog';
 import { FormField } from '@/components/FormField';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
@@ -81,33 +84,39 @@ function Settings({ group }: { group: Group }) {
     });
 
   const onLeave = () =>
-    Alert.alert(t('group.leaveTitle', { name: group.name }), t('group.leaveBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('group.leave'),
-        style: 'destructive',
-        // The group screens behind this one are gone for this user: back to the group list.
-        onPress: () =>
-          leave.mutate(undefined, {
-            onSuccess: () => router.dismissTo('/'),
-            onError: balanceError,
-          }),
-      },
-    ]);
+    showDialog({
+      icon: LogOut,
+      title: t('group.leaveTitle', { name: group.name }),
+      description: t('group.leaveBody'),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
+        {
+          label: t('group.leave'),
+          style: 'destructive',
+          // The group screens behind this one are gone for this user: back to the group list.
+          onPress: () =>
+            leave.mutate(undefined, {
+              onSuccess: () => router.dismissTo('/'),
+              onError: balanceError,
+            }),
+        },
+      ],
+    });
 
   const onRemove = (memberId: string) =>
-    Alert.alert(
-      t('group.removeTitle', { name: memberName(group, memberId, t) }),
-      t('group.removeBody'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
+    showDialog({
+      icon: UserMinus,
+      title: t('group.removeTitle', { name: memberName(group, memberId, t) }),
+      description: t('group.removeBody'),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
         {
-          text: t('group.remove'),
+          label: t('group.remove'),
           style: 'destructive',
           onPress: () => removeMember.mutate(memberId, { onError: balanceError }),
         },
       ],
-    );
+    });
 
   return (
     <Screen>
@@ -192,7 +201,7 @@ function Settings({ group }: { group: Group }) {
           <CardTitle>{t('categories.title')}</CardTitle>
           <CardDescription>{t('categories.settingsHint')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='gap-3'>
           <Button
             variant='outline'
             onPress={() =>
@@ -206,15 +215,6 @@ function Settings({ group }: { group: Group }) {
             <Text>{t('categories.listTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
           </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('group.presets')}</CardTitle>
-          <CardDescription>{t('group.presetsHint')}</CardDescription>
-        </CardHeader>
-        <CardContent>
           <Button
             variant='outline'
             onPress={() =>
@@ -226,6 +226,32 @@ function Settings({ group }: { group: Group }) {
           >
             <Icon as={Wand2} size={18} />
             <Text>{t('group.presets')}</Text>
+            <Icon as={ChevronRight} size={18} className='ml-auto' />
+          </Button>
+          <Button
+            variant='outline'
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/category-cost-types',
+                params: { groupId: group.id },
+              })
+            }
+          >
+            <Icon as={Repeat} size={18} />
+            <Text>{t('categories.costTypesTitle')}</Text>
+            <Icon as={ChevronRight} size={18} className='ml-auto' />
+          </Button>
+          <Button
+            variant='outline'
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/category-visibility',
+                params: { groupId: group.id },
+              })
+            }
+          >
+            <Icon as={Eye} size={18} />
+            <Text>{t('categories.visibilityTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
           </Button>
         </CardContent>

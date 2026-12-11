@@ -173,8 +173,11 @@ export function GroupHomeScreen() {
             assistantEnabled ? (
               <SmallFab
                 icon={Sparkles}
+                // Brand pink-violet (#e453bc, chart-6).
+                iconColor='chart-6'
                 label={t('assistant.open')}
                 hint={t('assistant.openHint')}
+                shine
                 onPress={() =>
                   router.navigate({
                     pathname: '/group/[groupId]/assistant',

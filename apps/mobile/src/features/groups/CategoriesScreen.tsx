@@ -3,8 +3,9 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { toast } from 'sonner-native';
+import { showDialog } from '@/components/AppDialog';
 import { Screen } from '@/components/Screen';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,14 +36,19 @@ function Categories({ groupId, categories }: { groupId: string; categories: Cate
   const custom = customCategories(categories, currentMoneyLocale());
 
   const onDelete = (category: Category) =>
-    Alert.alert(t('categories.deleteTitle', { name: category.name }), t('categories.deleteBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: () => archive.mutate(category.id, { onError: (error) => toast.error(errorMessage(t, error, t('categories.deleteFailed'))) }),
-      },
-    ]);
+    showDialog({
+      icon: Trash2,
+      title: t('categories.deleteTitle', { name: category.name }),
+      description: t('categories.deleteBody'),
+      buttons: [
+        { label: t('common.cancel'), style: 'cancel' },
+        {
+          label: t('common.delete'),
+          style: 'destructive',
+          onPress: () => archive.mutate(category.id, { onError: (error) => toast.error(errorMessage(t, error, t('categories.deleteFailed'))) }),
+        },
+      ],
+    });
 
   return (
     <Screen>

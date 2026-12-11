@@ -187,7 +187,6 @@ async def transcribe(
             audio,
             filename=f"voice{extension}",
             content_type=AUDIO_TYPES[extension],
-            language=locale,
             prompt=stt_prompt(ctx),
         )
     except UpstreamError as exc:

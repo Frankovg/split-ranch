@@ -100,6 +100,14 @@ export function selectableCategories(categories: Category[] | undefined, keepId?
   return (categories ?? []).filter((c) => !isLegacyOther(c) && (!c.archived_at || c.id === keepId));
 }
 
+/**
+ * Categories the expense form offers: the selectable ones the group has not hidden. `keepId`
+ * (the expense's current category) stays even when hidden or archived.
+ */
+export function expenseFormCategories(categories: Category[] | undefined, keepId?: string): Category[] {
+  return selectableCategories(categories, keepId).filter((c) => !c.hidden || c.id === keepId);
+}
+
 /** The icon of a category; "Other" (no category) and unknown keys use a tag. */
 export function categoryIcon(category: Pick<Category, 'icon'> | null | undefined): LucideIcon {
   return (category?.icon && CATEGORY_ICONS[category.icon]) || Tag;

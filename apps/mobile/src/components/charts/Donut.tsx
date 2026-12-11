@@ -85,23 +85,28 @@ export function Donut({
   );
 }
 
-/** Slice names with their colour and share; scrolls once it has more than five rows. */
+/**
+ * Slice names with their colour and share; scrolls once it has more than five rows, unless
+ * `expanded` (a still image, where every row must be visible).
+ */
 export function Legend({
   pie,
   scheme,
   selectedKey,
   onToggle,
+  expanded = false,
 }: {
   pie: PieModel;
   scheme: ColorScheme;
   selectedKey: string | undefined;
   onToggle: (key: string) => void;
+  expanded?: boolean;
 }) {
-  const scrolls = pie.slices.length > LEGEND_VISIBLE_ROWS;
+  const scrolls = !expanded && pie.slices.length > LEGEND_VISIBLE_ROWS;
   return (
     <ScrollView
       className='flex-1'
-      style={{ maxHeight: LEGEND_VISIBLE_ROWS * LEGEND_ROW_HEIGHT }}
+      style={expanded ? undefined : { maxHeight: LEGEND_VISIBLE_ROWS * LEGEND_ROW_HEIGHT }}
       scrollEnabled={scrolls}
       nestedScrollEnabled
       showsVerticalScrollIndicator={false}

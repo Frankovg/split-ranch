@@ -1,4 +1,4 @@
-// Source: react-native-reusables dialog (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: close button has an i18n accessibilityLabel and hitSlop 16 (>= 48dp target).
+// Source: react-native-reusables dialog (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: close button has an i18n accessibilityLabel and hitSlop 16 (>= 48dp target); DialogContent is sized from the window (width, max height) instead of w-full / max-w classes.
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,14 @@ import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-vie
 import { cn } from '@/lib/utils';
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import X from 'lucide-react-native/icons/x';
-import { Platform, View, type GestureResponderEvent, type ViewProps } from 'react-native';
+import {
+  Platform,
+  useWindowDimensions,
+  View,
+  type GestureResponderEvent,
+  type ViewProps,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
@@ -64,26 +71,40 @@ function DialogOverlay({
     </FullWindowOverlay>
   );
 }
+/** Widest a dialog gets (tablets); matches `sm:max-w-lg`. */
+const DIALOG_MAX_WIDTH = 512;
+
 function DialogContent({
   className,
   portalHost,
   children,
+  style,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   portalHost?: string;
 }) {
   const { t } = useTranslation();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // The overlay's animated wrapper shrinks to its content, so `w-full` / % sizes have no
+  // reference: size the dialog from the window (16dp side margins like screens, capped on
+  // tablets) and cap its height to the visible area so long content scrolls inside.
+  const size = {
+    width: Math.min(width - 32, DIALOG_MAX_WIDTH),
+    maxHeight: height - insets.top - insets.bottom - 32,
+  };
   return (
     <DialogPortal hostName={portalHost}>
       <DialogOverlay>
         <DialogPrimitive.Content
           className={cn(
-            'bg-background border-border z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-lg border p-6 shadow-lg shadow-black/5 sm:max-w-lg',
+            'bg-background border-border z-50 mx-auto flex flex-col gap-4 rounded-lg border p-6 shadow-lg shadow-black/5',
             Platform.select({
               web: 'animate-in fade-in-0 zoom-in-95 duration-200',
             }),
             className
           )}
+          style={[size, style]}
           {...props}>
           <>{children}</>
           <DialogPrimitive.Close

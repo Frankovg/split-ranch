@@ -230,27 +230,25 @@ In March, Franco paid *Supermercado* 100.00 split equally (33.34/33.33/33.33), a
 
 ## 6. Quick splits
 
-Independent of groups: no server, no payments, no Sheets. Same domain functions (`allocate`, `settle`). Computed on device, offline, without login. **Stored only on the user's phone**: never saved, synced or shared through the server (decided 2026-11-10). Everything stays editable at any time: event name, participant names, the total, weights, exclusions, payer, and every itemised expense.
+Independent of groups: no server, no payments, no Sheets. Same domain functions (`allocate`, `settle`). Computed on device, offline, without login. **Stored only on the user's phone**: never saved, synced or shared through the server (decided 2026-11-10). Everything stays editable at any time: event name, who takes part, what each person paid, and every itemised expense.
 
 ### Mode 1 — split a total
-Input: total, participants (names), optional weights/exclusions, optional payer — or several payers, each with the amount they put in.
-Engine: one quick expense with `participants = included`, `ratios = weights (default 1)`, `payer = payer or none`.
-Output: amount per person; if there is a payer, transfers from `settle`.
+Input: participants (names) and how much each one paid (default 0 €; any number of them may have paid part of it). Each participant row has an amount field and a delete button that removes the participant from the event.
+Engine: the total is the sum of what everyone paid; one quick expense of that total split `equal` among **all** participants (no exclusions or weights in this mode), with each person's paid = what they put in.
+Output: amount per person, paid / owed / net, and transfers from `settle`. Until someone has paid something there is no result ("enter how much each person paid").
 
-**Example:** dinner 87.50 €, Ana, Bea, Carlos, Dani; Carlos paid.
+**Example:** dinner 87.50 €, Ana, Bea, Carlos, Dani; Carlos paid 87.50, the others 0.
 - `allocate(8750, [1,1,1,1])`: base 2187 each, frac 2 each, leftover 2 → Ana and Bea.
 - Each: Ana 21.88, Bea 21.88, Carlos 21.87, Dani 21.87 (Σ 87.50).
 - Nets: Carlos +65.63, Ana −21.88, Bea −21.88, Dani −21.87 (Σ 0).
 - Transfers: Ana → Carlos 21.88, Bea → Carlos 21.88, Dani → Carlos 21.87.
 
-**Variant:** 120.00 €, Dani excluded → 40.00 each for Ana, Bea, Carlos. With weights Ana 2 / Bea 1 / Carlos 1 → 60.00, 30.00, 30.00.
+**Several payers:** the same dinner with Ana 50.00 and Carlos 37.50 (total 87.50) → shares do not change; nets Ana +28.12, Bea −21.88, Carlos +15.63, Dani −21.87; transfers Bea → Ana 21.88, Dani → Carlos 15.63, Dani → Ana 6.24.
 
-Without payer: just "each pays X" (no transfers).
-
-**Several payers:** the amounts entered must add up to the total; until they do there is no result ("what each person paid must add up to the total"). Shares do not change; each person's paid is what they put in, and transfers come from `settle` as usual. Example: the same dinner with Ana 50.00 and Carlos 37.50 → nets Ana +28.12, Bea −21.88, Carlos +15.63, Dani −21.87; transfers Bea → Ana 21.88, Dani → Carlos 15.63, Dani → Ana 6.24. Choosing a single payer again drops the amounts; switching to several payers starts with the single payer holding the whole total.
+Events stored before this rule (one total with an optional payer, exclusions and weights) are migrated on the phone: several payers keep their amounts, a single payer is credited with the whole total, no payer means nobody paid; exclusions and weights are dropped. An itemised expense that had several payers becomes one expense per payer for what each put in, with the same participants (balances stay the same up to a cent of rounding); one whose amounts did not add up stays uncounted, with no payer.
 
 ### Mode 2 — itemised expenses
-Input: several expenses, each with payer (or several payers with the amount each put in, which must add up to the expense; otherwise the expense is not counted) and participant subset.
+Input: several expenses, each with one payer (who paid the whole expense) and participant subset. When several people paid one thing, it is entered as one expense per payer.
 
 **Example (trip):** Ana, Bea, Carlos.
 
@@ -288,26 +286,20 @@ Mode 1 is literally mode 2 with a single expense; the UI just hides the list.
   • Bea → Carlos: 21,88 € ✅ pagado
   • Dani → Carlos: 21,87 €
   ```
-  `*…*` is WhatsApp bold. People marked "has paid" get "✅ pagado" after their payment (or after their share when there is no payer). Without a payer the "Pagado por" line and the payments section are left out; with several payers, "Pagado por" lists how much each one paid. No app branding or footer.
+  `*…*` is WhatsApp bold. People marked "has paid" get "✅ pagado" after their payment. With several payers, "Pagado por" lists how much each one paid. No app branding or footer.
 - No share links: the server never holds Quick-split data.
 
 ### Payment status (manual)
-Quick splits are **not linked to any payment method** (no Bizum, PayPal.me or Revolut links). Instead, everyone who owes money has a status the user switches **by hand** with a button:
+Quick splits are **not linked to any payment method** (no Bizum, PayPal.me or Revolut links). Instead, each payment in the result has a button the user switches **by hand**: **Pagar** ↔ **Pagado** (✓). It only records that the payment was made; it moves no money and opens nothing.
 
-| Who | Status labels |
-|---|---|
-| Another participant | **Debe** ↔ **Ha pagado** |
-| The phone's owner (participant marked "Soy yo") | **Debo** ↔ **Ya lo pagué** |
-
-- "Owes money" = negative net when there is a payer; with no payer, every person with a share > 0.
-- The status is a plain flag (`paidIds`): editing amounts or names never changes it; only the button does. Removing a participant clears their flag.
-- One participant per event can be marked "Soy yo" in the participant dialog; it shows as "Ana (tú)".
+- The status is a plain flag per person (`paidIds`, the one who sends the payment): marking one of their payments marks all of them. Editing amounts never changes it; only the button does. Removing a participant clears their flag.
+- Participants are only added (name) and removed (trash icon on their row); there is no renaming and no "this is me" marker.
 
 ## 7. Payments outside the app
 
-**Decided 2026-11-10:** the app does not link to any payment platform. There is no Pay button, no Bizum/PayPal.me/Revolut links or deep links, no bank-app list, and no payment handles (phone, usernames) in profiles. People pay each other however they like, outside the app.
+**Decided 2026-11-10:** the app does not link to any payment platform. There is no button that pays (the Quick-split "Pagar" button only marks a payment as made, §6), no Bizum/PayPal.me/Revolut links or deep links, no bank-app list, and no payment handles (phone, usernames) in profiles. People pay each other however they like, outside the app.
 
 - Groups: the debtor records a payment as **sent** (optional note, e.g. "en efectivo"); the creditor **confirms** or **disputes** it (§3). A creditor can record cash received directly as confirmed. A group can turn off the creditor's confirmation (§3).
-- Quick splits: a manual "Debe / Ha pagado" status per person (§6).
+- Quick splits: a manual "Pagar / Pagado" status per payment (§6).
 
 Never claim a payment happened automatically: confirmation is always the creditor's, unless the group turned confirmation off (then the debtor's word counts).
