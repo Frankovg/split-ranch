@@ -61,6 +61,7 @@ def test_only_text_parts_travel() -> None:
             "assistant",
             {"type": "step-start"},
             _text("Gastaste 40 €."),
+            # Not a valid chart (no title): dropped.
             {"type": "data-chart", "data": {"totalCents": 999_999}},
             {"type": "tool-get_balance", "output": {"x": 1}},
         ),
@@ -72,6 +73,31 @@ def test_only_text_parts_travel() -> None:
         {"role": "assistant", "content": [{"type": "text", "text": "Gastaste 40 €."}]},
         {"role": "user", "content": [{"type": "text", "text": "¿y el mes pasado?"}]},
     ]
+
+
+def test_charts_travel_as_a_note_with_their_totals() -> None:
+    chart = {
+        "kind": "pie",
+        "title": "Gasto en gasolina",
+        "from": "2026-12-01",
+        "to": "2026-12-11",
+        "totalCents": 7135,
+        "slices": [{"key": "c1", "label": "Gasoline", "cents": 7135}],
+    }
+    body = _body(
+        _msg("user", _text("¿cuánto en gasolina?")),
+        _msg("assistant", {"type": "data-chart", "id": "c", "data": chart}, _text("71,35 €.")),
+        # A chart on a user message is never turned into a note.
+        _msg("user", {"type": "data-chart", "data": chart}, _text("¿y en súper?")),
+    )
+    _, assistant, user2 = to_model_messages(body.messages)
+    note = (
+        '[Chart shown: {"title": "Gasto en gasolina", "from": "2026-12-01", '
+        '"to": "2026-12-11", "total_cents": 7135, '
+        '"groups": [{"label": "Gasoline", "cents": 7135}]}]'
+    )
+    assert assistant["content"][0]["text"] == note + "\n71,35 €."
+    assert user2["content"][0]["text"] == "¿y en súper?"
 
 
 PROPOSAL = {

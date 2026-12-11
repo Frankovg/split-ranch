@@ -171,6 +171,10 @@ def spending_summary(session: Session, ctx: GroupContext, args: SpendingSummaryI
         "groups": [{"key": k, "label": label, "cents": c} for k, label, c in groups],
     }
     parts: list[protocol.Chunk] = []
+    # The app draws no pie for a single slice (always 100%, nothing the total does not say),
+    # so the model states the total in its text then. The part is still sent: it keeps the
+    # checked totals in the conversation the app sends back (see `messages.py`).
+    result["chart_shown"] = len(groups) >= 2
     if groups:
         chart = {
             "kind": "pie",
@@ -180,7 +184,6 @@ def spending_summary(session: Session, ctx: GroupContext, args: SpendingSummaryI
             "slices": [{"key": k, "label": label, "cents": c} for k, label, c in groups],
         }
         parts.append(protocol.data("chart", chart, part_id=str(uuid.uuid4())))
-        result["chart_shown"] = True
     return ToolOutcome(result, parts=parts)
 
 
@@ -296,8 +299,9 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "spending_summary",
-            "Exact spending totals for a period, grouped by category, payer or month. The "
-            "app shows the groups as a pie chart under your answer.",
+            "Exact spending totals for a period, grouped by category, payer or month. When "
+            "there are two groups or more the app shows them as a pie chart under your "
+            "answer (chart_shown in the result); with one group there is no chart.",
             SpendingSummaryIn,
             spending_summary,
         ),

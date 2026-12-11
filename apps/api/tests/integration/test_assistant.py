@@ -153,7 +153,7 @@ def test_text_answer_streams_in_protocol(
     assert call["messages"] == [{"role": "user", "content": [text("hola")]}]
     assert call["system"][0]["cache_control"] == {"type": "ephemeral"}
     context = json.loads(call["system"][1]["text"].split("\n", 1)[1])
-    assert context["today"] == "2026-03-25" and context["reply_language"] == "English"
+    assert context["today"] == "2026-03-25" and context["app_language"] == "English"
     assert context["you_member_id"] == house.members["Juli"]
     assert {m["name"] for m in context["members"]} == {"Juli", "Franco"}
     assert {t["name"] for t in call["tools"]} == {
@@ -214,6 +214,30 @@ def test_summary_tool_sends_exact_totals_and_a_chart(
     [result] = tool_results(model, 1)
     assert result["tool_use_id"] == "t1" and result["is_error"] is False
     assert result["content"]["total_cents"] == 2275 and result["content"]["count"] == 2
+    assert result["content"]["chart_shown"] is True
+
+
+def test_summary_with_one_group_is_not_drawn_but_keeps_its_totals(
+    client: TestClient, house: House, use_model: Callable[[FakeModel], FakeModel]
+) -> None:
+    add_expense(
+        client, house, "Juli", amount=3000, payer="Juli", date="2026-01-10", category="Transport"
+    )
+    args = {
+        "category_id": house.categories["Transport"],
+        "group_by": "category",
+        "chart_title": "Nafta",
+    }
+    model = use_model(
+        FakeModel(calls_tools(tool_use("t1", "spending_summary", args)), answer("30 €."))
+    )
+    parts = chunks(ask(client, house, "¿cuánto de nafta?"))
+    # The part still travels (the app keeps it and sends it back with its totals); the app
+    # does not draw a one-slice pie, and the model is told so.
+    [chart] = [p for p in parts if p["type"] == "data-chart"]
+    assert len(chart["data"]["slices"]) == 1 and chart["data"]["totalCents"] == 3000
+    [result] = tool_results(model, 1)
+    assert result["content"]["chart_shown"] is False
 
 
 def test_search_balance_and_scoping(
@@ -494,14 +518,13 @@ class FakeTranscriber:
         self.calls: list[dict[str, Any]] = []
 
     async def transcribe(
-        self, audio: bytes, *, filename: str, content_type: str, language: str, prompt: str
+        self, audio: bytes, *, filename: str, content_type: str, prompt: str
     ) -> str:
         self.calls.append(
             {
                 "bytes": len(audio),
                 "filename": filename,
                 "content_type": content_type,
-                "language": language,
                 "prompt": prompt,
             }
         )
@@ -546,7 +569,7 @@ def test_transcribe_returns_the_text_with_the_group_names_as_prompt(
     body = ok(upload(client, house, SPEECH, locale="en"))
     assert body == {"text": "ayer pagué 45 de luz"}
     [call] = stt.calls
-    assert call["bytes"] == len(SPEECH) and call["language"] == "en"
+    assert call["bytes"] == len(SPEECH)
     assert call["filename"] == "voice.m4a" and call["content_type"] == "audio/mp4"
     names = call["prompt"].split(", ")
     assert names[:2] == ["Juli", "Franco"] and "Nafta" in names

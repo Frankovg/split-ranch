@@ -25,7 +25,6 @@ def run(t: GroqTranscriber) -> str:
                 b"\x00" * 2048,
                 filename="voice.m4a",
                 content_type="audio/mp4",
-                language="es",
                 prompt="Juli, Franco, Luz",
             )
         finally:
@@ -34,7 +33,7 @@ def run(t: GroqTranscriber) -> str:
     return asyncio.run(go())
 
 
-def test_sends_the_audio_with_language_and_prompt(settings: Settings) -> None:
+def test_sends_the_audio_with_the_prompt_and_no_language(settings: Settings) -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -48,13 +47,14 @@ def test_sends_the_audio_with_language_and_prompt(settings: Settings) -> None:
     body = request.read().decode("latin-1")
     for name, value in (
         ("model", "whisper-test"),
-        ("language", "es"),
         ("prompt", "Juli, Franco, Luz"),
         ("response_format", "json"),
         ("temperature", "0"),
     ):
         assert f'name="{name}"\r\n\r\n{value}\r\n' in body
     assert 'filename="voice.m4a"' in body
+    # Whisper detects the spoken language: the app's language must not force it.
+    assert 'name="language"' not in body
 
 
 @pytest.mark.parametrize("status", [401, 500])
