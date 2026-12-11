@@ -101,3 +101,13 @@ export function replacedProposalIds(messages: readonly AssistantMessage[]): Set<
   }
   return ids;
 }
+
+/**
+ * An assistant message's parts with its text first and its charts and proposal cards after,
+ * each group in stream order. The stream sends a card when its tool runs, usually before the
+ * text that talks about it, while the model is told (and says) that cards appear under its
+ * answer.
+ */
+export function textFirst(parts: AssistantMessage['parts']): AssistantMessage['parts'] {
+  return [...parts.filter((p) => p.type === 'text'), ...parts.filter((p) => p.type !== 'text')];
+}

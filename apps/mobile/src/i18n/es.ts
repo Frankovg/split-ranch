@@ -202,6 +202,8 @@ const es = {
       propose_expense: 'Preparando el gasto…',
     },
     chartPeriod: '{{from}} – {{to}}',
+    shareChart: 'Compartir gráfico',
+    shareChartFailed: 'No se pudo compartir el gráfico.',
     voice: {
       record: 'Grabar un mensaje de voz',
       stopRecording: 'Terminar y transcribir',

@@ -202,6 +202,8 @@ const en: typeof es = {
       propose_expense: 'Preparing the expense…',
     },
     chartPeriod: '{{from}} – {{to}}',
+    shareChart: 'Share chart',
+    shareChartFailed: "Couldn't share the chart.",
     voice: {
       record: 'Record a voice message',
       stopRecording: 'Stop and transcribe',
