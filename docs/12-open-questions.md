@@ -53,7 +53,7 @@ Superseded by the above: the 2026-11-07/09 decisions on closing periods and whol
 ## Quick splits
 15. ~~Collaborative editing via link without account.~~ **Decided 2026-11-10:** no; Quick splits never leave the phone.
 16. **Keep history of quick events?** **Decided:** yes, locally only (unlimited); user can delete.
-17. ~~Link a participant to a real user.~~ Not applicable: no server data. The only link is "Soy yo" (the phone's owner).
+17. ~~Link a participant to a real user.~~ Not applicable: no server data, and participants are plain names.
 18. **Convert a quick event into group expenses?** **Default:** not planned.
 
 ## Google Sheets

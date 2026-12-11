@@ -23,7 +23,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useQuickSplitsStore } from '@/stores/quick-splits';
 import { computeQuickResult } from './compute';
 import { ItemisedSection } from './components/ItemisedSection';
-import { ParticipantsSection } from './components/ParticipantsSection';
+import { AddParticipantInput } from './components/AddParticipantInput';
 import { ResultCard } from './components/ResultCard';
 import { TotalModeSection } from './components/TotalModeSection';
 import { QUICK_MODES } from './types';
@@ -82,7 +82,7 @@ export function QuickEditorScreen({ id }: { id: string }) {
           />
         </View>
 
-        <ParticipantsSection event={event} />
+        <AddParticipantInput event={event} />
 
         <View className='gap-1.5'>
           <Label nativeID='quick-mode'>{t('quick.mode')}</Label>

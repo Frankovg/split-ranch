@@ -1,5 +1,4 @@
 import Trash2 from 'lucide-react-native/icons/trash';
-import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ScrollView } from 'react-native';
 import { z } from 'zod';
@@ -20,37 +19,23 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useZodForm } from '@/lib/forms';
 import { MAX_AMOUNT_CENTS } from '@/lib/money';
 import { useQuickSplitsStore } from '@/stores/quick-splits';
-import { payersGap } from '../model';
-import type { QuickEvent, QuickExpense, QuickParticipant } from '../types';
-import { PayerAmountsInput } from './PayerAmountsInput';
+import type { QuickEvent, QuickExpense } from '../types';
 
-/** Payer toggle value for "several payers" (never a participant id). */
-const MULTIPLE_PAYERS = '__multiple__';
+type SchemaKey = 'money.invalid' | 'quick.selectPayer' | 'quick.selectAtLeastOne';
 
-type SchemaKey = 'money.invalid' | 'quick.selectPayer' | 'quick.selectAtLeastOne' | 'quick.incomplete.payers_mismatch';
-
-function buildSchema(t: (key: SchemaKey) => string, participants: readonly QuickParticipant[]) {
-  return z
-    .object({
-      description: z.string().trim().max(60),
-      amountCents: z
-        .number({ error: t('money.invalid') })
-        .int()
-        .positive(t('money.invalid'))
-        .max(MAX_AMOUNT_CENTS, t('money.invalid'))
-        .nullable()
-        .refine((v) => v !== null, t('money.invalid')),
-      payerId: z.string().min(1, t('quick.selectPayer')),
-      payerAmounts: z.record(z.string(), z.number()),
-      participantIds: z.array(z.string()).min(1, t('quick.selectAtLeastOne')),
-    })
-    .refine(
-      (v) =>
-        v.payerId !== MULTIPLE_PAYERS ||
-        v.amountCents === null ||
-        payersGap(participants, v.payerAmounts, v.amountCents) === 0,
-      { error: t('quick.incomplete.payers_mismatch'), path: ['payerAmounts'] },
-    );
+function buildSchema(t: (key: SchemaKey) => string) {
+  return z.object({
+    description: z.string().trim().max(60),
+    amountCents: z
+      .number({ error: t('money.invalid') })
+      .int()
+      .positive(t('money.invalid'))
+      .max(MAX_AMOUNT_CENTS, t('money.invalid'))
+      .nullable()
+      .refine((v) => v !== null, t('money.invalid')),
+    payerId: z.string().min(1, t('quick.selectPayer')),
+    participantIds: z.array(z.string()).min(1, t('quick.selectAtLeastOne')),
+  });
 }
 
 type ExpenseDialogProps = {
@@ -67,26 +52,14 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
   const removeExpense = useQuickSplitsStore((s) => s.removeExpense);
   const everyone = event.participants.map((p) => p.id);
 
-  const { control, handleSubmit, getValues, setValue } = useZodForm(buildSchema(t, event.participants), {
+  const { control, handleSubmit } = useZodForm(buildSchema(t), {
     defaultValues: {
       description: expense?.description ?? '',
       amountCents: expense?.amountCents ?? null,
-      payerId: expense?.payerAmounts ? MULTIPLE_PAYERS : (expense?.payerId ?? event.participants[0]?.id ?? ''),
-      payerAmounts: expense?.payerAmounts ?? {},
+      payerId: expense?.payerId ?? event.participants[0]?.id ?? '',
       participantIds: expense?.participantIds ?? everyone,
     },
   });
-  const payerId = useWatch({ control, name: 'payerId' });
-  const amountCents = useWatch({ control, name: 'amountCents' });
-
-  /** Pick a payer; switching to "several" starts with the previous payer holding the whole amount. */
-  const onPayerChange = (next: string, onChange: (v: string) => void) => {
-    const { payerId: previous, payerAmounts, amountCents: amount } = getValues();
-    if (next === MULTIPLE_PAYERS && previous !== MULTIPLE_PAYERS && Object.keys(payerAmounts).length === 0) {
-      if (amount !== null && amount > 0 && previous !== '') setValue('payerAmounts', { [previous]: amount });
-    }
-    onChange(next);
-  };
 
   const onSubmit = handleSubmit((values) => {
     if (values.amountCents === null) return;
@@ -94,18 +67,7 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
       id: expense?.id,
       description: values.description.trim(),
       amountCents: values.amountCents,
-      ...(values.payerId === MULTIPLE_PAYERS
-        ? {
-            payerId: '',
-            // Keep only people who put money in, in canonical order.
-            payerAmounts: Object.fromEntries(
-              everyone.flatMap((id) => {
-                const cents = values.payerAmounts[id] ?? 0;
-                return cents > 0 ? [[id, cents]] : [];
-              }),
-            ),
-          }
-        : { payerId: values.payerId, payerAmounts: null }),
+      payerId: values.payerId,
       // Store in canonical (creation) order.
       participantIds: everyone.filter((id) => values.participantIds.includes(id)),
     });
@@ -114,11 +76,16 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-h-[90%]'>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{expense ? t('quick.editExpense') : t('quick.addExpense')}</DialogTitle>
         </DialogHeader>
-        <ScrollView keyboardShouldPersistTaps='handled' contentContainerClassName='gap-4'>
+        {/* No flex-grow: the scroll area takes its content's height and only shrinks (and
+            scrolls) when the dialog hits its max height. */}
+        <ScrollView
+          keyboardShouldPersistTaps='handled'
+          className='shrink grow-0'
+          contentContainerClassName='gap-4'>
           <FormField
             control={control}
             name='description'
@@ -158,39 +125,18 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
                 type='single'
                 variant='outline'
                 value={field.value}
-                onValueChange={(v) => v && onPayerChange(v, field.onChange)}
+                onValueChange={(v) => v && field.onChange(v)}
                 className='flex-wrap justify-start gap-2'>
+                {/* Separate chips, not joined segments: each one is both first and last, so it
+                    keeps all four borders and does not shift left to overlap a neighbour. */}
                 {event.participants.map((p) => (
-                  <ToggleGroupItem key={p.id} value={p.id} className='rounded-md border-l'>
+                  <ToggleGroupItem key={p.id} value={p.id} isFirst isLast className='rounded-md'>
                     <Text>{p.name}</Text>
                   </ToggleGroupItem>
                 ))}
-                {event.participants.length > 1 ? (
-                  <ToggleGroupItem value={MULTIPLE_PAYERS} className='rounded-md border-l'>
-                    <Text>{t('quick.multiplePayers')}</Text>
-                  </ToggleGroupItem>
-                ) : null}
               </ToggleGroup>
             )}
           />
-          {payerId === MULTIPLE_PAYERS ? (
-            <FormField
-              control={control}
-              name='payerAmounts'
-              label={t('quick.payerAmounts')}
-              render={({ field }) => (
-                <PayerAmountsInput
-                  participants={event.participants}
-                  amounts={field.value}
-                  totalCents={amountCents}
-                  onChange={(participantId, cents) => {
-                    const { [participantId]: _old, ...rest } = field.value;
-                    field.onChange(cents !== null && cents > 0 ? { ...rest, [participantId]: cents } : rest);
-                  }}
-                />
-              )}
-            />
-          ) : null}
           <FormField
             control={control}
             name='participantIds'
@@ -203,7 +149,7 @@ export function ExpenseDialog({ event, expense, onClose }: ExpenseDialogProps) {
                 onValueChange={field.onChange}
                 className='flex-wrap justify-start gap-2'>
                 {event.participants.map((p) => (
-                  <ToggleGroupItem key={p.id} value={p.id} className='rounded-md border-l'>
+                  <ToggleGroupItem key={p.id} value={p.id} isFirst isLast className='rounded-md'>
                     <Text>{p.name}</Text>
                   </ToggleGroupItem>
                 ))}

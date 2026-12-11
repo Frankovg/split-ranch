@@ -2,7 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import * as model from '@/features/quick-splits/model';
-import type { QuickEvent, QuickExpense, QuickMode, QuickParticipant } from '@/features/quick-splits/types';
+import type { QuickEvent, QuickExpense, QuickMode } from '@/features/quick-splits/types';
 import { createDebouncedMMKVStorage } from '@/lib/storage';
 
 /**
@@ -16,17 +16,10 @@ interface QuickSplitsState {
   setTitle: (id: string, title: string) => void;
   setMode: (id: string, mode: QuickMode) => void;
   addParticipant: (id: string, name: string) => boolean;
-  updateParticipant: (id: string, participantId: string, patch: Partial<Omit<QuickParticipant, 'id'>>) => void;
   removeParticipant: (id: string, participantId: string) => boolean;
-  setTotalAmount: (id: string, cents: number | null) => void;
-  toggleExcluded: (id: string, participantId: string) => void;
-  setWeight: (id: string, participantId: string, weight: number) => void;
-  setTotalPayer: (id: string, payerId: string | null) => void;
-  setMultiplePayers: (id: string) => void;
-  setPayerAmount: (id: string, participantId: string, cents: number | null) => void;
+  setPaidAmount: (id: string, participantId: string, cents: number | null) => void;
   upsertExpense: (id: string, expense: Omit<QuickExpense, 'id'> & { id?: string }) => void;
   removeExpense: (id: string, expenseId: string) => void;
-  setMe: (id: string, participantId: string | null) => void;
   togglePaid: (id: string, participantId: string) => void;
 }
 
@@ -61,25 +54,16 @@ export const useQuickSplitsStore = create<QuickSplitsState>()(
         setMode: (id, mode) => void update(id, (e) => model.setMode(e, mode, now())),
         addParticipant: (id, name) =>
           update(id, (e) => model.addParticipant(e, Crypto.randomUUID(), name, now())),
-        updateParticipant: (id, participantId, patch) =>
-          void update(id, (e) => model.updateParticipant(e, participantId, patch, now())),
         removeParticipant: (id, participantId) =>
           update(id, (e) => model.removeParticipant(e, participantId, now())),
-        setTotalAmount: (id, cents) => void update(id, (e) => model.setTotalAmount(e, cents, now())),
-        toggleExcluded: (id, participantId) =>
-          void update(id, (e) => model.toggleExcluded(e, participantId, now())),
-        setWeight: (id, participantId, weight) =>
-          void update(id, (e) => model.setWeight(e, participantId, weight, now())),
-        setTotalPayer: (id, payerId) => void update(id, (e) => model.setTotalPayer(e, payerId, now())),
-        setMultiplePayers: (id) => void update(id, (e) => model.setMultiplePayers(e, now())),
-        setPayerAmount: (id, participantId, cents) =>
-          void update(id, (e) => model.setPayerAmount(e, participantId, cents, now())),
+        setPaidAmount: (id, participantId, cents) =>
+          void update(id, (e) => model.setPaidAmount(e, participantId, cents, now())),
         upsertExpense: (id, expense) =>
           void update(id, (e) =>
             model.upsertExpense(e, { ...expense, id: expense.id ?? Crypto.randomUUID() }, now()),
           ),
-        removeExpense: (id, expenseId) => void update(id, (e) => model.removeExpense(e, expenseId, now())),
-        setMe: (id, participantId) => void update(id, (e) => model.setMe(e, participantId, now())),
+        removeExpense: (id, expenseId) =>
+          void update(id, (e) => model.removeExpense(e, expenseId, now())),
         togglePaid: (id, participantId) =>
           void update(id, (e) => model.togglePaid(e, participantId, now())),
       };
@@ -88,7 +72,7 @@ export const useQuickSplitsStore = create<QuickSplitsState>()(
       name: 'quick-splits',
       // Debounced: title and amount inputs update the store on every keystroke.
       storage: createDebouncedMMKVStorage<Pick<QuickSplitsState, 'events'>>(),
-      version: 3,
+      version: 4,
       partialize: (s) => ({ events: s.events }),
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as { events?: Record<string, unknown> };
@@ -96,7 +80,7 @@ export const useQuickSplitsStore = create<QuickSplitsState>()(
           Object.entries(state.events ?? {}).map(([k, v]) => {
             let e = v;
             if (version < 2) e = model.migrateEventV1(e);
-            if (version < 3) e = model.migrateEventV2(e);
+            if (version < 4) e = model.migrateEventV3(e);
             return [k, e];
           }),
         );

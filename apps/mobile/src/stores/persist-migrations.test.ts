@@ -14,7 +14,10 @@ vi.mock('@/lib/storage', async () => {
     setItem: (key: string, value: string) => void memory.set(key, value),
     removeItem: (key: string) => void memory.delete(key),
   };
-  return { zustandStorage: backend, createDebouncedMMKVStorage: () => createJSONStorage(() => backend) };
+  return {
+    zustandStorage: backend,
+    createDebouncedMMKVStorage: () => createJSONStorage(() => backend),
+  };
 });
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new-id' }));
 
@@ -29,7 +32,10 @@ beforeEach(() => {
 
 describe('preferences persist', () => {
   it('v2 -> v3 drops the persisted active group and keeps the preferences', async () => {
-    memory.set('preferences', persisted({ theme: 'dark', language: 'en', activeGroupId: 'g-1' }, 2));
+    memory.set(
+      'preferences',
+      persisted({ theme: 'dark', language: 'en', activeGroupId: 'g-1' }, 2),
+    );
     await usePreferencesStore.persist.rehydrate();
     const state = usePreferencesStore.getState();
     expect(state).toMatchObject({ theme: 'dark', language: 'en' });
@@ -59,7 +65,7 @@ const v1Event = {
 };
 
 describe('quick-splits persist', () => {
-  it('v1 -> v3 runs both migrations on every event', async () => {
+  it('v1 -> v4 runs every migration on every event', async () => {
     memory.set('quick-splits', persisted({ events: { 'e-1': v1Event } }, 1));
     await useQuickSplitsStore.persist.rehydrate();
     const event = useQuickSplitsStore.getState().events['e-1'];
@@ -67,17 +73,28 @@ describe('quick-splits persist', () => {
       { id: 'ana', name: 'Ana' },
       { id: 'bea', name: 'Bea' },
     ]);
-    expect(event).toMatchObject({ meId: null, paidIds: [], title: 'Cena' });
-    expect(event?.total).toMatchObject({ amountCents: 3000, payerId: 'ana', payerAmounts: null });
+    expect(event).toMatchObject({ paidIds: [], title: 'Cena' });
+    expect(event).not.toHaveProperty('meId');
+    expect(event?.total).toEqual({ paidCents: { ana: 3000 } });
   });
 
-  it('v2 -> v3 only adds the payer amounts', async () => {
-    const v2Event = { ...v1Event, participants: [{ id: 'ana', name: 'Ana' }], meId: 'ana', paidIds: ['ana'] };
-    memory.set('quick-splits', persisted({ events: { 'e-1': v2Event } }, 2));
+  it('v3 -> v4 keeps several payers as what each one paid and drops "this is me"', async () => {
+    const v3Event = {
+      ...v1Event,
+      participants: [
+        { id: 'ana', name: 'Ana' },
+        { id: 'bea', name: 'Bea' },
+      ],
+      meId: 'ana',
+      paidIds: ['bea'],
+      total: { ...v1Event.total, payerId: null, payerAmounts: { ana: 1000, bea: 2000 } },
+    };
+    memory.set('quick-splits', persisted({ events: { 'e-1': v3Event } }, 3));
     await useQuickSplitsStore.persist.rehydrate();
     const event = useQuickSplitsStore.getState().events['e-1'];
-    expect(event).toMatchObject({ meId: 'ana', paidIds: ['ana'] });
-    expect(event?.total.payerAmounts).toBeNull();
+    expect(event).toMatchObject({ paidIds: ['bea'] });
+    expect(event).not.toHaveProperty('meId');
+    expect(event?.total).toEqual({ paidCents: { ana: 1000, bea: 2000 } });
   });
 
   it('an old store with no events rehydrates empty', async () => {
