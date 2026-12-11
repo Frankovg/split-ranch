@@ -147,9 +147,9 @@ export function SettingsScreen() {
         </CardHeader>
         <CardContent className='gap-3'>
           {email ? <Text className='text-muted-foreground'>{t('auth.signedInAs', { email })}</Text> : null}
-          <Button variant='outline' disabled={signingOut} onPress={() => void onSignOut()}>
+          <Button className='justify-start' disabled={signingOut} onPress={() => void onSignOut()}>
             <Icon as={LogOut} size={18} />
-            <Text>{signingOut ? t('auth.signingOut') : t('auth.signOut')}</Text>
+            <Text className='flex-1 text-left'>{signingOut ? t('auth.signingOut') : t('auth.signOut')}</Text>
           </Button>
           <Button variant='outline' className='justify-start' onPress={() => router.navigate('/privacy')}>
             <Icon as={ShieldCheck} size={18} />
