@@ -67,19 +67,27 @@ def test_custom_category_cost_type_can_change(client: TestClient, house: House) 
     assert updated["cost_type"] == "fixed"
 
 
-def test_default_category_cost_type_cannot_change(client: TestClient, house: House) -> None:
-    cid = house.categories["Insurance"]
-    r = client.patch(
-        house.url(f"/categories/{cid}"), json={"cost_type": "variable"}, headers=house.h("Juli")
-    )
-    assert r.status_code == 409 and r.json()["code"] == "default_category_cost_type"
-    assert _category(client, house, "Insurance")["cost_type"] == "fixed"
-    # Sending the type it already has is not a change.
-    ok(
+def test_default_category_cost_type_can_change(client: TestClient, house: House) -> None:
+    # A group can decide its groceries are a fixed cost, and insurance a variable one.
+    groceries = house.categories["Groceries"]
+    updated = ok(
         client.patch(
-            house.url(f"/categories/{cid}"), json={"cost_type": "fixed"}, headers=house.h("Juli")
+            house.url(f"/categories/{groceries}"),
+            json={"cost_type": "fixed"},
+            headers=house.h("Franco"),
         )
     )
+    assert updated["cost_type"] == "fixed" and updated["is_default"] is True
+    insurance = house.categories["Insurance"]
+    ok(
+        client.patch(
+            house.url(f"/categories/{insurance}"),
+            json={"cost_type": "variable"},
+            headers=house.h("Juli"),
+        )
+    )
+    assert _category(client, house, "Insurance")["cost_type"] == "variable"
+    assert _category(client, house, "Groceries")["cost_type"] == "fixed"
 
 
 def test_expenses_have_no_cost_type(client: TestClient, house: House) -> None:

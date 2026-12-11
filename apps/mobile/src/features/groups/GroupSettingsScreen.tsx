@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Percent from 'lucide-react-native/icons/percent';
+import Repeat from 'lucide-react-native/icons/repeat';
 import Share2 from 'lucide-react-native/icons/share-2';
 import Tags from 'lucide-react-native/icons/tags';
 import UserMinus from 'lucide-react-native/icons/user-minus';
@@ -192,7 +193,7 @@ function Settings({ group }: { group: Group }) {
           <CardTitle>{t('categories.title')}</CardTitle>
           <CardDescription>{t('categories.settingsHint')}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className='gap-3'>
           <Button
             variant='outline'
             onPress={() =>
@@ -206,15 +207,6 @@ function Settings({ group }: { group: Group }) {
             <Text>{t('categories.listTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
           </Button>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('group.presets')}</CardTitle>
-          <CardDescription>{t('group.presetsHint')}</CardDescription>
-        </CardHeader>
-        <CardContent>
           <Button
             variant='outline'
             onPress={() =>
@@ -226,6 +218,19 @@ function Settings({ group }: { group: Group }) {
           >
             <Icon as={Wand2} size={18} />
             <Text>{t('group.presets')}</Text>
+            <Icon as={ChevronRight} size={18} className='ml-auto' />
+          </Button>
+          <Button
+            variant='outline'
+            onPress={() =>
+              router.navigate({
+                pathname: '/group/[groupId]/category-cost-types',
+                params: { groupId: group.id },
+              })
+            }
+          >
+            <Icon as={Repeat} size={18} />
+            <Text>{t('categories.costTypesTitle')}</Text>
             <Icon as={ChevronRight} size={18} className='ml-auto' />
           </Button>
         </CardContent>

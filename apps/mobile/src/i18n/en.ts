@@ -92,7 +92,6 @@ const en: typeof es = {
   group: {
     settings: 'Group settings',
     presets: 'Automatic categories',
-    presetsHint: 'Pick a category from the expense description.',
     options: 'Options',
     confirmPayments: 'Confirm when receiving a payment',
     confirmPaymentsHint:
@@ -371,7 +370,7 @@ const en: typeof es = {
     exists: 'A category with this name already exists.',
     saveFailed: 'Could not create the category.',
     title: 'Categories',
-    settingsHint: 'The categories the group has created.',
+    settingsHint: 'The categories the group has created, keywords that pick one from the expense description, and which ones are fixed costs.',
     listTitle: 'Custom categories',
     empty: 'You have not created any category yet.',
     editTitle: 'Edit category',
@@ -386,6 +385,11 @@ const en: typeof es = {
     costTypeHint: 'In the Google Sheet monthly totals, its expenses add up as fixed or variable.',
     variable: 'Variable',
     fixed: 'Fixed',
+    costTypesTitle: 'Fixed costs',
+    costTypesIntro:
+      'Turn on the categories whose expenses are fixed costs; the rest are variable. In the Google Sheet monthly totals, their expenses add up as fixed or variable.',
+    customTag: 'Custom',
+    fixedLabel: '{{name}} is a fixed cost',
     default: {
       ticket: 'Entertainment',
       cart: 'Groceries',

@@ -89,7 +89,6 @@ const es = {
   group: {
     settings: 'Ajustes del grupo',
     presets: 'Categorías automáticas',
-    presetsHint: 'Elige una categoría según la descripción del gasto.',
     options: 'Opciones',
     confirmPayments: 'Confirmar al recibir un pago',
     confirmPaymentsHint:
@@ -371,7 +370,7 @@ const es = {
     exists: 'Ya existe una categoría con ese nombre.',
     saveFailed: 'No se pudo crear la categoría.',
     title: 'Categorías',
-    settingsHint: 'Las categorías que ha creado el grupo.',
+    settingsHint: 'Las categorías que ha creado el grupo, las palabras clave que eligen una según la descripción del gasto y cuáles son gastos fijos.',
     listTitle: 'Categorías personalizadas',
     empty: 'Aún no habéis creado ninguna categoría.',
     editTitle: 'Editar categoría',
@@ -387,6 +386,11 @@ const es = {
       'En los totales mensuales del Google Sheet, sus gastos suman como fijos o variables.',
     variable: 'Variable',
     fixed: 'Fijo',
+    costTypesTitle: 'Gastos fijos',
+    costTypesIntro:
+      'Activa las categorías cuyos gastos son fijos; el resto son variables. En los totales mensuales de la hoja de Google, sus gastos suman como fijos o variables.',
+    customTag: 'Personalizada',
+    fixedLabel: '{{name}} es un gasto fijo',
     default: {
       ticket: 'Ocio',
       cart: 'Supermercado',

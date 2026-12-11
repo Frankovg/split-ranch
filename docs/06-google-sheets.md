@@ -123,7 +123,7 @@ App-owned columns and the header row get a **warning-only protected range** (`ad
 The totals `Total gastos fijos` / `Total gastos variables` need to know which kind each expense is. **Decided 2026-12-10 (revised the same day):** the category says it, and the expense has no field of its own.
 
 - **`categories.cost_type`**, either `fixed` or `variable`. Every expense counts in the total of its category's type; an expense with no category ("Otros") is variable. It changes no split or balance: it is a label for the monthly totals only.
-- **Default categories** have a fixed type that cannot change (`409 default_category_cost_type`): Insurance (Seguros) and Rent and Services (Alquiler y servicios) are fixed; Entertainment, Groceries, Healthcare, Home, Other, Restaurants and bars, Shopping and Transport are variable.
+- **Default categories** start with a type: Insurance (Seguros) and Rent and Services (Alquiler y servicios) are fixed; Entertainment, Groceries, Healthcare, Home, Other, Restaurants and bars, Shopping and Transport are variable. **Revised 2026-12-11:** any member can change it per group (for example Groceries as fixed) from Group settings › Categories › Fixed costs, a screen with a fixed/variable switch for every active category, defaults and custom.
 - **Custom categories** pick it in the create and edit form, **variable by default**. Changing it later moves all the category's expenses, past months included, to the other total at the next update.
 - Migration 0016 adds the column and marks the default Insurance and Rent and Services of existing groups as fixed.
 

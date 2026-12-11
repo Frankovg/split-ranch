@@ -466,7 +466,11 @@ export function useCreateCategory(groupId: string) {
   });
 }
 
-/** Rename a category or change its icon; expenses keep it, so only the list refetches. */
+/**
+ * Rename a category or change its icon or cost type; expenses keep it, so only the list
+ * refetches. The mutation stays pending until that refetch ends, so screens can show the
+ * value being saved without flicking back to the old one.
+ */
 export function useUpdateCategory(groupId: string) {
   const qc = useQueryClient();
   return useMutation({
