@@ -3,12 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Frankovg/split-ranch/actions/workflows/ci.yml"><img src="https://github.com/Frankovg/split-ranch/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Android-first-178264?logo=android&logoColor=white" alt="Android first">
   <img src="https://img.shields.io/badge/Expo_SDK-58-000020?logo=expo&logoColor=white" alt="Expo SDK 58">
   <img src="https://img.shields.io/badge/FastAPI-Python_3.12-009688?logo=fastapi&logoColor=white" alt="FastAPI on Python 3.12">
   <img src="https://img.shields.io/badge/Supabase-Postgres_%2B_Auth-3ECF8E?logo=supabase&logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/hosting-%E2%82%AC0%2Fmonth-0E3B2F" alt="Runs on free tiers">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
@@ -27,7 +25,7 @@ a dinner bill with friends who don't have the app.
     <img src="https://img.youtube.com/vi/CuToC6rc58c/maxresdefault.jpg" alt="Watch the Splitranch demo on YouTube" width="720">
   </a>
   <br>
-  <sub>▶ Click to watch the demo on YouTube</sub>
+  <sub>▶ Click to watch the demo on YouTube (Ctrl+click, or ⌘+click on Mac, to open it in a new tab)</sub>
 </p>
 
 ## Features
@@ -60,17 +58,19 @@ a dinner bill with friends who don't have the app.
 | **API contract** | OpenAPI exported from FastAPI → generated TS types + Zod schemas (`@split-ranch/api-client`), used by `openapi-fetch` |
 | **Data and auth** | [Supabase](https://supabase.com): Postgres (private `app` schema, RLS on) and Auth (Google sign-in) |
 | **Hosting** | [Render](https://render.com) (API), [EAS](https://expo.dev/eas) (Android builds and over-the-air updates) |
+| **Push notifications** | [Expo Push Service](https://docs.expo.dev/push-notifications/overview/) delivering through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) (FCM v1) on Android |
 | **Quality** | Vitest, Jest + React Native Testing Library, pytest + Hypothesis, ruff, mypy (strict), ESLint, gitleaks, GitHub Actions |
 | **Monorepo** | pnpm workspaces (JS/TS) + [uv](https://docs.astral.sh/uv/) (Python) |
 
 ## Architecture
 
 <p align="center">
-  <img src="docs/assets/architecture.svg" alt="Architecture: the Android app signs in with Supabase Auth and calls the FastAPI API, which verifies the JWT and reads Postgres; optional services are Claude, Groq, Google Sheets, Expo Push and Sentry" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: the Android app signs in with Supabase Auth and calls the FastAPI API, which verifies the JWT and reads Postgres; optional services are Claude, Groq, Google Sheets, Firebase (push via Expo) and Sentry" width="100%">
 </p>
 
-- The app uses Supabase **only for sign-in**. All data goes through the FastAPI API (`/v1/...`), which
-  verifies the Supabase JWT against the project's public keys.
+- [Supabase](https://supabase.com) holds **all the data** (Postgres) and handles **sign-in** (Auth with Google).
+  The app talks to Supabase directly only to sign in; every read and write goes through the FastAPI API
+  (`/v1/...`), which verifies the Supabase JWT and is the only thing that touches the database.
 - The API is a modular monolith: thin routers → use cases (one function per business action) →
   repositories (always scoped by group) → SQLAlchemy models. There is no background worker or queue.
 - Tenant isolation is enforced in the database too: composite foreign keys, deferred constraint triggers
@@ -164,14 +164,13 @@ Metro and the API on `localhost`.
 
 ## Services you need to register
 
-Everything runs on free tiers, so the target cost is **€0/month**. Only Supabase, Render, Google Cloud
-and Expo are needed for the core app; every other service is off until its key is set.
+Only Supabase, Render, Google Cloud and Expo are needed for the core app; every other service is off until its key is set.
 
 | Service | What it is used for | Needed? | Where its values go |
 |---|---|---|---|
 | [Supabase](https://supabase.com) | Postgres database and Auth (Google provider) | **Required** | `DATABASE_URL`, `DATABASE_URL_SESSION`, `SUPABASE_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_SECRET_KEY` (Render); `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (EAS) |
 | [Google Cloud](https://console.cloud.google.com) | OAuth clients for Google sign-in (Web + Android) | **Required** | Web client ID and secret in Supabase's Google provider; `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (EAS) |
-| [Render](https://render.com) | Hosts the FastAPI API (one free web service) | **Required** | Env group `split-ranch-prod` |
+| [Render](https://render.com) | Hosts the FastAPI API (one web service) | **Required** | Env group `split-ranch-prod` |
 | [Expo / EAS](https://expo.dev) | Android builds (APK), OTA updates, push service | **Required** | EAS environment variables; `EXPO_ACCESS_TOKEN` (Render, optional) |
 | [Firebase](https://console.firebase.google.com) | FCM v1 credentials for Android push | For push | `google-services.json` in `apps/mobile`; the FCM service-account key is uploaded to EAS, never committed |
 | [Anthropic Console](https://console.anthropic.com) | Claude for the AI assistant | Optional | `ANTHROPIC_API_KEY` (Render) |
@@ -181,33 +180,6 @@ and Expo are needed for the core app; every other service is off until its key i
 | GitHub Actions | CI and a weekly encrypted database backup | Recommended | Repo secrets `SUPABASE_DB_URL`, `BACKUP_PASSPHRASE` |
 
 > Anything prefixed `EXPO_PUBLIC_` is bundled into the app and is public. Never put a secret there.
-
-## Deploy to production
-
-The full checklist, with every setting and free-tier limit, is in [infra/README.md](infra/README.md). In
-short:
-
-1. **Google Cloud.** Create the OAuth consent screen (`openid email profile`), a **Web** client and an
-   **Android** client (package `com.splitranch.app` plus the SHA-1 of each signing key you use).
-2. **Supabase.** Create a project (Frankfurt). Under Auth, enable **Google only**, using the Web client.
-   Never expose the `app` schema in the Data API. In SQL, create the `split_api` role with `BYPASSRLS` and
-   give it the `app` schema. Copy the **pooler** URLs: transaction (6543) for the API and session (5432)
-   for migrations.
-3. **Render.** Create a new Blueprint from [`infra/render.yaml`](infra/render.yaml) and fill in the
-   `split-ranch-prod` env group. Every push to `main` deploys once CI passes, and
-   `alembic upgrade head` runs at the end of each build.
-4. **EAS.** Run `eas init` in `apps/mobile`, set the `EXPO_PUBLIC_*` variables for the `production`
-   environment, upload the FCM key, and build:
-
-   ```sh
-   cd apps/mobile
-   eas build --platform android --profile preview      # installable APK
-   eas update --channel preview                        # JS-only changes, over the air
-   ```
-
-   The `production` profile builds an `.aab` for Google Play instead.
-5. **Backups.** Add the two GitHub secrets and run the `db-backup` workflow once by hand. After that it
-   runs every Monday.
 
 ## Testing and quality
 
@@ -230,27 +202,6 @@ point it at a real one.
 
 CI runs all of the above, plus an Android bundle export, `alembic check` for model/migration drift, an
 API-contract check that fails when `packages/api-client` is stale, and a gitleaks scan.
-
-## Design docs
-
-The docs in [`docs/`](docs) are the spec. Start with the [executive summary](docs/00-executive-summary.md).
-
-| Doc | Topic |
-|---|---|
-| [00](docs/00-executive-summary.md) | Executive summary, scope, key decisions |
-| [01](docs/01-architecture.md) | Architecture, layers, flows |
-| [02](docs/02-data-model.md) | Data model, ERD, migrations, audit |
-| [03](docs/03-business-rules.md) | Split engine, money algorithm, balance, payments |
-| [04](docs/04-api.md) | REST API |
-| [05](docs/05-mobile-app.md) | Mobile app |
-| [06](docs/06-google-sheets.md) | Google Sheets export |
-| [07](docs/07-future-ai.md) | AI assistant |
-| [08](docs/08-security-and-privacy.md) | Security, privacy, GDPR |
-| [09](docs/09-testing-and-quality.md) | Testing, CI/CD, quality |
-| [10](docs/10-roadmap.md) | Roadmap |
-| [11](docs/11-repo-structure.md) | Monorepo layout, local development |
-| [12](docs/12-open-questions.md) | Open questions |
-| [13](docs/13-design-system.md) | Design system |
 
 ## License
 
