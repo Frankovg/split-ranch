@@ -123,7 +123,7 @@ Other tokens:
 - Header comment: `// Source: react-native-reusables <component> @ <version/date>. Local changes: …`.
 - Never import RN primitives directly in features when a `ui/` component exists.
 - Variants via `class-variance-authority` (`cva`) and `cn()` (`clsx` + `tailwind-merge`), as in shadcn.
-- No hard-coded colours in features — only token classes (`bg-primary`, `text-negative`). ESLint rule (`no-restricted-syntax` / tailwind plugin) flags arbitrary colour values.
+- No hard-coded colours in features — only token classes (`bg-primary`, `text-negative`). A lint rule flags arbitrary colour values.
 - Updating upstream: `reusables-cli add <comp> --overwrite` on a branch, re-apply local changes, check the gallery.
 
 ## 6. Accessibility

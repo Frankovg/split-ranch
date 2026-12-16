@@ -74,14 +74,14 @@ Example (`allocate.json`):
 | Language | Tools |
 |---|---|
 | Python 3.12 | `ruff` (lint + format), `mypy --strict` (or pyright strict) with SQLAlchemy 2 typed models, `pytest`, `pytest-cov` (domain ≥ 95 %, use cases ≥ 85 %) |
-| TS | `typescript` strict, `eslint` (typescript-eslint, react-hooks, expo config), `prettier` + `prettier-plugin-tailwindcss`, `vitest`/`jest-expo` |
+| TS | `typescript` strict, `oxlint` (typescript, import, react hooks + React Compiler rules, TanStack Query via JS plugin), `prettier` + `prettier-plugin-tailwindcss`, `vitest`/`jest-expo` |
 | Repo | `pre-commit` (ruff, prettier, gitleaks), conventional commits, Renovate |
 
 ## CI/CD (GitHub Actions)
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | PR, push to main | path-filtered: **domain** (TS + Py + parity vectors), **api** (ruff, mypy, pytest with Postgres service, migrations check, OpenAPI diff), **mobile** (tsc, eslint, vitest), **api-contract** (export OpenAPI and fail if `packages/api-client/openapi.json` or the generated `schema.d.ts` is stale), gitleaks |
+| `ci.yml` | PR, push to main | path-filtered: **domain** (TS + Py + parity vectors), **api** (ruff, mypy, pytest with Postgres service, migrations check, OpenAPI diff), **mobile** (tsc, oxlint, vitest), **api-contract** (export OpenAPI and fail if `packages/api-client/openapi.json` or the generated `schema.d.ts` is stale), gitleaks |
 | `db-backup.yml` | weekly cron (Mondays) + manual | `supabase db dump` (roles, schema, data) → gpg-encrypted artifact, 60-day retention |
 | `mobile-preview.yml` | manual | `eas build --profile preview` (APK, installed directly) |
 | `e2e.yml` | before release | Maestro on a local emulator (Maestro Cloud is paid) |

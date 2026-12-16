@@ -1,12 +1,12 @@
 import { Image, StyleSheet, type ImageSourcePropType } from 'react-native';
 import { useAppColorScheme } from '@/theme/ThemeSync';
 
-/* eslint-disable @typescript-eslint/no-require-imports */
+/* oxlint-disable typescript/no-require-imports */
 const BACKDROPS: Record<'light' | 'dark', ImageSourcePropType> = {
   light: require('../../assets/backdrop-light.png') as ImageSourcePropType,
   dark: require('../../assets/backdrop-dark.png') as ImageSourcePropType,
 };
-/* eslint-enable @typescript-eslint/no-require-imports */
+/* oxlint-enable typescript/no-require-imports */
 
 /**
  * Brand backdrop: a diagonal gradient (surface → background → accent), the static

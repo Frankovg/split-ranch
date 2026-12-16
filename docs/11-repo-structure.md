@@ -15,7 +15,7 @@ split-ranch/
 │   ├── domain/                 # @split-ranch/domain — pure TS: money, split, settle (no RN imports)
 │   ├── domain-vectors/         # shared JSON test vectors + JSON Schemas
 │   ├── api-client/             # @split-ranch/api-client — openapi.json + generated schema.d.ts + createApiClient()
-│   └── config/                 # shared eslint/tsconfig/prettier presets
+│   └── config/                 # shared oxlint/tsconfig/prettier presets
 ├── supabase/
 │   └── config.toml             # Supabase CLI local stack: auth providers, JWT settings, exposed schemas
 ├── infra/

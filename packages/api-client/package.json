@@ -13,7 +13,7 @@
     "generate": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false && openapi-ts",
     "check": "openapi-typescript openapi.json -o src/schema.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable false --check && openapi-ts && git diff --exit-code -- src/zod",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "oxlint"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0",

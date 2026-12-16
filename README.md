@@ -59,7 +59,7 @@ a dinner bill with friends who don't have the app.
 | **Data and auth** | [Supabase](https://supabase.com): Postgres (private `app` schema, RLS on) and Auth (Google sign-in) |
 | **Hosting** | [Render](https://render.com) (API), [EAS](https://expo.dev/eas) (Android builds and over-the-air updates) |
 | **Push notifications** | [Expo Push Service](https://docs.expo.dev/push-notifications/overview/) delivering through [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging) (FCM v1) on Android |
-| **Quality** | Vitest, Jest + React Native Testing Library, pytest + Hypothesis, ruff, mypy (strict), ESLint, gitleaks, GitHub Actions |
+| **Quality** | Vitest, Jest + React Native Testing Library, pytest + Hypothesis, ruff, mypy (strict), Oxlint, gitleaks, GitHub Actions |
 | **Monorepo** | pnpm workspaces (JS/TS) + [uv](https://docs.astral.sh/uv/) (Python) |
 
 ## Architecture
