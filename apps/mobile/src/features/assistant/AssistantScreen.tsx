@@ -23,7 +23,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, { ReduceMotion, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { toast } from 'sonner-native';
 import { showDialog } from '@/components/AppDialog';
@@ -137,6 +137,9 @@ export function AssistantScreen() {
     status === 'submitted' ||
     (status === 'streaming' && (toolStatus !== undefined || last?.role !== 'assistant'));
   const text = input.trim();
+  // Rows re-render when the proposals change or an answer starts or ends: the cards of the
+  // answer being written wait for its text.
+  const listExtraData = useMemo(() => ({ proposals, busy }), [proposals, busy]);
 
   const send = (value: string) => {
     if (!value || busy) return;
@@ -210,19 +213,24 @@ export function AssistantScreen() {
             keyExtractor={(m) => m.id}
             contentContainerClassName='grow gap-3 px-4 py-4'
             keyboardShouldPersistTaps='handled'
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+            // To the real content height: `scrollToEnd` uses the rows' cached sizes, stale
+            // when the last row has just grown (an answer's cards appear at its end).
+            onContentSizeChange={(_width, height) =>
+              listRef.current?.scrollToOffset({ offset: height, animated: true })
+            }
             ListHeaderComponent={<OfflineNotice />}
             ListEmptyComponent={<Intro />}
-            renderItem={({ item }) => (
+            renderItem={({ item, index }) => (
               <MessageView
                 message={item}
+                streaming={busy && index === messages.length - 1}
                 groupId={groupId}
                 proposals={proposals}
                 replaced={replaced}
                 onProposal={setProposal}
               />
             )}
-            extraData={proposals}
+            extraData={listExtraData}
             ListFooterComponent={
               <View className='gap-3'>
                 {waiting ? (
@@ -391,15 +399,21 @@ function Intro() {
   );
 }
 
+/** Charts and cards fade in once the text of their answer is complete. */
+const CARD_IN = FadeIn.duration(200).reduceMotion(ReduceMotion.System);
+
 /** Memoized: while an answer streams only the last message changes. */
 const MessageView = memo(function MessageView({
   message,
+  streaming,
   groupId,
   proposals,
   replaced,
   onProposal,
 }: {
   message: AssistantMessage;
+  /** Still being written: its charts and cards wait until the text is done. */
+  streaming: boolean;
   groupId: string;
   proposals: Record<string, ProposalState>;
   replaced: ReadonlySet<string>;
@@ -421,9 +435,14 @@ const MessageView = memo(function MessageView({
     );
   }
   if (message.role !== 'assistant') return null;
+  // A tool's chart or card streams before the text that talks about it, which is shown
+  // above it: showing the card at once would push it down while the text grows.
+  const parts = streaming
+    ? message.parts.filter((p) => p.type === 'text')
+    : textFirst(message.parts);
   return (
     <View className='gap-3 self-stretch'>
-      {textFirst(message.parts).map((part, i) => {
+      {parts.map((part, i) => {
         if (part.type === 'text') {
           return part.text ? (
             <Text key={i} className='max-w-[95%] leading-6' selectable>
@@ -432,20 +451,25 @@ const MessageView = memo(function MessageView({
           ) : null;
         }
         if (part.type === 'data-chart')
-          return <ChartPartView key={part.id ?? i} chart={part.data} />;
+          return (
+            <Animated.View key={part.id ?? i} entering={CARD_IN}>
+              <ChartPartView chart={part.data} />
+            </Animated.View>
+          );
         if (part.type === 'data-expense-proposal') {
           const id = part.data.id;
           return (
-            <ExpenseProposalCard
-              key={id}
-              groupId={groupId}
-              proposal={part.data}
-              // A saved or dismissed card keeps its state; an open one is withdrawn once
-              // a later proposal corrects it.
-              state={proposals[id] ?? (replaced.has(id) ? 'replaced' : 'open')}
-              onSaved={() => onProposal(id, 'saved')}
-              onDismiss={() => onProposal(id, 'dismissed')}
-            />
+            <Animated.View key={id} entering={CARD_IN}>
+              <ExpenseProposalCard
+                groupId={groupId}
+                proposal={part.data}
+                // A saved or dismissed card keeps its state; an open one is withdrawn once
+                // a later proposal corrects it.
+                state={proposals[id] ?? (replaced.has(id) ? 'replaced' : 'open')}
+                onSaved={() => onProposal(id, 'saved')}
+                onDismiss={() => onProposal(id, 'dismissed')}
+              />
+            </Animated.View>
           );
         }
         return null;

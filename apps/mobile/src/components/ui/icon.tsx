@@ -1,4 +1,4 @@
-// Source: react-native-reusables icon (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: doc example imports the icon by its own path (per-icon imports, see eslint.config.mjs).
+// Source: react-native-reusables icon (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: doc example imports the icon by its own path (per-icon imports, see .oxlintrc.json).
 import { type RefAttributes, useContext } from 'react';
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';

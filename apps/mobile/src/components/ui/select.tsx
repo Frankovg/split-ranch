@@ -1,5 +1,5 @@
-// Source: react-native-reusables select (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: touch targets raised to >= 48dp (h-12), removed sm: shrink; SelectItem renders its children (e.g. an icon) before the item text; SelectContent is as wide as its trigger on native (`matchTriggerWidth`, default true).
-import { type ComponentProps, Fragment, type ReactNode } from 'react';
+// Source: react-native-reusables select (CLI 0.7.1, nativewind) @ 2026-11-07. Local changes: touch targets raised to >= 48dp (h-12), removed sm: shrink; SelectItem renders its children (e.g. an icon) before the item text; SelectContent is as wide as its trigger on native (`matchTriggerWidth`, default true); SelectTrigger dismisses an open keyboard on native and re-measures itself once it hides.
+import { type ComponentProps, Fragment, type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-view';
 import { TextClassContext } from '@/components/ui/text';
@@ -9,7 +9,7 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronDownIcon from 'lucide-react-native/icons/chevron-down';
 import ChevronUpIcon from 'lucide-react-native/icons/chevron-up';
-import { Platform, StyleSheet, View } from 'react-native';
+import { type EventSubscription, Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 
@@ -45,14 +45,47 @@ function SelectTrigger({
   className,
   children,
   size = 'default',
+  onPress,
   ...props
 }: ComponentProps<typeof SelectPrimitive.Trigger> & {
     children?: ReactNode;
     size?: 'default' | 'sm';
   }) {
+  const { setTriggerPosition } = SelectPrimitive.useRootContext();
+  const triggerRef = useRef<SelectPrimitive.TriggerRef | null>(null);
+  const hideSubscription = useRef<EventSubscription | null>(null);
+  useEffect(() => () => hideSubscription.current?.remove(), []);
+
+  const setRefs = useCallback(
+    (node: SelectPrimitive.TriggerRef | null) => {
+      triggerRef.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) ref.current = node;
+    },
+    [ref]
+  );
+
+  // An open keyboard would cover the menu: close it, then re-measure the trigger once
+  // it is gone, since the layout (and the trigger's position) shifts as it hides.
+  const handlePress: typeof onPress = (event) => {
+    if (Platform.OS !== 'web' && Keyboard.isVisible()) {
+      hideSubscription.current?.remove();
+      hideSubscription.current = Keyboard.addListener('keyboardDidHide', () => {
+        hideSubscription.current?.remove();
+        hideSubscription.current = null;
+        triggerRef.current?.measure((_x, _y, width, height, pageX, pageY) => {
+          setTriggerPosition({ width, pageX, pageY, height });
+        });
+      });
+      Keyboard.dismiss();
+    }
+    onPress?.(event);
+  };
+
   return (
     <SelectPrimitive.Trigger
-      ref={ref}
+      ref={setRefs}
+      onPress={handlePress}
       className={cn(
         'border-input dark:bg-input/30 dark:active:bg-input/50 bg-background flex h-12 flex-row items-center justify-between gap-2 rounded-md border px-3 py-2 shadow-sm shadow-black/5',
         Platform.select({
